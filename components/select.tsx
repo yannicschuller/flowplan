@@ -466,7 +466,7 @@ export function Select({
                     data-index={i}
                     className={`fp-select-option${i === active ? " active" : ""}${c.disabled ? " disabled" : ""}${native.current?.selectedIndex === i ? " selected" : ""}`}
                     // Moved, not only there: a list opened by key under the resting mouse keeps its entry.
-                    onPointerMove={() => !c.disabled && setActive(i)}
+                    onPointerMove={(e) => e.pointerType === "mouse" && !c.disabled && setActive(i)}
                     onClick={() => choose(i)}
                   >
                     <span style={c.font ? { fontFamily: c.font } : undefined}>{c.label || " "}</span>

@@ -8,7 +8,9 @@
 // makes a new line (lib/comment-keys.ts). Everywhere else the composer keeps
 // its toolbar and Ctrl/⌘ + Enter.
 import { commentKeySends } from "@/lib/comment-keys";
-import { postUpload } from "@/lib/upload-progress";
+import { uploadFile } from "./upload-file";
+import { QueuedUploads, useUploadQueue } from "./upload-queue";
+import { underWay } from "@/lib/upload-queue";
 import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { serverMessage } from "@/lib/server-message";
@@ -56,7 +58,6 @@ import {
   type CommentLinkPreview,
   type CommentNode,
 } from "@/lib/comment-content";
-import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { CommentFiles, CommentPreviews } from "./comment-body";
 import { PageIcon } from "./ui";
 import { shownPageIcon } from "@/lib/page-link-icons";
@@ -140,6 +141,7 @@ type MentionRange = {
   query: string;
   manual: boolean;
 };
+type StoredAttachment = { url: string; name?: string; mime?: string };
 export function CommentComposer({
   body,
   content,
@@ -198,7 +200,21 @@ export function CommentComposer({
   // Attachments and link previews live in the doc node's attrs (#450).
   const files = content?.attrs?.attachments || [],
     previews = content?.attrs?.previews || [];
-  const [uploading, setUploading] = useState<string[]>([]);
+  // Attachments go one after the other to the comment's page (POST /api/upload,
+  // purpose=comment): the same checks and limits as every upload.
+  const stored = useRef<(data: StoredAttachment, file: File) => void>(() => {});
+  const { queue, items: uploads } = useUploadQueue<StoredAttachment>(
+    (file, watch) => {
+      const form = new FormData();
+      form.set("pageId", pageId);
+      if (rowId) form.set("rowId", rowId);
+      form.set("purpose", "comment");
+      form.set("file", file);
+      return uploadFile(form, watch);
+    },
+    (data, file) => stored.current(data, file),
+  );
+  const uploading = underWay(uploads);
   const dismissed = useRef(new Set<string>());
   const fileInput = useRef<HTMLInputElement>(null);
   const live = useRef({ onChange, onEscape, mention, choices, choice, files, previews, content });
@@ -440,44 +456,26 @@ export function CommentComposer({
     )
       editor.commands.setContent(next, { emitUpdate: false });
   }, [editor, body, content, typed]);
-  // Uploads go one after the other to the comment's page (POST /api/upload,
-  // purpose=comment): the same checks and limits as every upload.
-  const upload = useRef<(picked: File[]) => Promise<void>>(async () => {});
+  const upload = useRef<(picked: File[]) => void>(() => {});
   const uploadDropped = useRef((dropped: Dropped) =>
     void resolveDropped(dropped).then(({ files, errors }) => {
       if (errors.length) setError(errors.map((e) => e.message).join(" "));
       return upload.current(files);
     }),
   );
-  upload.current = async (picked: File[]) => {
+  upload.current = (picked: File[]) => {
     if (!editor || disabled || !picked.length) return;
-    const room = MAX_COMMENT_ATTACHMENTS - live.current.files.length - uploading.length;
+    const room = MAX_COMMENT_ATTACHMENTS - live.current.files.length - uploads.length;
     if (picked.length > room) {
       setError(t(`Höchstens ${MAX_COMMENT_ATTACHMENTS} Anhänge pro Kommentar.`, `At most ${MAX_COMMENT_ATTACHMENTS} attachments per comment.`));
       picked = picked.slice(0, Math.max(0, room));
     }
-    for (const file of picked) {
-      setUploading((now) => [...now, file.name]);
-      try {
-        const form = new FormData();
-        form.set("pageId", pageId);
-        if (rowId) form.set("rowId", rowId);
-        form.set("purpose", "comment");
-        form.set("file", file);
-        const response = await postUpload(form, { headers: idempotencyHeaders() });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(serverMessage(data.error) || t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again."));
-        const attachment: CommentAttachment = { src: data.url, name: data.name || file.name, mime: data.mime || file.type, size: file.size };
-        if (!editor.isDestroyed) emit(normalizeCommentContent(editor.getJSON()), { files: [...live.current.files, attachment] });
-      } catch (e) {
-        setError((e as Error).message);
-      } finally {
-        setUploading((now) => {
-          const at = now.indexOf(file.name);
-          return at < 0 ? now : [...now.slice(0, at), ...now.slice(at + 1)];
-        });
-      }
-    }
+    queue.add(picked);
+  };
+  stored.current = (data, file) => {
+    if (!editor || editor.isDestroyed) return;
+    const attachment: CommentAttachment = { src: data.url, name: data.name || file.name, mime: data.mime || file.type, size: file.size };
+    emit(normalizeCommentContent(editor.getJSON()), { files: [...live.current.files, attachment] });
   };
   const started = useRef(false);
   useEffect(() => {
@@ -704,7 +702,7 @@ export function CommentComposer({
             type="button"
             aria-label={t("Datei anhängen", "Attach file")}
             title={t("Dateien oder Bilder anhängen (auch per Ziehen oder Einfügen)", "Attach files or images (also by dragging or pasting)")}
-            disabled={!editor || disabled || files.length + uploading.length >= MAX_COMMENT_ATTACHMENTS}
+            disabled={!editor || disabled || files.length + uploads.length >= MAX_COMMENT_ATTACHMENTS}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => fileInput.current?.click()}
           >
@@ -864,7 +862,12 @@ export function CommentComposer({
         drop
       )}
       <EmojiSuggest suggest={emojiSuggest} />
-      {(files.length > 0 || uploading.length > 0) && <CommentFiles files={files} pending={uploading} onRemove={disabled ? undefined : removeFile} />}
+      {files.length > 0 && <CommentFiles files={files} onRemove={disabled ? undefined : removeFile} />}
+      {uploads.length > 0 && (
+        <ul className="comment-uploads" aria-label={t("Angehängte Dateien", "Attached files")}>
+          <QueuedUploads items={uploads} onCancel={queue.cancel} onAgain={queue.again} back={() => (editor && !editor.isDestroyed ? editor.view.dom : null)} />
+        </ul>
+      )}
       {previews.length > 0 && <CommentPreviews previews={previews} onRemove={disabled ? undefined : removePreview} />}
       {/* Sending waits for the uploads: the form does not submit meanwhile. */}
       <input
@@ -872,10 +875,10 @@ export function CommentComposer({
         tabIndex={-1}
         aria-hidden="true"
         value=""
-        readOnly={!uploading.length}
-        required={uploading.length > 0}
+        readOnly={!uploading}
+        required={uploading}
         onChange={() => {}}
-        ref={(el) => el?.setCustomValidity(uploading.length ? t("Bitte warte, bis die Anhänge hochgeladen sind.", "Please wait until the attachments are uploaded.") : "")}
+        ref={(el) => el?.setCustomValidity(uploading ? t("Bitte warte, bis die Anhänge hochgeladen sind.", "Please wait until the attachments are uploaded.") : "")}
       />
       {mention && (
         <div className="comment-mention-picker">

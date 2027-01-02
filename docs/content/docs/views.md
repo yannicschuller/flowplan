@@ -12,21 +12,21 @@ Eine Datenbank hat beliebig viele Ansichten. Jede zeigt dieselben Einträge mit 
 
 ![Die Datenbank „Projects“ in der Kalenderansicht: oben die Reiter Table, Board, Calendar, Timeline, Gallery, darunter der November 2026 mit Einträgen](/screenshots/calendar.webp "Eine Datenbank in der Kalenderansicht, mit den Reitern der anderen Ansichten.")
 
-Neue Ansicht: **+** neben den Ansichtsreitern, dann eine der {{facts.views|word}} Darstellungen wählen. **Ansicht und Eigenschaften** steuert, welche Eigenschaften sichtbar sind und in welcher Reihenfolge.
+Neue Ansicht: **+** neben den Ansichtsreitern, dann eine der {{facts.views|word}} Darstellungen wählen. **Ansicht und Eigenschaften** steuert Sichtbarkeit und Reihenfolge der Eigenschaften.
 
-Ein **Rechtsklick auf einen Ansichtsreiter** öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (die Einträge bleiben erhalten; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch **per Ziehen neu anordnen**, ein Doppelklick benennt sie um. {since=0.17.0} **Einstellungen … → Darstellung** macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.
+Ein **Rechtsklick auf einen Ansichtsreiter** öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (die Einträge bleiben; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch **per Ziehen neu anordnen**, ein Doppelklick benennt sie um. {since=0.17.0} **Einstellungen … → Darstellung** macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.
 
 **Standardansicht:** Die Ansicht beim ersten Öffnen (sonst die erste), mit einem Stern im Reiter. {since=0.17.1} Danach öffnet sich deine letzte, auf jedem Gerät; Links auf eine Ansicht gehen vor.
 
 ## Einträge per Ziehen ordnen
 
-In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (⋮⋮) an eine andere Stelle ziehen; Karten im Board und in der Galerie auch mit der Maus an der ganzen Karte.
+In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (⋮⋮) ziehen, Karten mit der Maus auch an der ganzen Karte.
 
-- **Maus:** Ein einfacher Klick öffnet weiterhin den Eintrag bzw. am Griff den Dialog **Eintrag verschieben**. Beim Ziehen zeigt eine blaue Linie, wo der Eintrag landet. Über einer Gruppenüberschrift landet er am Ende dieser Gruppe (und wechselt die Gruppe).
-- **Am Rand scrollen:** Nahe am Rand der Tabelle, des Boards oder des Fensters scrollt die Ansicht mit, waagrecht wie senkrecht.
-- **Abbrechen:** <kbd>Esc</kbd> während des Ziehens legt alles zurück, nichts wird geändert.
-- **Touchscreens:** Den Griff kurz halten (etwa 0,3 Sekunden), bis sich der Eintrag abhebt, dann ziehen. Ein schnelles Wischen über den Griff scrollt wie gewohnt; ein kurzes Tippen öffnet **Eintrag verschieben**. Im Board ziehen Griff und Spaltengriff sofort.
-- **Tastatur:** Den Griff fokussieren, <kbd>Leertaste</kbd> hebt den Eintrag an, <kbd>↑</kbd>/<kbd>↓</kbd> verschieben ihn (im Board <kbd>←</kbd>/<kbd>→</kbd> in die Nachbarspalte, <kbd>Pos1</kbd>/<kbd>Ende</kbd> an den Anfang oder das Ende), <kbd>Leertaste</kbd> oder <kbd>Enter</kbd> legt ab, <kbd>Esc</kbd> bricht ab. Screenreader hören jede Position. ++Alt ↑/↓++ verschiebt weiterhin sofort um eine Stelle.
+- **Maus:** Ein Klick öffnet den Eintrag bzw. am Griff den Dialog **Eintrag verschieben**. Beim Ziehen zeigt eine blaue Linie, wo der Eintrag landet. Über einer Gruppenüberschrift landet er am Ende dieser Gruppe (und wechselt die Gruppe).
+- **Am Rand scrollen:** Nahe am Rand von Ansicht oder Fenster scrollt sie mit, waagrecht wie senkrecht.
+- **Abbrechen:** <kbd>Esc</kbd> während des Ziehens legt alles zurück.
+- **Touchscreens:** Den Griff kurz halten (etwa 0,3 Sekunden), bis sich der Eintrag abhebt, dann ziehen. Ein schnelles Wischen über den Griff scrollt; ein kurzes Tippen öffnet **Eintrag verschieben**. Im Board ziehen Griff und Spaltengriff sofort.
+- **Tastatur:** Den Griff fokussieren, <kbd>Leertaste</kbd> hebt den Eintrag an, <kbd>↑</kbd>/<kbd>↓</kbd> verschieben ihn (im Board <kbd>←</kbd>/<kbd>→</kbd> in die Nachbarspalte, <kbd>Pos1</kbd>/<kbd>Ende</kbd> an den Anfang oder das Ende), <kbd>Leertaste</kbd> oder <kbd>Enter</kbd> legt ab, <kbd>Esc</kbd> bricht ab. Screenreader hören jede Position. ++Alt ↑/↓++ verschiebt sofort um eine Stelle.
 - Ein Eintrag lässt sich so auch auf eine **Datenbank in der Seitenleiste** ziehen (siehe [Einträge kopieren und verschieben](/databases#eintraege-kopieren-und-verschieben)).
 
 ## Tabelle
@@ -37,7 +37,7 @@ In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (�
 - **Gruppieren:** Chip **Gruppieren** → **Gruppieren nach** (voreingestellt **Keine Gruppierung**) gruppiert die Tabelle, **Untergruppen nach** fügt eine Ebene hinzu und **Weitere Ebenen …** bis zu fünf. Gruppen lassen sich einklappen und zeigen Zusammenfassungen.
 - **Spalten fixieren** {since=0.15.0}: Die Titelspalte bleibt beim seitlichen Scrollen stehen. **Spalte fixieren** im [Spaltenmenü](/properties-and-formulas#menue-der-spaltenueberschrift) hält weitere links fest, **Fixierung lösen** gibt sie frei; ihre Zellen bleiben bearbeitbar. Auf dem Smartphone bleibt nur die erste (höchstens 40 % breit).
 - **Seiten** {since=0.15.0} unter **Ansicht konfigurieren**: 20 bis 200 Einträge pro Seite statt Nachladen beim Scrollen, Blättern in der Fußzeile („1–50 von 65.904“). Neue Suche, Filter und Sortierung beginnen auf Seite 1.
-- Beim Scrollen bleibt die Kopfzeile oben stehen, auch in Dokumenten, geöffneten Einträgen und der geteilten Ansicht. {since=0.9.7}
+- Beim Scrollen bleibt die Kopfzeile oben, auch in Dokumenten, geöffneten Einträgen und der geteilten Ansicht. {since=0.9.7}
 - **Zellen umbrechen** unter **Ansicht konfigurieren** zeigt den ganzen Inhalt jeder Zelle auf mehreren Zeilen (höchstens zehn, dann „…“). Pro Ansicht, auch in verknüpften Datenbanken und veröffentlichten Tabellen. {since=0.12.3} Bilder einer Dateien-Eigenschaft stehen dann als Vorschauen nebeneinander; ein Klick öffnet sie zum Durchblättern. {since=0.16.0} Ohne diese Einstellung bleibt eine Zeile niedrig: Von Auswahlwerten, Personen und Relationen zeigt sie die ersten vier und dahinter die Zahl der übrigen („+3“). {since=0.17.1}
 - Pro Ansicht unter **Ansicht konfigurieren**: **Zeilen abwechselnd hinterlegen** {since=0.16.0} hinterlegt jede zweite Zeile dezent. **Tabellenstil** {since=0.16.0}: **Klassisch** (voreingestellt) mit Rahmen, Spaltenlinien und hinterlegten Kopfzeilen oder **Minimal** nur mit feinen Linien zwischen den Zeilen. **Alle Gruppen einklappen** und **ausklappen** sind Symbole am Ende der Reiterzeile (am Computer beim Darüberfahren).
 
@@ -79,7 +79,7 @@ Monat, Woche und Tag nach einem Datumsfeld.
 
 Im selben Dialog richtet **Zugang einrichten** eine Synchronisation für Apple Kalender, Thunderbird oder DAVx⁵ (Android) ein. Dort angelegte, verschobene, umbenannte oder gelöschte Termine landen in der Datenbank. Ein neuer Termin (auch beim Kalender-Sync unten) bekommt die Werte, die die Filter der Ansicht verlangen (etwa „Zuständig ist Anna“), damit er im Kalender bleibt; Titel und Datum kommen aus dem Termin. {since=0.13.0}
 
-- **Zugangsdaten**: Du bekommst Server, Benutzername und ein Passwort, das nur einmal angezeigt wird.
+- **Zugangsdaten**: Server, Benutzername und ein Passwort, das nur einmal angezeigt wird.
 - **Apple**: **In Apple Kalender einrichten** (in der App, in Safari oder auf dem Mac) lädt ein Konfigurationsprofil mit dem Account – installieren unter Einstellungen → **Profil geladen**. Mehrere Kalender auf einmal: **Einstellungen → Kalender & Issues → Auf iPhone, iPad und Mac**. Von Hand: Account hinzufügen → Andere → CalDAV-Account, Typ „Manuell“.
 - **Thunderbird und DAVx⁵**: Sie nehmen die Kalender-Adresse direkt.
 - **Mehrere Geräte**: Jedes Profil bekommt einen eigenen Zugang, der auf dem Mac läuft also weiter, wenn das iPhone dazukommt. **Zugang beenden** oder **Neues Passwort erzeugen** beendet alle Zugänge zu diesem Kalender, auch die der Profile.
@@ -93,7 +93,7 @@ Kontakte-Datenbanken lassen sich wie Kalender abonnieren – als Adressbuch in A
 
 ### Mit Google Kalender oder Outlook synchronisieren
 
-Mit dem **Kalender-Sync** hältst du eine Ansicht mit Datum und einen Kalender in Google Kalender, Microsoft Outlook / 365 oder auf einem CalDAV-Server (Nextcloud, iCloud, Fastmail, mailbox.org, Radicale … {since=0.11.5}) in beide Richtungen gleich – persönlich, mit deinem eigenen Konto.
+Der **Kalender-Sync** hält eine Ansicht mit Datum und einen Kalender in Google Kalender, Microsoft Outlook / 365 oder auf einem CalDAV-Server (Nextcloud, iCloud, Fastmail, mailbox.org, Radicale … {since=0.11.5}) in beide Richtungen gleich, mit deinem eigenen Konto.
 
 ::: steps
 
@@ -115,10 +115,10 @@ Was synchronisiert wird:
 Gut zu wissen:
 
 - Flowplan gleicht **alle zehn Minuten** ab und holt dabei nur Änderungen; **Jetzt synchronisieren** im Dialog sofort.
-- {since=0.18.0} Die erste Synchronisierung zeigt ihren Fortschritt und läuft bei geschlossenem Fenster weiter. Lehnt der Kalender einen Termin ab, gehen die anderen trotzdem hinüber.
+- {since=0.18.0} Die erste Synchronisierung zeigt ihren Fortschritt und läuft bei geschlossenem Fenster weiter. Lehnt der Kalender einen Termin ab, gehen die anderen hinüber.
 - {since=0.14.0} Gemischte Uhrzeiten gehen ganztägig hinaus; der Dialog zeigt jede Synchronisierung mit **Jetzt synchronisieren**, **Synchronisierung beenden** und **Hierher verschieben**.
 - **Konflikte**: Ändern beide Seiten denselben Termin, gewinnt die spätere Änderung; das Protokoll hält es fest.
-- **Rechte**: Nur Einträge, die du sehen und bearbeiten darfst, gehen in den Kalender und werden vom Kalender geändert. Workflow und Automationen gelten wie bei jeder Änderung.
+- **Rechte**: Nur Einträge, die du sehen und bearbeiten darfst, werden synchronisiert. Workflow und Automationen gelten wie bei jeder Änderung.
 - **Zeitraum**: Termine von 90 Tagen zurück bis ein Jahr voraus. Wiederholte Termine kommen als einzelne Einträge an; ein wiederholter Eintrag geht mit seinem ersten Termin hinaus.
 - **Trennen** im Menü `⋯` unter **Einstellungen → Kalender & Issues** {since=0.16.0} beendet alle Synchronisierungen dieser Verbindung. Den Zugriff widerrufst du zusätzlich bei Google oder Microsoft.
 - Die Administration richtet die Anbieter einmal ein, siehe [Konfiguration](/configuration-integrations#kalender-sync).
@@ -165,7 +165,7 @@ Aufgaben groß abhaken, gruppiert: [Checkliste](/databases-on-phones#checkliste)
 
 ## Diagramm
 
-**Diagramm konfigurieren** (nur mit Bearbeitungsrechten) wählt Säulen, Balken, Linie oder Donut, die Gruppierung und die Berechnung – Anzahl, Summe, Mittelwert, Minimum, Maximum. Datumswerte lassen sich nach Tag, Woche, Monat oder Jahr zusammenfassen. Ein Klick auf einen Datenpunkt zeigt die zugehörigen Einträge; **Auswertung als CSV** exportiert alle Werte – auch für Leser, mit den Einträgen, die sie lesen dürfen.
+**Diagramm konfigurieren** (nur mit Bearbeitungsrechten) wählt Säulen, Balken, Linie oder Donut, die Gruppierung und die Berechnung – Anzahl, Summe, Mittelwert, Minimum, Maximum. Datumswerte lassen sich nach Tag, Woche, Monat oder Jahr zusammenfassen. Ein Klick auf einen Datenpunkt zeigt seine Einträge; **Auswertung als CSV** exportiert alle Werte, für Leser mit den Einträgen, die sie lesen dürfen.
 
 Diagramme passen in die Breite; Datum und Zahlen folgen dem Format ihrer Eigenschaft. {since=0.17.0}
 
@@ -176,7 +176,7 @@ Diagramme passen in die Breite; Datum und Zahlen folgen dem Format ihrer Eigensc
 
 ## Formular
 
-Sammelt Einträge über ein Formular, auch von Personen ohne Konto. Siehe [Formulare](/forms).
+Sammelt Einträge, auch von Personen ohne Konto. Siehe [Formulare](/forms).
 
 ## Verknüpfte Datenbanken
 
@@ -188,7 +188,7 @@ Zum Lesen braucht man Zugriff auf Dokument und Quelle. Die Einbettung erteilt ke
 
 ### Nur die Einträge dieses Eintrags {since=0.12.3}
 
-Steht die verknüpfte Datenbank im Inhalt eines Eintrags, kann ihr Filter auf den Eintrag selbst zeigen: Wähle bei einer Relation zur Datenbank des Eintrags den Wert **Dieser Eintrag**. Im Inhalt eines Projekts zeigt eine Ansicht der Aufgaben mit *Projekt ist Dieser Eintrag* dann nur die Aufgaben dieses Projekts. Alle Aufgaben bleiben in einer gemeinsamen Datenbank.
+Steht die verknüpfte Datenbank im Inhalt eines Eintrags, kann ihr Filter auf den Eintrag selbst zeigen: Wähle bei einer Relation zur Datenbank des Eintrags den Wert **Dieser Eintrag**. Im Inhalt eines Projekts zeigt eine Ansicht der Aufgaben mit *Projekt ist Dieser Eintrag* dann nur dessen Aufgaben. Alle Aufgaben bleiben in einer gemeinsamen Datenbank.
 
 - **Neu** in dieser Ansicht verknüpft die neue Aufgabe gleich mit dem Projekt, auch wenn die Relation in der Ansicht ausgeblendet ist.
 - In einer **Eintragsvorlage** bleibt *Dieser Eintrag* ein Verweis auf den jeweiligen Eintrag: Jedes Projekt, das du aus der Vorlage anlegst, zeigt seine eigenen Aufgaben.

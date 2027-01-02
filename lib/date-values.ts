@@ -1,4 +1,4 @@
-import { LOCALE_TAG, tr, twelveHours } from "./locale-tag";
+import { dayText, LOCALE_TAG, tr, twelveHours } from "./locale-tag";
 import { Temporal } from "@js-temporal/polyfill";
 
 const shape =
@@ -120,17 +120,18 @@ export function formatDateValue(
   style: { date?: string; time?: string; tag?: string } = {},
 ) {
   if (!validDateValue(value)) return String(value ?? "");
-  const local = localValue(value, zone);
-  const day = Temporal.PlainDate.from(local.slice(0, 10));
-  const pad = (n: number, size = 2) => String(n).padStart(size, "0");
+  // A moment is placed in the zone once, for the day, the time and the offset.
+  const zoned = isTimed(value) && hasOffset(value) ? instantOf(value, zone).toZonedDateTimeISO(zone) : null;
+  const local = zoned ? zoned.toPlainDateTime().toString({ smallestUnit: "millisecond" }) : value;
+  const [year, month, day] = local.slice(0, 10).split("-");
   const date =
     style.date === "iso"
-      ? day.toString()
+      ? local.slice(0, 10)
       : style.date === "eu"
-        ? `${pad(day.day)}.${pad(day.month)}.${pad(day.year, 4)}`
+        ? `${day}.${month}.${year}`
         : style.date === "us"
-          ? `${pad(day.month)}/${pad(day.day)}/${pad(day.year, 4)}`
-          : day.toLocaleString(style.tag || LOCALE_TAG, {
+          ? `${month}/${day}/${year}`
+          : dayText(local.slice(0, 10), style.tag || LOCALE_TAG, {
               day: "numeric",
               month: style.date === "long" ? "long" : "short",
               year: "numeric",
@@ -143,7 +144,7 @@ export function formatDateValue(
       ? twelveHours(hours, minutes, style.tag || LOCALE_TAG)
       : local.slice(11, 16);
   try {
-    const offset = instantOf(value, zone).toZonedDateTimeISO(zone).offset;
+    const offset = (zoned ?? instantOf(value, zone).toZonedDateTimeISO(zone)).offset;
     return `${date}, ${time} (UTC${offset})`;
   } catch {
     // Old imports can contain a floating, ambiguous or nonexistent wall time.

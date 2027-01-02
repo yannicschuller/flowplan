@@ -16,6 +16,11 @@ const { id, run, one, all } = await import("../lib/db");
 const { command, database, rows, bootstrap, pageData } =
   await import("../lib/api");
 const { linkedDatabaseData } = await import("../lib/linked-databases");
+const { linkedAnswer } = await import("../lib/linked-answer");
+const { forgetKeptAnswers, keptAnswerStats } = await import("../lib/kept-answers");
+const { pagePresence } = await import("../lib/page-presence");
+const { tick, watchChanges } = await import("../lib/workspace-live");
+const { backend } = (await import("../lib/db-driver")).database();
 const { createWorkspace } = await import("../lib/seed");
 const { exportArchive, importArchive } = await import("../lib/archive");
 const { sharedContent, mutateSharedContent } =
@@ -171,7 +176,7 @@ test("linked views persist in Yjs, share source rows and keep filters and manual
   );
   assert.deepEqual(await titles(host, a), ["B", "C"]);
   assert.deepEqual(await titles(host, b), ["A", "B", "C"]);
-  await linked(host, a, {
+  const moved = await linked(host, a, {
     action: "row.move",
     viewId: "table",
     version: 2,
@@ -180,6 +185,10 @@ test("linked views persist in Yjs, share source rows and keep filters and manual
     targetId: ids[1],
     placement: "before",
   });
+  // The version of this view, for the next move.
+  assert.equal(moved.result.version, (await linkedDatabaseData(owner, host, a)).database.version);
+  // And the record's: as it was for its place, a newer one for its values.
+  assert.equal(moved.result.rowVersion, 1);
   assert.deepEqual(await titles(host, a), ["C", "B"]);
   assert.deepEqual(await database(source), before);
   await linked(host, b, {
@@ -762,4 +771,86 @@ test("a record's icon, cover, repeat, reminder and star are changed through an e
   await assert.rejects(change({ action: "row.appearance", icon: "🎯" }, viewer), /Berechtigung/);
   await assert.rejects(change({ action: "row.appearance", icon: "🎯", version: 1 }), /inzwischen geändert/);
   assert.equal((await row()).icon, "🚀");
+});
+
+// Every open document that shows a database asks for it again and again
+// (lib/linked-answer.ts).
+test("an embed's refresh is a 304 while nothing it shows changed, for each person by their own rights", async () => {
+  const { host, source, a, b, ids } = await fixture();
+  forgetKeptAnswers();
+  const get = async (person: Identity, tag: string | null = null, blockId = a) => {
+    const response = await linkedAnswer(new Request("http://localhost/x", { headers: tag ? { "if-none-match": tag } : {} }), person, { host, block: blockId });
+    return { status: response.status, tag: response.headers.get("etag"), data: response.status === 200 ? await response.json() : null };
+  };
+  const first = await get(owner);
+  assert.equal(first.status, 200);
+  assert.equal(first.data.rows.length, 3);
+  const second = await get(owner, first.tag);
+  const before = keptAnswerStats().hits;
+  const third = await get(owner, second.tag);
+  assert.equal(third.status, 304);
+  // Answered before anything was built (SQLite; lib/kept-answers.ts).
+  if (backend === "sqlite") assert.equal(keptAnswerStats().hits, before + 1);
+  // Somebody else's tag says nothing about what this person sees.
+  assert.notEqual((await get(viewer, second.tag)).tag, second.tag);
+  await assert.rejects(get(stranger, second.tag), /Berechtigung/);
+  // A record changed in the source, and the views changed in the document.
+  await act({ action: "row.update", pageId: source, rowId: ids[0], version: 1, cells: { title: "A2" } });
+  const changed = await get(owner, second.tag);
+  assert.equal(changed.status, 200);
+  assert.ok(changed.data.rows.some((r: { cells: { title: string } }) => r.cells.title === "A2"));
+  const d = await linkedDatabaseData(owner, host, a);
+  await configure(host, a, d.database.views.map((v) => ({ ...v, name: "Meine" })));
+  const renamed = await get(owner, changed.tag);
+  assert.equal(renamed.data.database.views[0].name, "Meine");
+  // The rights on the source taken away: the kept tag answers nothing.
+  const members = await get(viewer);
+  assert.equal(members.status, 200);
+  await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, viewer.id);
+  await assert.rejects(get(viewer, members.tag), /Berechtigung/);
+  await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
+  // Another embed of the same database is an answer of its own.
+  assert.equal((await get(owner, renamed.tag, b)).status, 200);
+});
+test("the refresh after a change in an embed finds the answer of that change", async () => {
+  const { host, a, ids } = await fixture();
+  const answer = await linked(host, a, { action: "row.update", rowId: ids[1], version: 1, cells: { title: "B2" } });
+  assert.ok(answer.data.rows.some((r: { cells: { title: string } }) => r.cells.title === "B2"));
+  const again = await linkedAnswer(new Request("http://localhost/x", { headers: { "if-none-match": answer.tag } }), owner, { host, block: a });
+  assert.equal(again.status, 304);
+});
+test("a 304 keeps the person present on the database as the full answer does", async (t) => {
+  const { source, host, a } = await fixture();
+  // Right after a quarter of an hour: nothing is kept across one.
+  t.mock.timers.enable({ apis: ["Date"], now: Math.ceil(Date.now() / 900_000) * 900_000 + 1_000 });
+  const get = (tag: string | null) => linkedAnswer(new Request("http://localhost/x", { headers: tag ? { "if-none-match": tag } : {} }), editor, { host, block: a });
+  forgetKeptAnswers();
+  const tag = (await get((await get(null)).headers.get("etag"))).headers.get("etag");
+  t.mock.timers.tick(30_000);
+  const hits = keptAnswerStats().hits;
+  assert.equal((await get(tag)).status, 304);
+  if (backend === "sqlite") assert.equal(keptAnswerStats().hits, hits + 1);
+  // 45 s are over since the first answers, not since the last one.
+  t.mock.timers.tick(30_000);
+  assert.deepEqual((await pagePresence(source)).map((p) => p.id), [editor.id]);
+});
+test("a record moved or changed in an embed is told to whoever shows the source", async () => {
+  const { host, source, a, ids } = await fixture();
+  const told = new Set<string>();
+  const stop = watchChanges(({ pages }) => pages.forEach((p) => told.add(p)));
+  const settle = async () => {
+    for (let i = 0; i < 200 && !told.has(source); i++) {
+      await new Promise((r) => setTimeout(r, 10));
+      await tick();
+    }
+  };
+  try {
+    await tick();
+    told.clear();
+    await linked(host, a, { action: "row.move", viewId: "table", version: 1, rowId: ids[2], rowVersion: 1, targetId: ids[0], placement: "before" });
+    await settle();
+    assert.ok(told.has(source), "the source, not only the document");
+  } finally {
+    stop();
+  }
 });

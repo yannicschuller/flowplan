@@ -15,6 +15,7 @@ import type { MailRuntime } from "./runtime";
 import { installDesktopWatch } from "./desktop-watch";
 import { installAppWatchSync } from "./app-watch-sync";
 import { installServerFetchSync } from "./server-fetch";
+import { sayWhileSending } from "./sending";
 
 const installed = new WeakSet<MailRuntime>();
 let prefs: DevicePrefs | null = null;
@@ -65,19 +66,20 @@ export function installMailBackground(runtime: MailRuntime) {
   for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) window.addEventListener(type, touch, { passive: true, capture: true });
   setInterval(() => {
     const minutes = devicePrefs(runtime.userId).autoLockMinutes;
-    // A serial mail run (runtime.hold()) keeps it open, and counts as activity.
-    if (runtime.held) touch();
-    if (!minutes || !runtime.unlocked || runtime.held) return;
+    // A serial mail run (runtime.hold()) keeps it open, and counts as activity;
+    // so does a mail going out, whose copy and draft still need the account.
+    const busy = runtime.held || runtime.sendQueue.running().length > 0;
+    if (busy) touch();
+    if (!minutes || !runtime.unlocked || busy) return;
     if (Date.now() - last > minutes * 60_000) runtime.lock();
   }, 20_000);
   // Mails still in their undo time go out before the page closes; the
-  // browser asks whether to leave while they wait.
+  // browser asks whether to leave while one waits or is on its way.
   window.addEventListener("beforeunload", (event) => {
-    if (runtime.sendQueue.pending().length) {
-      runtime.sendQueue.flush();
-      event.preventDefault();
-    }
+    runtime.sendQueue.flush();
+    if (runtime.sendQueue.running().length) event.preventDefault();
   });
+  sayWhileSending(runtime.sendQueue);
 
   // ---- Notifications ----
   runtime.onNewMail = (account, envelopes) => {

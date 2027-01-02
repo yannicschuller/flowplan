@@ -29,6 +29,7 @@
 // it; never stored as a page file. Another instance of a cluster does not
 // have it: the card then asks to load again.
 import { request as httpsRequest } from "node:https";
+import { bodyLength } from "./body-length";
 import { request as httpRequest } from "node:http";
 import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
@@ -329,7 +330,7 @@ export function nextcloudFileResponse(entry: Kept, method = "GET") {
   return new Response(method === "HEAD" ? null : new Uint8Array(entry.data), {
     headers: {
       "Content-Type": entry.mime === "text/plain" ? "text/plain; charset=utf-8" : entry.mime,
-      "Content-Length": String(entry.data.length),
+      ...bodyLength(entry.data.length),
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "Content-Disposition": `${entry.mime.startsWith("image/") || entry.mime === "application/pdf" || entry.mime === "text/plain" ? "inline" : "attachment"}; filename="${asciiName(entry.name)}"; filename*=UTF-8''${encodeURIComponent(entry.name)}`,

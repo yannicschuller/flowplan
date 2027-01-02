@@ -61,7 +61,10 @@ export function VoiceRecorder({
   const [tasks, setTasks] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The clock while recording: ends it.
+  const endClock = useRef<(() => void) | null>(null);
+  // Which start is under way; closing the dialog ends it.
+  const asked = useRef(0);
   // The words as this device hears them while recording; `own` once it is
   // done and heard everything (or the server could not do it anyway).
   const speech = useRef<SpeechTranscript | null>(null);
@@ -84,8 +87,8 @@ export function VoiceRecorder({
   maxRef.current = maxSeconds;
   const leftText = transcription && quota ? minutesLeftText(quota, t) : null;
   const stopAll = () => {
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
+    endClock.current?.();
+    endClock.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
   };
@@ -96,6 +99,7 @@ export function VoiceRecorder({
       // recording the user discarded by closing (#759).
       const rec = recorder.current;
       recorder.current = null;
+      asked.current++;
       if (rec?.state === "recording") rec.stop();
       speech.current?.cancel();
       speech.current = null;
@@ -107,7 +111,7 @@ export function VoiceRecorder({
       setError("");
     }
   }, [open]);
-  useEffect(() => () => (speech.current?.cancel(), stopAll()), []);
+  useEffect(() => () => (asked.current++, speech.current?.cancel(), stopAll()), []);
   useEffect(() => {
     if (!file) return setUrl("");
     const next = URL.createObjectURL(file);
@@ -123,17 +127,33 @@ export function VoiceRecorder({
       return setError(t("Aufnehmen braucht HTTPS – diese Instanz läuft ohne.", "Recording needs HTTPS – this instance runs without it."));
     if (!type || !navigator.mediaDevices?.getUserMedia)
       return setError(t("Dieser Browser kann nicht aufnehmen.", "This browser cannot record."));
+    const mine = ++asked.current;
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const allowed = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Closed while the browser still asked: the microphone goes off again.
+      if (asked.current !== mine) return allowed.getTracks().forEach((track) => track.stop());
+      stream.current = allowed;
     } catch {
+      if (asked.current !== mine) return;
       return setError(t("Kein Zugriff auf das Mikrofon. Erlaube es in den Browser-Einstellungen.", "No access to the microphone. Allow it in the browser settings."));
     }
     const chunks: Blob[] = [];
     // Speech at 32 kbit/s: two hours stay below 30 MB.
     const rec = new MediaRecorder(stream.current, { mimeType: type, audioBitsPerSecond: 32_000 });
-    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const began = Date.now();
     let ended = 0;
+    // By the clock: a tab in the background calls a timer seldom, and the
+    // recording goes on. Looked at with every piece of it as well.
+    const look = () => {
+      if (rec.state !== "recording") return;
+      const passed = Math.floor((Date.now() - began) / 1000);
+      setSeconds(passed);
+      if (passed >= maxRef.current) rec.stop();
+    };
+    rec.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data);
+      look();
+    };
     const mic = stream.current.getAudioTracks()[0];
     // Asked beside the recording, which never waits for it.
     const asking = mic ? speechTranscript(mic, () => (ended || Date.now()) - began, PAGE_LOCALE).catch(() => null) : Promise.resolve(null);
@@ -145,6 +165,7 @@ export function VoiceRecorder({
     rec.onstop = async () => {
       if (recorder.current !== rec) return; // cancelled by closing the dialog
       ended = Date.now();
+      setSeconds(Math.floor((ended - began) / 1000));
       const heard = speech.current;
       speech.current = null;
       if (heard) {
@@ -167,13 +188,12 @@ export function VoiceRecorder({
     rec.start(1000);
     setSeconds(0);
     setState("recording");
-    timer.current = setInterval(() => {
-      if (rec.state !== "recording") return;
-      setSeconds((s) => {
-        if (s + 1 >= maxRef.current) rec.stop();
-        return s + 1;
-      });
-    }, 1000);
+    const timer = setInterval(look, 250);
+    document.addEventListener("visibilitychange", look);
+    endClock.current = () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
   };
   const insert = async () => {
     if (!file || away) return;

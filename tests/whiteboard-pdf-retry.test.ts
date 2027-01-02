@@ -13,7 +13,7 @@ globalThis.fetch = (async (url: string) => {
 }) as typeof fetch;
 const { PdfBoardPage } = await import("../components/whiteboard/pdf-board-page");
 const { BoardContext } = await import("../components/whiteboard/board-context");
-const { primePdf } = await import("../components/pdf-viewer");
+const { primePdf } = await import("../components/pdf-document");
 
 const src = "/api/files/22222222-2222-4222-8222-222222222222";
 const item = { id: "p", type: "embed", x: 0, y: 0, w: 400, h: 600, z: 1, text: "Handbuch.pdf" };

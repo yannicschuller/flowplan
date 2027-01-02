@@ -375,6 +375,19 @@
 .chat-loading {
   padding: 16px 20px;
 }
+/* The messages' place while they load: their avatars and indent. */
+.chat-messages > .skeleton-list {
+  padding: 0 20px;
+}
+.chat-messages .sk-line-item {
+  gap: 10px;
+  padding: var(--space-2) 0;
+}
+.chat-messages .sk-avatar {
+  width: 30px;
+  height: 30px;
+  margin-inline: 1px;
+}
 .chat-day,
 .chat-new-line {
   display: flex;
@@ -530,6 +543,14 @@ html[data-modality="keyboard"] .chat-message:focus-visible {
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
 }
+/* Its size is known: it keeps that room while it loads, in proportion where
+   the message is narrower. */
+.chat-file-image img[width] {
+  box-sizing: content-box;
+  max-width: calc(100% - 2px);
+  max-height: none;
+  height: auto;
+}
 .chat-file {
   display: inline-flex;
   align-items: center;
@@ -673,6 +694,15 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:not(.chat-call-annou
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+.chat-composer-waits:empty {
+  display: none;
+}
+.chat-composer-waits {
+  margin: 0;
+  padding: var(--space-1) var(--space-2) 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
 }
 /* An attached picture before sending (#1692): a thumbnail, its remove button
    on the corner. */
@@ -1132,6 +1162,9 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:not(.chat-call-annou
   .chat-message {
     padding-left: 12px;
     padding-right: 12px;
+  }
+  .chat-messages > .skeleton-list {
+    padding: 0 12px;
   }
   .chat-composer {
     margin: 0 8px 8px;

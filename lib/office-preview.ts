@@ -18,6 +18,7 @@
 // type sniffed from its bytes (PNG, JPEG, GIF, WebP – no SVG, no EMF/WMF)
 // and served as that type with nosniff and a sandbox.
 import { createHash } from "node:crypto";
+import { bodyLength } from "./body-length";
 import { readFile, stat } from "node:fs/promises";
 import { posix } from "node:path";
 import { HttpError } from "./auth";
@@ -813,7 +814,7 @@ export async function officeImageResponse(req: Request, file: { id: string; name
   return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": type,
-      "Content-Length": String(data.length),
+      ...bodyLength(data.length),
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "Content-Disposition": "inline",

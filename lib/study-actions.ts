@@ -23,6 +23,8 @@ export const FLAG_NAMES: Record<(typeof FLAGS)[number], { de: string; en: string
 };
 export const CARD_OPS = ["suspend", "unsuspend", "bury", "unbury", "flag", "reset", "due"] as const;
 export type CardOp = (typeof CARD_OPS)[number];
+// Cards in one request; the card list sends more in parts.
+export const MAX_CARD_ACTION = 500;
 
 // Anki's rule: a card becomes a leech at `threshold` lapses and again every
 // half threshold (rounded up) after; 0 switches leeches off.

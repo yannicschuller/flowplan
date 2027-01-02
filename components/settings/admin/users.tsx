@@ -21,6 +21,7 @@ import {
   CaretRight,
   CaretUp,
   CaretUpDown,
+  CircleNotch,
   DotsThree,
   EnvelopeSimple,
   IdentificationCard,
@@ -47,7 +48,7 @@ import { moduleLabels } from "@/lib/feature-block-texts";
 import { useInlineForm } from "../../focus-after";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
-import { Avatar, Modal, showNotice } from "../../ui";
+import { Avatar, friendlyError, isTransient, Modal, showNotice } from "../../ui";
 import { useChanged } from "../../use-changed";
 import { putBack, Select } from "../../select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "../../settings-dialog";
@@ -69,6 +70,8 @@ import { settingsHash } from "@/lib/settings-sections";
 import { explainStorage } from "@/lib/limit-explain";
 import { MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { MAX_RECORDING_MINUTES } from "@/lib/transcription-quota-text";
+import { adminOnlyAction } from "@/lib/admin-only-actions";
+import { eachItem, someNames } from "@/lib/each-item";
 
 type Local = {
   admin: boolean;
@@ -86,6 +89,11 @@ type Activity = Pick<UserActivity, "openAt" | "activeAt">;
 type Filter = "all" | "live" | "today" | "active" | "inactive" | "disabled" | "admins" | "unconfirmed";
 type SortKey = "name" | "status" | "workspaces" | "storage" | "last" | "created";
 type Sort = { key: SortKey; dir: "asc" | "desc" };
+type BulkKind = "revoke" | "unblock" | "block";
+// A selection done faster than this shows no count, and a screen reader
+// hears the count only this often.
+const COUNT_AFTER_MS = 400;
+const SAY_EVERY_MS = 4000;
 // The direction a column starts with: names A–Z, the rest largest or newest first.
 const FIRST_DIR: Record<SortKey, Sort["dir"]> = { name: "asc", status: "asc", workspaces: "desc", storage: "desc", last: "desc", created: "desc" };
 // No sign-in for this long counts as inactive (the instance may disable such
@@ -132,7 +140,9 @@ export default function UsersSection() {
     [open, setOpen] = useState<string | null>(null),
     // The account a link led to, until the search has found it.
     [linked, setLinked] = useState<string | null>(null),
-    [bulk, setBulk] = useState(false),
+    // The action running for the selection, and how many are done once it
+    // takes a moment (`said`: for screen readers).
+    [bulk, setBulk] = useState<{ kind: BulkKind; count: string; said?: string } | null>(null),
     [creating, setCreating] = useState(false),
     // "Zur Löschung vormerken …" (#436): the accounts the dialog is for.
     [marking, setMarking] = useState<User[] | null>(null);
@@ -232,22 +242,49 @@ export default function UsersSection() {
       else next.delete(id);
       return next;
     });
-  // One command per selected account, then one reload.
-  const runBulk = async (body: (u: User) => Record<string, unknown> | null) => {
-    setBulk(true);
+  // One command per selected account, then one reload – of the app as well,
+  // when it changed what the app shows (who is a member …).
+  const runBulk = async (kind: BulkKind, body: (u: User) => Record<string, unknown> | null) => {
+    const todo = chosen.flatMap((u) => {
+      const b = body(u);
+      return b ? [{ u, b }] : [];
+    });
+    const started = Date.now();
+    let said = "",
+      saidAt = -Infinity;
+    const progress = (done: number) => {
+      const now = Date.now();
+      if (now - started <= COUNT_AFTER_MS) return;
+      const count = t(`${done} von ${todo.length}`, `${done} of ${todo.length}`);
+      if (now - saidAt >= SAY_EVERY_MS) [said, saidAt] = [count, now];
+      setBulk({ kind, count, said });
+    };
+    setBulk({ kind, count: "" });
     try {
-      for (const u of chosen) {
-        const b = body(u);
-        if (b) await mutate(b);
+      const { failed, error } = await eachItem(todo, ({ b }) => mutate(b, { refresh: false }), {
+        onDone: progress,
+        stops: isTransient,
+      });
+      // What was not done stays selected, to try again.
+      setSelected(new Set(failed.map(({ u }) => u.id)));
+      if (failed.length) {
+        const names = someNames(failed.map(({ u }) => u.name));
+        onError(t(`${todo.length - failed.length} von ${todo.length} Konten erledigt. Nicht geklappt hat es bei: ${names}. ${friendlyError(error)}`, `${todo.length - failed.length} of ${todo.length} accounts done. It did not work for: ${names}. ${friendlyError(error)}`));
       }
-      setSelected(new Set());
-    } catch (e) {
-      onError((e as Error).message);
+      if (failed.length < todo.length && !todo.every(({ b }) => adminOnlyAction(b))) window.dispatchEvent(new Event("flowplan:pages-changed"));
     } finally {
       await load();
-      setBulk(false);
+      setBulk(null);
     }
   };
+  const bulkLabel = (kind: BulkKind, label: string) =>
+    bulk?.kind === kind && bulk.count ? (
+      <>
+        <CircleNotch size={16} className="spin" aria-hidden /> {bulk.count}
+      </>
+    ) : (
+      label
+    );
   const block = async (u: User) => {
     if (await confirmAsk(t(`${u.name} sperren? Alle Sitzungen enden; die Person kann sich nicht mehr anmelden.`, `Block ${u.name}? All sessions end; the person can no longer sign in.`), t("Sperren", "Block||account")))
       void act({ action: "admin.user", userId: u.id, disabled: true });
@@ -423,27 +460,28 @@ export default function UsersSection() {
         {chosen.length > 0 && (
           <div className="admin-bulk" role="region" aria-label={t("Aktionen für die Auswahl", "Actions for the selection")}>
             <strong>{chosen.length === 1 ? t("1 ausgewählt", "1 selected") : t(`${chosen.length} ausgewählt`, `${chosen.length} selected`)}</strong>
-            <button type="button" className="button" disabled={bulk} onClick={async () => {
+            <span className="sr-only" role="status">{bulk?.said}</span>
+            <button type="button" className="button" disabled={!!bulk} onClick={async () => {
               const n = chosen.length;
               if (n === 1 || (await confirmAsk(t(`Sitzungen von ${n} Personen beenden? Alle müssen sich neu anmelden.`, `End the sessions of ${n} people? They all have to sign in again.`), t("Sitzungen beenden", "End sessions"))))
-                void runBulk((u) => ({ action: "admin.revoke", userId: u.id }));
+                void runBulk("revoke", (u) => ({ action: "admin.revoke", userId: u.id }));
             }}>
-              {t("Sitzungen beenden", "End sessions")}
+              {bulkLabel("revoke", t("Sitzungen beenden", "End sessions"))}
             </button>
             {chosen.some((u) => u.disabled) && (
-              <button type="button" className="button" disabled={bulk} onClick={() => void runBulk((u) => (u.disabled ? { action: "admin.user", userId: u.id, disabled: false } : null))}>
-                {t("Entsperren", "Unblock")}
+              <button type="button" className="button" disabled={!!bulk} onClick={() => void runBulk("unblock", (u) => (u.disabled ? { action: "admin.user", userId: u.id, disabled: false } : null))}>
+                {bulkLabel("unblock", t("Entsperren", "Unblock"))}
               </button>
             )}
             {chosen.some((u) => !u.disabled) && (
               <button
                 type="button"
                 className="button"
-                disabled={bulk}
+                disabled={!!bulk}
                 onClick={async () => {
                   const n = chosen.filter((u) => !u.disabled).length;
                   if (await confirmAsk(t(`${n} Konten sperren? Ihre Sitzungen enden, sie können sich nicht mehr anmelden.`, `Block ${n} accounts? Their sessions end and they can no longer sign in.`), t("Sperren", "Block||account")))
-                    void runBulk((u) =>
+                    void runBulk("block", (u) =>
                       u.disabled
                         ? null
                         : {
@@ -454,15 +492,15 @@ export default function UsersSection() {
                     );
                 }}
               >
-                {t("Sperren", "Block||account")}
+                {bulkLabel("block", t("Sperren", "Block||account"))}
               </button>
             )}
             {chosen.some((u) => markable.has(u.id)) && (
-              <button type="button" className="button danger" disabled={bulk} onClick={() => setMarking(chosen.filter((u) => markable.has(u.id)))}>
+              <button type="button" className="button danger" disabled={!!bulk} onClick={() => setMarking(chosen.filter((u) => markable.has(u.id)))}>
                 {t("Zur Löschung vormerken …", "Mark for deletion …")}
               </button>
             )}
-            <button type="button" className="button" disabled={bulk} onClick={() => setSelected(new Set())}>
+            <button type="button" className="button" disabled={!!bulk} onClick={() => setSelected(new Set())}>
               {t("Auswahl aufheben", "Clear selection")}
             </button>
           </div>

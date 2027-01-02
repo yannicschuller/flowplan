@@ -245,7 +245,7 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
                 </button>
               </p>
             )}
-            {!folders && connection?.state !== "error" && <p className="mail-sidebar-note muted">{t("Ordner werden geladen …", "Loading folders …")}</p>}
+            {!folders && connection?.state !== "error" && <ListSkeleton rows={4} label={t("Ordner werden geladen …", "Loading folders …")} />}
             <div id={`mail-folders-${account.id}`}>
               {shown?.map((folder) => {
                 const unread = snapshot.unread[unreadKey(account.id, folder.path)] ?? 0;

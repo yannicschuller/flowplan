@@ -8,9 +8,10 @@ import { HttpError } from "./auth";
 import { pageRole, requirePage } from "./permissions";
 import { visibleFields } from "./field-access";
 import { queryDatabaseRows } from "./database-query";
-import { relatedForQuery } from "./related-data";
+import { relatedForRows, rollupSchemas } from "./related-data";
 import { databaseSettings } from "./database-settings";
 import { computeMetric } from "./dashboard-metric";
+import { listsValues } from "./rollups";
 import { defaultChart, type ChartConfig } from "./database-chart";
 import { journalDayDetails, journalLocked, lockedPageIds, requireUnlocked } from "./journal-extras";
 import { myTaskLists } from "./task-badges";
@@ -19,7 +20,7 @@ import { escaped } from "./document-server";
 import { ct } from "./content-locale";
 import { flowletPatchSchema, keepStored, movedBindings } from "./flowlet-surfaces";
 import { parseTiles, tileSchema, tilesSchema, type Tile, type TileLink } from "./dashboard-schema";
-import type { Field, Identity, Page, Role, View } from "./types";
+import type { Field, Identity, Page, Role, Row, View } from "./types";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { excerpt } from "./excerpt";
 
@@ -190,9 +191,6 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
       const db = page && await databaseOf(page.id);
       if (!page || !db) return unavailable;
       const source = db.views.find((v) => v.id === tile.view && v.type !== "form") || allRecords;
-      const { related, relatedSchemas } = await relatedForQuery(user, page, db.fields);
-      // The view's filter on the server (lib/database-query.ts).
-      const shown = (await queryDatabaseRows(user, page, db.fields, source, { related: { related, relatedSchemas } })).rows;
       // Only the properties this person may read: names, choices and
       // formulas of hidden ones stay out (lib/field-access.ts).
       const fields = await visibleFields(user, page, db.fields);
@@ -212,16 +210,29 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
         ...(seriesField ? { seriesField, seriesMode: tile.seriesMode } : {}),
         showLegend: tile.kind === "donut" || measures.length > 0 || !!seriesField,
       };
-      // The chart view draws these rows as they are; the database's own
-      // records are in `rows`, related ones (relations, rollups) in `related`.
+      // The chart draws these records as they are, and needs of each the
+      // values it shows and the title: a database of thousands of records
+      // is many megabytes otherwise. The view's filter on the server
+      // (lib/database-query.ts).
+      const drawn = fields.filter((f) => [chart.xField, chart.yField, chart.seriesField, ...measures.map((m) => m.field)].includes(f.id));
+      const used = [...new Set(["title", ...(fields[0] ? [fields[0].id] : []), ...drawn.map((f) => f.id)])];
+      const shown = (await queryDatabaseRows(user, page, db.fields, source, { cells: used, computeOnly: used })).rows;
+      // Of related records the names of the groups and series.
+      const grouped = drawn.filter((f) => f.id === chart.xField || f.id === chart.seriesField);
+      const { related, relatedSchemas } = await relatedForRows(user, page, fields, shown, {
+        only: new Set(grouped.filter((f) => f.type === "rollup" && listsValues(f)).map((f) => f.id)),
+        named: grouped.filter((f) => f.type === "relation"),
+      });
+      const schemas = { ...(await rollupSchemas(user, page, fields, drawn)), ...relatedSchemas };
+      const withCells = (ids: string[]) => (r: Pick<Row, "id" | "cells">) => ({ id: r.id, cells: Object.fromEntries(ids.filter((id) => Object.hasOwn(r.cells, id)).map((id) => [id, r.cells[id]])) });
       return {
         available: true,
         title: page.title,
         fields,
-        rows: shown,
-        related: { ...related, [page.id]: shown },
+        rows: shown.map(withCells(used)),
+        related: Object.fromEntries(Object.entries(related).map(([id, records]) => [id, records.map(withCells([...new Set(["title", relatedSchemas[id]?.[0]?.id ?? "title"])]))])),
         // What the names in groups come from: a rollup's listed values, sprints.
-        ...(fields.some((f) => f.type === "rollup") ? { schemas: relatedSchemas } : {}),
+        ...(drawn.some((f) => f.type === "rollup") ? { schemas } : {}),
         ...(fields.some((f) => f.type === "sprint") ? { sprints: (await databaseSettings(page.id)).sprints ?? [] } : {}),
         // The filters did their work above: they may name values of
         // properties this person cannot see.

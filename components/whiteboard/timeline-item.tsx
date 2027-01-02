@@ -218,7 +218,7 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
   useEffect(() => {
     if (!source?.pageId) return setFields(null);
     let alive = true;
-    api<{ database?: { fields: Field[] } }>(`/api/pages/${source.pageId}`, undefined, { "X-Flowplan-Prefetch": "1" })
+    api<{ database?: { fields: Field[] } }>(`/api/pages/${source.pageId}?rows=none`, undefined, { "X-Flowplan-Prefetch": "1" })
       .then((page) => alive && setFields(page.database?.fields || []))
       .catch((e) => {
         if (alive) board?.onError((e as Error).message);

@@ -28,6 +28,7 @@ import type { PageLocation } from "@/lib/page-location";
 import { HIDDEN_LINK_LABELS, TITLE_PLACEHOLDER, isLabelPlaceholder, labelWithTitle, pageLinksIn } from "@/lib/link-labels";
 import { PAGE_LOCALE } from "@/lib/locale-tag";
 import { showLinksAs } from "@/lib/shown-text";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 import { PageIcon } from "./ui";
 
 type Info = { icon: string; kind: string; title?: string; color?: OptionColor };
@@ -224,7 +225,7 @@ export function linkIconElement(name: string, doc: Document = document): HTMLEle
     glyph.textContent = name;
   } else if (type === "image") {
     const img = doc.createElement("img");
-    img.src = name;
+    img.src = smallPictureUrl(name, 96);
     img.alt = "";
     img.className = "page-image-icon";
     glyph.append(img);

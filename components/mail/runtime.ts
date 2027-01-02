@@ -181,6 +181,8 @@ export type SendJob = {
   message: OutgoingMessage;
   // The draft this mail was written in, removed after sending.
   draft: { folder: string; uid: number } | null;
+  // Where that draft is once the save still under way is through.
+  storing?: Promise<SendJob["draft"]>;
   // Answered mail: gets \Answered.
   answered: { folder: string; uid: number } | null;
   // "Erinnern, wenn keine Antwort" after this many days (components/mail/organise.ts).
@@ -192,6 +194,8 @@ export const unreadKey = (account: string, folder: string) => `${account}\u0000$
 
 const PAGE = 50;
 const FETCH_CHUNK = 100;
+// Mails asked for by number in one go (the command stays short).
+const OLDER_CHUNK = 500;
 const SNIPPET_BYTES = 600;
 // The device cache's salt: one cache per vault key (lib/mail/cache.ts).
 const CACHE_SALT = new TextEncoder().encode("flowplan:mail:device-cache:v1");
@@ -262,13 +266,20 @@ export class MailRuntime {
   private selected = new Map<string, string | null>();
   private queues = new Map<string, CommandQueue>();
   private tokens = new Map<string, TokenSet>();
-  private uids = new Map<string, number[]>();
+  // How many mails a folder holds.
+  private exists = new Map<string, number>();
+  // Syncs waiting for their turn, and what follows the last one.
+  private syncsWaiting = new Map<string, Promise<{ rest: Promise<void> }>>();
+  private syncRests = new Map<string, Promise<void>>();
+  // Mails in a list whose preview is still to come, by UID.
+  private previewsComing = new Map<string, Set<number>>();
   private limits = new Map<string, number>();
   // The server's conversations of a list's page (UID THREAD), by UID.
   private serverThreads = new Map<string, Map<number, number>>();
   // Bumped on every lock: loops and late answers of an older unlock stop.
   private generation = 0;
   private watchAbort: AbortController | null = null;
+  // Folders (listKey) that may have changed since they were read.
   private dirty = new Set<string>();
   // Which folder each account shows (the watch loop idles there).
   private viewing = new Map<string, string>();
@@ -319,7 +330,7 @@ export class MailRuntime {
       teams: {},
       teamViews: {},
     };
-    this.sendQueue = new UndoSendQueue<SendJob>((job) => this.sendNow(job), { onFailed: (job, error) => this.onSendFailed?.(job, error) });
+    this.sendQueue = new UndoSendQueue<SendJob>((job, progress) => this.sendNow(job, { progress }), { onFailed: (job, error) => this.onSendFailed?.(job, error) });
     this.sendQueue.subscribe(() => this.set({ sending: this.sendQueue.pending() }));
   }
 
@@ -918,7 +929,10 @@ export class MailRuntime {
     this.queues.clear();
     this.tokens.clear();
     this.caches.clear();
-    this.uids.clear();
+    this.exists.clear();
+    this.syncsWaiting.clear();
+    this.syncRests.clear();
+    this.previewsComing.clear();
     this.limits.clear();
     this.serverThreads.clear();
     this.parsed.clear();
@@ -1175,6 +1189,8 @@ export class MailRuntime {
     if (this.selected.get(accountId) === folder && client.selected?.path === folder) return client.selected;
     const status = await client.select(folder);
     this.selected.set(accountId, folder);
+    // What changed while another folder (or none) was selected, nobody reported.
+    this.dirty.add(listKey(accountId, folder));
     return status;
   }
 
@@ -1268,7 +1284,7 @@ export class MailRuntime {
     const lists = await Promise.all(
       this.snapshot.accounts.map(async (a) => ({ account: a.id, folder: INBOX, envelopes: await (await this.cacheFor(a.id)).getEnvelopes(INBOX) })),
     );
-    this.setList(UNIFIED, { envelopes: this.withServerThreads(mergeUnified(lists, this.limit(UNIFIED))), loading: true, error: null });
+    this.setList(UNIFIED, { envelopes: this.withServerParts(mergeUnified(lists, this.limit(UNIFIED))), loading: true, error: null });
     const errors: unknown[] = [];
     await Promise.all(
       this.snapshot.accounts.map((a) =>
@@ -1281,13 +1297,14 @@ export class MailRuntime {
     this.setList(UNIFIED, { loading: false, error: errors.length === this.snapshot.accounts.length && errors.length ? errors[0] : null });
   }
 
-  private limit(key: string) {
-    return this.limits.get(key) ?? PAGE;
+  // "All inboxes" shows the newest of every inbox: as many of each.
+  private limit(key: string, folder?: string): number {
+    return Math.max(this.limits.get(key) ?? PAGE, folder === INBOX && key !== UNIFIED ? this.limit(UNIFIED) : 0);
   }
 
   async loadMore(account: string, folder: string) {
     const key = listKey(account, folder);
-    this.limits.set(key, this.limit(key) + PAGE);
+    this.limits.set(key, this.limit(key, folder) + PAGE);
     if (account === UNIFIED) return this.openUnified();
     this.setList(key, { loading: true });
     try {
@@ -1301,76 +1318,167 @@ export class MailRuntime {
     const lists = await Promise.all(
       this.snapshot.accounts.map(async (a) => ({ account: a.id, folder: INBOX, envelopes: await (await this.cacheFor(a.id)).getEnvelopes(INBOX) })),
     );
-    const total = lists.reduce((n, l) => n + (this.uids.get(listKey(l.account, INBOX))?.length ?? l.envelopes.length), 0);
+    const total = lists.reduce((n, l) => n + (this.exists.get(listKey(l.account, INBOX)) ?? l.envelopes.length), 0);
     const limit = this.limit(UNIFIED);
-    this.setList(UNIFIED, { envelopes: this.withServerThreads(mergeUnified(lists, limit)), more: total > limit });
+    this.setList(UNIFIED, { envelopes: this.withServerParts(mergeUnified(lists, limit)), more: total > limit });
   }
 
-  // The server's conversation of each mail, where it answered UID THREAD.
-  private withServerThreads(envelopes: ListedEnvelope[]): ListedEnvelope[] {
+  // The server's conversation of each mail, where it answered UID THREAD,
+  // and whether its preview is still to come.
+  private withServerParts(envelopes: ListedEnvelope[]): ListedEnvelope[] {
     return envelopes.map((e) => {
-      const thread = this.serverThreads.get(listKey(e.account, e.folder))?.get(e.uid);
-      return thread ? { ...e, thread } : e;
+      const key = listKey(e.account, e.folder);
+      const thread = this.serverThreads.get(key)?.get(e.uid) ?? e.thread;
+      const coming = (e.snippet === undefined && this.previewsComing.get(key)?.has(e.uid)) || undefined;
+      return thread === e.thread && coming === e.coming ? e : { ...e, thread, coming };
     });
   }
 
-  // The folder as the server has it: all UIDs (SEARCH ALL), the newest page
-  // fetched where the cache lacks it, flags of the rest refreshed, removed
-  // ones dropped. New unread mail in the inbox is announced.
-  private async syncFolder(account: string, folder: string) {
+  // The folder as the server has it: its newest mails (as many as the list
+  // shows), those the cache lacks fetched, flags of the rest refreshed,
+  // removed ones dropped. New unread mail in the inbox is announced. Done
+  // once the list is right; conversations, the unread count and the
+  // previews follow (`rest`, which never fails), each on its own, so that a
+  // mail opened meanwhile need not wait for them.
+  private syncFolder(account: string, folder: string): Promise<{ rest: Promise<void> }> {
+    const key = listKey(account, folder);
+    // One that has not begun yet sees all that this one would.
+    const waiting = this.syncsWaiting.get(key);
+    if (waiting) return waiting;
+    const begun = () => {
+      if (this.syncsWaiting.get(key) === sync) this.syncsWaiting.delete(key);
+    };
+    const sync: Promise<{ rest: Promise<void> }> = this.syncList(account, folder, begun).finally(begun);
+    this.syncsWaiting.set(key, sync);
+    return sync;
+  }
+
+  private async syncList(account: string, folder: string, begun: () => void) {
     const key = listKey(account, folder);
     const cache = await this.cacheFor(account);
-    const limit = this.limit(key);
-    const since = this.flagEdits.mark();
+    const generation = this.generation;
     const result = await this.exclusive(account, async (client) => {
+      begun();
+      const limit = this.limit(key, folder);
+      const since = this.flagEdits.mark();
       const status = await this.ensureSelected(client, account, folder);
+      // What is reported from here on may be missing in the answers below.
+      this.dirty.delete(key);
       await cache.putSyncState(folder, { uidValidity: status.uidValidity ?? 0, uidNext: status.uidNext, syncedAt: Date.now() });
-      const all = status.exists ? await client.search({ all: true }) : [];
-      this.uids.set(key, all);
-      const present = new Set(all);
+      const page = await client.newest(limit);
+      const exists = client.selected?.exists ?? page.length;
       const cached = await cache.getEnvelopes(folder);
-      const gone = cached.filter((e) => !present.has(e.uid)).map((e) => e.uid);
+      // Cached ones from before these, seen with "Load older": still there?
+      const there = new Set(page.map((m) => m.uid));
+      const older = exists > page.length ? cached.map((e) => e.uid).filter((uid) => uid < (page[0]?.uid ?? Infinity)) : [];
+      for (let i = 0; i < older.length; i += OLDER_CHUNK) for (const uid of await client.search({ uid: uidSet(older.slice(i, i + OLDER_CHUNK)) })) there.add(uid);
+      const gone = cached.filter((e) => !there.has(e.uid)).map((e) => e.uid);
       if (gone.length) await cache.removeMessages(folder, gone);
-      const page = pageOf(all, limit);
-      const known = new Set(cached.map((e) => e.uid));
-      const missing = page.filter((uid) => !known.has(uid));
+      const known = new Map(cached.map((e) => [e.uid, e]));
+      const missing = pageOf(page.filter((m) => !known.has(m.uid)).map((m) => m.uid), limit);
       const fresh: CachedEnvelope[] = [];
+      const parts = new Map<number, TextPartInfo>();
       for (let i = 0; i < missing.length; i += FETCH_CHUNK) {
-        const fetched = await client.fetchEnvelopes(uidSet(missing.slice(i, i + FETCH_CHUNK)), { bodyStructure: true, references: true });
-        const snippets = await this.fetchSnippets(client, fetched);
-        for (const message of fetched) {
-          const envelope = toCachedEnvelope(message, message.uid ? snippets.get(message.uid) : undefined);
-          if (envelope) fresh.push(envelope);
+        for (const message of await client.fetchEnvelopes(uidSet(missing.slice(i, i + FETCH_CHUNK)), { bodyStructure: true, references: true })) {
+          const part = message.bodyStructure && firstTextPart(message.bodyStructure);
+          const envelope = toCachedEnvelope(message, part ? undefined : "");
+          if (!envelope) continue;
+          fresh.push(envelope);
+          if (part) parts.set(envelope.uid, part);
         }
       }
-      // Flags of what the list shows and the cache had.
-      const shownKnown = page.filter((uid) => known.has(uid));
-      const flagChanges: { uid: number; flags: string[] }[] = [];
-      for (let i = 0; i < shownKnown.length; i += FETCH_CHUNK) {
-        for (const message of await client.fetch(uidSet(shownKnown.slice(i, i + FETCH_CHUNK)), ["FLAGS"]))
-          if (message.uid && message.flags) flagChanges.push({ uid: message.uid, flags: message.flags });
-      }
-      const unseen = status.exists ? (await client.search({ seen: false })).length : 0;
-      // Conversations as the server sees them (THREAD=REFERENCES only).
-      const threads = page.length ? await client.thread(uidSet(page)).catch(() => null) : null;
-      return { all, page, fresh, flagChanges, unseen, threads };
+      return { limit, since, exists, page, known, fresh, parts };
     });
+    const { limit, since, exists, page, known, fresh, parts } = result;
     // A change made here meanwhile (marked read in the list, say) is newer
     // than what the server answered: it stays, in the cache and the list.
-    const touched = this.flagEdits.touched(key, since);
-    const own = (uid: number, flags: string[]) => (touched ? this.flagEdits.apply(key, since, uid, flags) : flags);
-    if (result.fresh.length) await cache.putEnvelopes(folder, touched ? result.fresh.map((e) => ({ ...e, flags: own(e.uid, e.flags) })) : result.fresh);
-    if (result.flagChanges.length) await cache.updateFlags(folder, result.flagChanges.map((c) => ({ uid: c.uid, flags: own(c.uid, c.flags) })));
-    // The unread count then keeps the one counted with the change.
-    if (!touched) this.setUnread(account, folder, result.unseen);
+    const own = (uid: number, flags: string[]) => this.flagEdits.apply(key, since, uid, flags);
+    if (fresh.length) await cache.putEnvelopes(folder, fresh.map((e) => ({ ...e, flags: own(e.uid, e.flags) })));
+    const flagChanges = page
+      .map(({ uid, flags }) => ({ uid, flags: own(uid, flags) }))
+      .filter(({ uid, flags }) => known.has(uid) && [...flags].sort().join(" ") !== [...known.get(uid)!.flags].sort().join(" "));
+    if (flagChanges.length) await cache.updateFlags(folder, flagChanges);
+    this.exists.set(key, exists);
+    const coming = this.previewsComing.get(key) ?? new Set();
+    for (const uid of parts.keys()) coming.add(uid);
+    this.previewsComing.set(key, coming);
     const envelopes = await cache.getEnvelopes(folder);
-    const pageSet = new Set(result.page);
-    if (result.threads) this.serverThreads.set(key, serverThreadIds(result.threads));
-    const listed = this.withServerThreads(envelopes.filter((e) => pageSet.has(e.uid)).map((e) => ({ ...e, account, folder, flags: own(e.uid, e.flags) })));
-    this.setList(key, { envelopes: listed, loading: false, error: null, more: result.all.length > limit });
+    const shown = new Set(page.map((m) => m.uid));
+    const listed = this.withServerParts(envelopes.filter((e) => shown.has(e.uid)).map((e) => ({ ...e, account, folder, flags: own(e.uid, e.flags) })));
+    this.setList(key, { envelopes: listed, loading: false, error: null, more: exists > limit });
     if (folder === INBOX) {
-      this.announce(account, result.fresh);
+      this.announce(account, fresh);
       if (this.snapshot.lists[UNIFIED]) await this.rebuildUnified();
+    }
+    // One after the other, should the next sync be done before it.
+    const rest = (this.syncRests.get(key) ?? Promise.resolve())
+      .then(() => (generation === this.generation ? this.syncRest(account, folder, [...shown], parts) : undefined))
+      .catch(() => undefined);
+    this.syncRests.set(key, rest);
+    return { rest };
+  }
+
+  private async syncRest(account: string, folder: string, uids: number[], parts: Map<number, TextPartInfo>) {
+    const key = listKey(account, folder);
+    const generation = this.generation;
+    const step = async <T>(work: (client: ImapClient) => Promise<T>) => {
+      const result = await this.exclusive(account, async (client) => {
+        // Another folder was opened: this one is finished the next time.
+        if (client.selected?.path !== folder && this.viewing.get(account) !== folder) throw new Error("left");
+        await this.ensureSelected(client, account, folder);
+        return work(client);
+      });
+      if (generation !== this.generation) throw new Error("locked");
+      return result;
+    };
+    // Conversations as the server sees them (THREAD=REFERENCES only).
+    const threads = uids.length ? await step((client) => client.thread(uidSet(uids)).catch((error) => (connectionLost(error) ? Promise.reject(error) : null))) : null;
+    if (threads) {
+      this.serverThreads.set(key, serverThreadIds(threads));
+      this.complete(account, folder);
+    }
+    const counted = await step(async (client) => {
+      const since = this.flagEdits.mark();
+      return { since, unseen: client.selected?.exists ? await client.unseen() : 0 };
+    });
+    // With a change made here meanwhile, the count that went with it stays.
+    if (!this.flagEdits.touched(key, counted.since)) this.setUnread(account, folder, counted.unseen);
+    // The first characters of each text, also where they never came.
+    const cache = await this.cacheFor(account);
+    const shown = new Set(uids);
+    const without = (await cache.getEnvelopes(folder)).filter((e) => shown.has(e.uid) && e.snippet === undefined).map((e) => e.uid);
+    const unknown = without.filter((uid) => !parts.has(uid));
+    for (let i = 0; i < unknown.length; i += FETCH_CHUNK)
+      for (const { uid, bodyStructure } of await step((client) => client.fetch(uidSet(unknown.slice(i, i + FETCH_CHUNK)), ["BODYSTRUCTURE"]))) {
+        const part = bodyStructure && firstTextPart(bodyStructure);
+        if (uid && part) parts.set(uid, part);
+      }
+    const bySection = new Map<string, number[]>();
+    for (const uid of without) {
+      const section = parts.get(uid)?.section ?? "";
+      bySection.set(section, [...(bySection.get(section) ?? []), uid]);
+    }
+    for (const [section, group] of bySection) {
+      // Without a text (or refused by the server): no preview.
+      const previews = new Map(group.map((uid) => [uid, ""]));
+      if (section)
+        for (const message of await step((client) => client.fetch(uidSet(group), [`BODY.PEEK[${section}]<0.${SNIPPET_BYTES}>`]).catch((error) => (connectionLost(error) ? Promise.reject(error) : [])))) {
+          const bytes = Object.values(message.bodies)[0];
+          if (message.uid && previews.has(message.uid) && bytes) previews.set(message.uid, snippetOf(decodePartial(bytes, parts.get(message.uid)!)));
+        }
+      await cache.updateSnippets(folder, previews);
+      this.complete(account, folder, previews);
+    }
+  }
+
+  // What came after the list: into the mails it shows by now.
+  private complete(account: string, folder: string, previews = new Map<number, string>()) {
+    const key = listKey(account, folder);
+    for (const uid of previews.keys()) this.previewsComing.get(key)?.delete(uid);
+    for (const at of folder === INBOX ? [key, UNIFIED] : [key]) {
+      const shown = this.snapshot.lists[at]?.envelopes ?? [];
+      const envelopes = this.withServerParts(shown.map((e) => (e.account === account && e.folder === folder && previews.has(e.uid) ? { ...e, snippet: previews.get(e.uid) } : e)));
+      if (envelopes.some((e, i) => e !== shown[i])) this.setList(at, { envelopes });
     }
   }
 
@@ -1385,35 +1493,6 @@ export class MailRuntime {
     const fresher = fresh.filter((e) => e.uid > before && isUnread(e));
     const account = this.account(accountId);
     if (fresher.length && account) this.onNewMail?.(account, fresher);
-  }
-
-  // The first characters of each message's text: the first text part,
-  // its first bytes decoded (quoted-printable or base64, UTF-8 or Latin-1).
-  private async fetchSnippets(client: ImapClient, messages: Awaited<ReturnType<ImapClient["fetchEnvelopes"]>>) {
-    const out = new Map<number, string>();
-    const bySection = new Map<string, { uids: number[]; part: TextPartInfo }[]>();
-    for (const message of messages) {
-      if (!message.uid || !message.bodyStructure) continue;
-      const part = firstTextPart(message.bodyStructure);
-      if (!part) continue;
-      const list = bySection.get(part.section) ?? [];
-      list.push({ uids: [message.uid], part });
-      bySection.set(part.section, list);
-    }
-    for (const [section, entries] of bySection) {
-      const uids = entries.flatMap((e) => e.uids);
-      try {
-        const fetched = await client.fetch(uidSet(uids), [`BODY.PEEK[${section}]<0.${SNIPPET_BYTES}>`]);
-        for (const message of fetched) {
-          const entry = entries.find((e) => e.uids.includes(message.uid ?? -1));
-          const bytes = Object.values(message.bodies)[0];
-          if (message.uid && entry && bytes) out.set(message.uid, snippetOf(decodePartial(bytes, entry.part)));
-        }
-      } catch {
-        // No previews for these; the list still shows.
-      }
-    }
-    return out;
   }
 
   // ---- Messages ----
@@ -1463,16 +1542,19 @@ export class MailRuntime {
     return undefined;
   }
 
-  // One attachment left out when a large message was opened, decoded.
-  async attachment(account: string, folder: string, uid: number, attachment: OmittedAttachment): Promise<Uint8Array> {
-    const bytes = await this.exclusive(
-      account,
-      async (client) => {
-        await this.ensureSelected(client, account, folder);
-        return fetchAttachment(client, uid, attachment);
-      },
-      { priority: true },
-    );
+  // One attachment left out when a large message was opened, decoded. Each
+  // piece of it is a task of its own: another mail opens in between.
+  async attachment(account: string, folder: string, uid: number, attachment: OmittedAttachment, options: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {}): Promise<Uint8Array> {
+    const piece = (partial: [number, number]) =>
+      this.exclusive(
+        account,
+        async (client) => {
+          await this.ensureSelected(client, account, folder);
+          return client.fetchBody(uid, { section: attachment.section, partial });
+        },
+        { priority: true },
+      );
+    const bytes = await fetchAttachment(piece, attachment, options);
     if (!bytes) throw new Error("gone");
     return bytes;
   }
@@ -1581,7 +1663,8 @@ export class MailRuntime {
       });
       const cache = await this.cacheFor(account);
       await cache.removeMessages(folder, uids);
-      this.uids.set(listKey(account, folder), (this.uids.get(listKey(account, folder)) ?? []).filter((u) => !uids.includes(u)));
+      const held = this.exists.get(listKey(account, folder));
+      if (held !== undefined) this.exists.set(listKey(account, folder), Math.max(0, held - uids.length));
       const unread = removed.filter(isUnread).length;
       if (unread) this.setUnread(account, folder, Math.max(0, (this.snapshot.unread[unreadKey(account, folder)] ?? 0) - unread));
       // The target's list is read again when it is opened.
@@ -1785,7 +1868,7 @@ export class MailRuntime {
     };
   }
 
-  private async sendNow(job: SendJob, options: { serial?: boolean } = {}) {
+  private async sendNow(job: SendJob, options: { serial?: boolean; progress?: (done: number, total: number) => void } = {}) {
     const account = this.account(job.accountId);
     if (!account) throw new Error("no-account");
     const built = buildMessage({ ...job.message, date: new Date() });
@@ -1793,7 +1876,7 @@ export class MailRuntime {
     const smtp = await connectSmtp({ relayUrl: defaultRelayUrl(), host: account.smtp.host, port: account.smtp.port });
     try {
       await this.smtpLogin(smtp, account);
-      const result = await smtp.send(built.envelope.from, built.envelope.to, built.raw);
+      const result = await smtp.send(built.envelope.from, built.envelope.to, built.raw, options.progress);
       if (!result.accepted.length) throw new SmtpError("recipient", result.rejected.map((r) => r.message).join("; ") || "Rejected");
     } finally {
       await smtp.quit().catch(() => undefined);
@@ -1804,7 +1887,8 @@ export class MailRuntime {
     const sent = this.folderOf(account.id, "sent");
     if (sent && !account.sentSavedByServer)
       await this.exclusive(account.id, (client) => client.append(sent.path, built.raw, { flags: ["\\Seen"] })).catch(() => undefined);
-    if (job.draft) await this.discardDraft(account.id, job.draft).catch(() => undefined);
+    const draft = job.storing ? await job.storing : job.draft;
+    if (draft) await this.discardDraft(account.id, draft).catch(() => undefined);
     if (job.answered) await this.setFlag(account.id, job.answered.folder, [job.answered.uid], "\\Answered", true).catch(() => undefined);
     if (options.serial) return;
     const recipients: Address[] = [...(job.message.to ?? []), ...(job.message.cc ?? []), ...(job.message.bcc ?? [])].map((a) => ({ name: a.name ?? "", address: a.address }));
@@ -1908,9 +1992,10 @@ export class MailRuntime {
   // ---- Staying up to date ----
 
   private onUpdate(accountId: string, update: ImapUpdate) {
-    if (update.type === "exists" || update.type === "expunge" || update.type === "vanished") this.dirty.add(accountId);
-    else if (update.type === "fetch" && update.message.uid && update.message.flags) {
-      const folder = this.selected.get(accountId);
+    const folder = this.selected.get(accountId);
+    if (update.type === "exists" || update.type === "expunge" || update.type === "vanished") {
+      if (folder) this.dirty.add(listKey(accountId, folder));
+    } else if (update.type === "fetch" && update.message.uid && update.message.flags) {
       const uid = update.message.uid,
         flags = update.message.flags;
       if (folder) this.patchEnvelopes(accountId, folder, [uid], (e) => ({ ...e, flags }));
@@ -1941,9 +2026,13 @@ export class MailRuntime {
         });
         // News that came with other commands first (new mail can arrive
         // while syncing, too).
-        for (let round = 0; round < 5 && this.dirty.delete(accountId); round++) await this.syncFolder(accountId, folder);
+        const key = listKey(accountId, folder);
+        const news = async () => {
+          for (let round = 0; round < 5 && this.dirty.delete(key); round++) await (await this.syncFolder(accountId, folder)).rest;
+        };
+        await news();
         // Still more: a pause, then on. IDLE would not tell of it again.
-        if (this.dirty.has(accountId)) {
+        if (this.dirty.has(key)) {
           await sleep(NEWS_PAUSE, signal);
           continue;
         }
@@ -1951,7 +2040,7 @@ export class MailRuntime {
         // server's "+" (ImapClient counts it).
         await client.idle({ timeoutMs: folder === INBOX ? 20 * 60_000 : 2 * 60_000, returnOnUpdate: true, signal });
         if (signal.aborted || generation !== this.generation) return;
-        for (let round = 0; round < 5 && this.dirty.delete(accountId); round++) await this.syncFolder(accountId, folder);
+        await news();
         if (folder !== INBOX) await this.checkInbox(accountId);
         failures = 0;
       } catch {
@@ -1966,7 +2055,7 @@ export class MailRuntime {
     const status = await this.exclusive(accountId, (client) => client.status(INBOX));
     if (status.unseen !== null) this.setUnread(accountId, INBOX, status.unseen);
     const seen = this.lastSeenInbox.get(accountId);
-    if (status.uidNext && seen !== undefined && status.uidNext - 1 > seen) await this.syncFolder(accountId, INBOX);
+    if (status.uidNext && seen !== undefined && status.uidNext - 1 > seen) await (await this.syncFolder(accountId, INBOX)).rest;
   }
 
   // Pull to refresh, the "Aktualisieren" button.

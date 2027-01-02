@@ -6,7 +6,7 @@
 // they are), uploaded like every attachment (POST /api/upload: quota, type
 // check, size limit, placeholder), and read back as PNG/JPEG for the PDF
 // export. Calls of the sticker and template library (lib/notebook-library.ts).
-import { postUpload } from "@/lib/upload-progress";
+import { trayUpload } from "../tray-upload";
 import { api, requireConnection } from "../ui";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import type { InkImageBytes } from "@/lib/ink/pdf-export";
@@ -59,15 +59,13 @@ export async function preparePicture(file: File): Promise<{ file: File; width: n
 }
 
 export type Uploaded = { id: string; url: string; name: string; mime: string; placeholder?: { w: number; h: number } };
-export async function uploadToPage(pageId: string, file: File): Promise<Uploaded> {
+// A moment or more: its progress with "Cancel" at the window's corner.
+export async function uploadToPage(pageId: string, file: File, stop?: AbortSignal): Promise<Uploaded> {
   requireConnection();
   const form = new FormData();
   form.append("pageId", pageId);
   form.append("file", file);
-  const response = await postUpload(form, { headers: idempotencyHeaders() });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || "Upload failed");
-  return body as Uploaded;
+  return await trayUpload<Uploaded>(form, undefined, stop);
 }
 
 // Pictures of the sheets for the PDF export: PNG or JPEG through a canvas

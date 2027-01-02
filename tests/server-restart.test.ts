@@ -170,6 +170,23 @@ test("a page that comes late renews the copy; one of a signed-out session or a p
   }
 });
 
+test("what became protected leaves the copy, under whatever address the page asked for it", async () => {
+  const page = "/api/pages/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f",
+    picture = "/api/files/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f";
+  for (const [asked, kept] of [
+    [`${page}?rows=window`, [page, `${page}?rows=slim`]],
+    [`${picture}?small=480`, [picture, `${picture}?small=480`]],
+  ] as const) {
+    const w = hangingWorker();
+    for (const key of kept) w.data.set(key, new Response("kept"));
+    w.ask(asked);
+    await w.settle();
+    w.waiting.at(-1)!.answer(w.from("protected", { headers: { "X-Flowplan-No-Copy": "1" } }));
+    await w.settle();
+    for (const key of [asked, ...kept]) assert.equal(w.data.has(key), false, `${asked}: ${key}`);
+  }
+});
+
 test("without a whole copy, and while one works, an answer is waited for", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   // A file of the stored page is missing.

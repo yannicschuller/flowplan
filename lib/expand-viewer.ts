@@ -153,6 +153,9 @@ export function imageItem(image: { src: string; alt: string; title?: string; mim
   const item = { kind: "image" as const, src, alt: image.alt, title: image.title ?? image.alt, ...(image.mime ? { mime: image.mime } : {}) };
   return isPlainView(view) ? item : { ...item, view };
 }
+// What the viewer is called while it shows the item.
+export const itemTitle = (item: ExpandItem | undefined, t: (de: string, en: string) => string) =>
+  item?.title || (item?.kind === "image" ? item.alt : "") || (item?.kind === "diagram" ? t("Diagramm", "Diagram") : t("Bild", "Image"));
 // "Open original" shows the file as a page of its own. One decrypted in this
 // browser has the app's origin there, so only a raster picture may: never an
 // SVG, nor a file of unknown type. Files of the server come with its headers.

@@ -145,6 +145,7 @@ import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { serverMessage } from "@/lib/server-message";
 import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
+import { onlyLevelsMoved } from "@/lib/meeting-ui";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-options";
 import { TABLE_MENU_EVENT, currentCell, menuOfCells, type TableMenuKind } from "@/lib/table-commands";
 type Positioned = DocumentBlock & {
@@ -677,7 +678,9 @@ export function DocumentBlockControls({
     resize.observe(editor.view.dom);
     resize.observe(surface.current);
     // Images and diagram previews can change height without a document transaction.
-    const mutation = new MutationObserver(refresh);
+    const mutation = new MutationObserver((changes) => {
+      if (!onlyLevelsMoved(changes)) refresh();
+    });
     mutation.observe(editor.view.dom, {
       subtree: true,
       childList: true,

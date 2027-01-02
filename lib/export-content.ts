@@ -54,6 +54,7 @@ import { PDF_MAX_RECORDS } from "./print-options";
 import { withLiveFileNames } from "./file-live-names-server";
 import { labelledItems, labelsFor, memberLabels } from "./link-labels-server";
 import { withRecordValues } from "./record-values-server";
+import { exportStep } from "./export-steps";
 
 export type ExportSelection = {
   pageId?: string;
@@ -435,7 +436,8 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
       .map(([key, value]) => ({ name: key, value: Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? (value ? ct("Ja", "Yes") : ct("Nein", "No")) : String(value) }));
     return { tags, properties };
   };
-  const pages = (await mapAsync(selected, async ({ page, depth, part, encrypted }): Promise<ExportPage | ExportPage[]> => {
+  const pages = (await mapAsync(selected, async ({ page, depth, part, encrypted }, at): Promise<ExportPage | ExportPage[]> => {
+    await exportStep(at + 1, selected.length);
     if (part)
       return {
         page,
@@ -485,7 +487,9 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     if (options.rowId && !visibleRecords.length) throw new HttpError(404, "Eintrag fehlt.");
     rowCount += visibleRecords.length;
     if (rowCount > MAX_ROWS) throw new HttpError(413, `Bitte höchstens ${MAX_ROWS.toLocaleString("de-DE")} Einträge je ${options.format}-Export auswählen.`);
-    const records = await mapAsync(visibleRecords, async (row) => {
+    const records = await mapAsync(visibleRecords, async (row, at) => {
+      // Chosen records: a page each.
+      if (chosenRows && page.id === root?.id) await exportStep(at + 1, visibleRecords.length);
       const computed = computedCells(row, fields, related.related, related.relatedSchemas);
       const title = cellText(computed[fields[0].id]) || recordWord();
       const values = await mapAsync(fields, async (field) => await propertyText(computed[field.id], field, related, members, fields));

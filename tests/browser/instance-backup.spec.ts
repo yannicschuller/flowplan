@@ -82,6 +82,21 @@ test("admins download an instance backup and stage or cancel a restore", async (
       .getByRole("button", { name: "Wiederherstellung abbrechen" })
       .click();
     await expect(section.getByText("Sicherung auswählen")).toBeVisible();
+    // The upload on its way can be cancelled: nothing is staged.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await admin.route("**/api/admin/instance-backup?*", async (route) => {
+      await held;
+      await route.abort().catch(() => {});
+    });
+    await section.getByLabel("Instanzsicherung hochladen").setInputFiles(file);
+    await ask.getByRole("textbox").fill(name ?? word);
+    await ask.getByRole("button", { name: "Wiederherstellen" }).click();
+    await expect(section.getByRole("progressbar")).toBeVisible();
+    await section.getByRole("button", { name: "Abbrechen", exact: true }).click();
+    await expect(section.getByRole("progressbar")).toHaveCount(0);
+    await expect(section.getByText("Sicherung auswählen")).toBeVisible();
+    release();
   } finally {
     await context.close();
   }

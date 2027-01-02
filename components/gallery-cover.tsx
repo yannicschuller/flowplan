@@ -2,6 +2,7 @@
 import { useT } from "./i18n";
 import { useState } from "react";
 import { useImagePlaceholder } from "./image-placeholder";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 export function GalleryCover({
   url,
   fit,
@@ -27,7 +28,7 @@ export function GalleryCover({
     >
       {url && !failed ? (
         <img
-          src={url}
+          src={smallPictureUrl(url, 960)}
           alt=""
           loading="lazy"
           draggable={false}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bodyLength } from "@/lib/body-length";
 import { HttpError, checkOrigin, refuseWhileReadOnly } from "@/lib/auth";
 import { allow } from "@/lib/action-limits";
 import { eventStream } from "@/lib/event-stream";
@@ -174,7 +175,7 @@ export async function GET(req: Request, { params }: Context) {
       if (!picture) throw notFound();
       const headers = { ETag: picture.etag, "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff" };
       if (notModified(req, picture.etag)) return new Response(null, { status: 304, headers });
-      return new Response(new Uint8Array(picture.bytes), { headers: { ...headers, "Content-Type": picture.mime, "Content-Length": String(picture.bytes.length) } });
+      return new Response(new Uint8Array(picture.bytes), { headers: { ...headers, "Content-Type": picture.mime, ...bodyLength(picture.bytes.length) } });
     }
     throw notFound();
   });

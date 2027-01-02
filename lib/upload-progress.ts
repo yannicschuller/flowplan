@@ -1,24 +1,16 @@
-// A POST of a form with the upload's progress (#561): XMLHttpRequest, as
-// fetch() cannot report how much of a request body has gone out yet. The
+// A POST of a form with the upload's progress (#561, lib/progress-fetch.ts). The
 // answer is read as fetch() callers read it – JSON, a refusal as the
 // server's message (lib/server-message.ts), no connection as fetch()'s
 // TypeError – and the request can be cancelled. With an Idempotency-Key it is
 // sent again a few times after a lost connection (lib/upload-retry.ts): the
 // file arrives once.
 import { IDEMPOTENCY_HEADER } from "./idempotency-key";
+import { isCancelled, progressFetch, UploadCancelled, type Progress } from "./progress-fetch";
 import { serverMessage } from "./server-message";
 import { explainFailure } from "./unreadable-file";
 import { sendAgain, waitFor } from "./upload-retry";
 
-export type Progress = { loaded: number; total: number };
-// Cancelled by the person: not an error to report.
-export class UploadCancelled extends Error {
-  constructor() {
-    super("cancelled");
-    this.name = "UploadCancelled";
-  }
-}
-export const isCancelled = (error: unknown) => error instanceof UploadCancelled;
+export { isCancelled, UploadCancelled, type Progress };
 
 type Options = {
   headers?: Record<string, string>;
@@ -71,47 +63,35 @@ export function sendWithProgress<T = unknown>(url: string, body: FormData, optio
     })();
     return { done, cancel: () => controller.abort() };
   }
-  const Request = options.Request ?? XMLHttpRequest;
   const repeats = options.retry !== false && !!options.headers?.[IDEMPOTENCY_HEADER];
-  let request: XMLHttpRequest | null = null;
-  let cancelled = false;
-  let stop = () => {};
-  const stopped = new Promise<void>((done) => (stop = done));
+  const controller = new AbortController();
+  const { signal } = controller;
+  const stopped = new Promise<void>((done) => signal.addEventListener("abort", () => done(), { once: true }));
   const wait = (ms: number) => Promise.race([(options.wait ?? waitFor)(ms), stopped]);
-  const attempt = () =>
-    new Promise<Response>((resolve, reject) => {
-      const sent = new Request();
-      request = sent;
-      sent.open("POST", url);
-      for (const [name, value] of Object.entries(options.headers ?? {})) sent.setRequestHeader(name, value);
-      const size = options.size ?? 0;
-      sent.upload.onprogress = (e) => options.onProgress?.({ loaded: e.loaded, total: e.lengthComputable && e.total ? e.total : Math.max(size, e.loaded) });
-      sent.onload = () => {
-        options.onStatus?.(sent.status);
-        resolve(new Response(sent.responseText || null, { status: sent.status }));
-      };
+  const attempt = async () => {
+    try {
+      const response = await progressFetch(
+        url,
+        { method: "POST", headers: options.headers, body, signal },
+        ({ loaded, total }) => options.onProgress?.({ loaded, total: total || Math.max(options.size ?? 0, loaded) }),
+        options.Request,
+      );
+      options.onStatus?.(response.status);
+      return response;
+    } catch (error) {
       // A file that cannot be read (a folder handed over as a file, #799)
       // fails the request like a lost connection: named as what it is.
-      sent.onerror = () => void explainFailure(new TypeError("Failed to fetch"), body.get("file")).then(reject);
-      sent.ontimeout = () => reject(new TypeError("Failed to fetch"));
-      sent.onabort = () => reject(cancelled ? new UploadCancelled() : new TypeError("Failed to fetch"));
-      sent.send(body);
-    });
+      throw signal.aborted ? error : await explainFailure(error, body.get("file"));
+    }
+  };
   const done = (async () => {
     try {
-      return await readAnswer<T>(repeats ? await sendAgain(attempt, { again, stopped: () => cancelled, wait }) : await attempt());
+      return await readAnswer<T>(repeats ? await sendAgain(attempt, { again, stopped: () => signal.aborted, wait }) : await attempt());
     } catch (error) {
-      throw cancelled ? new UploadCancelled() : error;
+      throw signal.aborted ? new UploadCancelled() : error;
     }
   })();
-  return {
-    done,
-    cancel() {
-      cancelled = true;
-      stop();
-      request?.abort();
-    },
-  };
+  return { done, cancel: () => controller.abort() };
 }
 
 // fetch("/api/upload", { method: "POST", body: form }) for callers without

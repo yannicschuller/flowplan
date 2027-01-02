@@ -2,6 +2,7 @@
 // drop (components/offline.ts). Pure functions over cache keys (path plus
 // query) so the plan is testable; public/sw.js repeats them for Periodic
 // Background Sync (tests/offline-plan.test.ts checks both agree).
+import { wholePictureKey } from "./offline-kind";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const PAGE_KEY = new RegExp(`^/api/pages/(${UUID})(?:[/?]|$)`, "i");
@@ -122,7 +123,8 @@ export function planFiles({ keys, referenced, includeRecords, cards = [], kept =
     const file = FILE_KEY.exec(key)?.[1]?.toLowerCase();
     if (!file) continue;
     if (!wanted.has(file)) drop.push(key);
-    else stored.add(file);
+    // A small version of a picture seen in a list is not the picture.
+    else if (!wholePictureKey(key)) stored.add(file);
   }
   const missing = [...wanted].filter((id) => !stored.has(id) && (includeRecords || always.has(id)));
   const add = [...missing.filter((id) => keep.has(id)), ...missing.filter((id) => !keep.has(id))].map(fileUrl);
@@ -217,6 +219,15 @@ export function countsAsUpdate({ pages, others, failed }: { pages: number; other
   if (pages > 0 && failed.filter((item) => PAGE_EXACT.test(item.url)).length >= pages) return false;
   const missed = failed.filter((item) => item.reason !== "size" && !(item.reason === "server" && FILE_KEY.test(item.url)));
   return missed.length <= Math.max(3, Math.floor((pages + others) / 10));
+}
+
+// How far a refresh is. `share` is for a bar: none until it knows which pages
+// to fetch (`planned`), and never less than before although later steps
+// (records, files) add to the total.
+export type OfflineProgress = { done: number; total: number; share: number | null };
+export function advanced(before: OfflineProgress | null, done: number, total: number, planned: boolean): OfflineProgress {
+  const share = planned && total > 0 ? Math.max(before?.share ?? 0, Math.min(1, done / total)) : (before?.share ?? null);
+  return { done, total, share };
 }
 
 // Visible record ids of a stored page answer (databases only).

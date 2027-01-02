@@ -1,42 +1,14 @@
 "use client";
-// The light part of Nextcloud embeds (#1274): the editor's node view and
-// the mounting in read-only documents. The card itself
+// The light part of Nextcloud embeds (#1274): the mounting in read-only
+// documents (the editor's node view: components/embed-nodes.tsx). The card itself
 // (components/nextcloud-embed.tsx, with the PDF and Office viewers it
 // reaches) loads only once a Nextcloud embed is on the page, so documents
 // without one do not carry it in their bundle (scripts/quality-check.mjs).
-import { Suspense, lazy } from "react";
-import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { loadView } from "./load-view";
 import type { Locale } from "@/lib/i18n";
 
 // Where a card is: the page (and record) in the app, or the link on a
 // published page – the server checks that the embed is on it.
 export type NextcloudContext = { pageId?: string; rowId?: string; shareToken?: string };
-
-const NextcloudEmbed = lazy(() => loadView(() => import("./nextcloud-embed")));
-
-// The block in the editor; `context` comes from the editor (its page and
-// record). Until the card has loaded, the share link stands in its place.
-export function nextcloudEmbedView(context: NextcloudContext) {
-  return function NextcloudEmbedView({ node, selected }: NodeViewProps) {
-    const { src, title, width } = node.attrs as { src: string; title: string; width: number };
-    return (
-      <NodeViewWrapper className={`consent-embed nextcloud-embed${selected ? " is-selected" : ""}`} data-nextcloud-embed={src} data-width={width && width !== 100 ? width : undefined} contentEditable={false}>
-        <Suspense
-          fallback={
-            <div className="consent-embed-card nextcloud-embed-pending" aria-busy="true">
-              <a className="consent-embed-url" href={src} target="_blank" rel="noopener noreferrer">
-                {title || src.replace(/^https:\/\//, "")}
-              </a>
-            </div>
-          }
-        >
-          <NextcloudEmbed src={src} title={title} context={context} />
-        </Suspense>
-      </NodeViewWrapper>
-    );
-  };
-}
 
 // Read-only documents and published pages (components/read-only-document.tsx):
 // each stored card becomes the interactive one, once the card's module has

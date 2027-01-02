@@ -201,13 +201,14 @@ test("the right frame shows the kept copy while the server cannot be reached (#6
   const unavailable = page.locator(".load-failed, .page-missing");
 
   // The server restarts: the proxy in front of it answers 502 with its own
-  // page. The right frame's refresh (every 10 s) fails – its page stays.
+  // page. The right frame's refresh (every 30 s while the live stream runs)
+  // fails – its page stays.
   let refused = 0;
   await page.route(/\/api\/pages\//, (route) => {
     refused++;
     return route.fulfill({ status: 502, contentType: "text/html", body: "<html><body>502 Bad Gateway</body></html>" });
   });
-  await expect.poll(() => refused, { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(() => refused, { timeout: 45_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(1000);
   await expect(unavailable).toHaveCount(0);
   for (const frame of [main, side]) await expect(frame.locator("tr[data-row-id]", { hasText: `Karte ${stamp}` })).toBeVisible();

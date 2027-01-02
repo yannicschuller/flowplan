@@ -25,3 +25,9 @@ test("a change beyond typing sends what was typed first, in a save of its own (#
   assert.match(source, /editor\.on\("beforeTransaction", before\)/);
   assert.match(source, /transaction\.steps\.every\(\(step\) => step instanceof ReplaceStep\)/);
 });
+
+test("a save carries the change, not the whole page as HTML", () => {
+  const save = source.slice(source.indexOf('action: rowId ? "row.document.sync"'), source.indexOf("}, accountHeaders());"));
+  assert.match(save, /update: bytesTo64\(update\)/);
+  assert.doesNotMatch(save, /html/i);
+});

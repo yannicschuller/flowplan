@@ -22,6 +22,8 @@ import {
 } from "@phosphor-icons/react";
 import { ContextMenuSheet } from "../context-menu-sheet";
 import { useT } from "../i18n";
+import { DownloadStatus } from "../download-status";
+import type { Progress } from "@/lib/progress-fetch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useMenuKeys } from "../menu-keys";
 import { SHEET_MEDIA } from "../ui";
@@ -68,6 +70,7 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ModelScene | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [info, setInfo] = useState<Info | null>(null);
   const [problem, setProblem] = useState<LoadProblem | null>(null);
   const [view, setView] = useState<ViewName>("iso");
@@ -118,7 +121,7 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
     const controller = new AbortController();
     let scene: ModelScene | null = null;
     let observer: ResizeObserver | null = null;
-    loadModel(src, format, controller.signal)
+    loadModel(src, format, controller.signal, (now) => !controller.signal.aborted && setProgress(now))
       .then((model) => {
         if (controller.signal.aborted || !canvas.current || !stage.current) return;
         unitRef.current = model.unit;
@@ -355,11 +358,16 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
           </div>
         )}
         {!info && !problem && (
-          <p className="viewer3d-message" role="status">
-            {cad
-              ? t("CAD-Datei wird gelesen … Beim ersten Mal lädt Flowplan dafür den CAD-Leser (etwa 7 MB).", "Reading the CAD file … The first time, Flowplan loads the CAD reader for it (about 7 MB).")
-              : t("3D-Modell wird geladen …", "Loading 3D model …")}
-          </p>
+          <DownloadStatus
+            className="viewer3d-message"
+            progress={progress}
+            loading={t("3D-Modell wird geladen …", "Loading 3D model …")}
+            reading={
+              cad
+                ? t("CAD-Datei wird gelesen … Beim ersten Mal lädt Flowplan dafür den CAD-Leser (etwa 7 MB).", "Reading the CAD file … The first time, Flowplan loads the CAD reader for it (about 7 MB).")
+                : t(`Liest ${name} …`, `Reading ${name} …`)
+            }
+          />
         )}
         {problem && (
           <p className="viewer3d-message is-error" role="alert">

@@ -8,6 +8,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowsIn, Blueprint, DownloadSimple, MagnifyingGlassMinus, MagnifyingGlassPlus, Moon, Ruler, Stack, Sun, Trash, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { DownloadStatus } from "../download-status";
+import type { Progress } from "@/lib/progress-fetch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useViewerDialog } from "../use-viewer-dialog";
 import { singleKeyOff } from "@/lib/keymap";
@@ -37,6 +39,7 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
   const [problem, setProblem] = useState<DrawingProblem | null>(null);
   const [visible, setVisible] = useState<boolean[]>([]);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [paper, setPaper] = useState<Paper>(prefersDark() ? "dark" : "light");
   const [measuring, setMeasuring] = useState(false);
   const [pending, setPending] = useState(false);
@@ -53,7 +56,7 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
     const controller = new AbortController();
     let view: DrawingCanvas | null = null;
     let observer: ResizeObserver | null = null;
-    loadDrawing(src, format, controller.signal)
+    loadDrawing(src, format, controller.signal, (now) => !controller.signal.aborted && setProgress(now))
       .then((loaded) => {
         if (controller.signal.aborted || !canvas.current || !stage.current) return;
         view = new DrawingCanvas(canvas.current, loaded.scene, {
@@ -188,11 +191,16 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
           )}
         />
         {!scene && !problem && (
-          <p className="viewer3d-message" role="status">
-            {format === "dwg"
-              ? t("DWG-Datei wird gelesen … Beim ersten Mal lädt Flowplan dafür den DWG-Leser (etwa 11 MB).", "Reading the DWG file … The first time, Flowplan loads the DWG reader for it (about 11 MB).")
-              : t("Zeichnung wird geladen …", "Loading drawing …")}
-          </p>
+          <DownloadStatus
+            className="viewer3d-message"
+            progress={progress}
+            loading={t("Zeichnung wird geladen …", "Loading drawing …")}
+            reading={
+              format === "dwg"
+                ? t("DWG-Datei wird gelesen … Beim ersten Mal lädt Flowplan dafür den DWG-Leser (etwa 11 MB).", "Reading the DWG file … The first time, Flowplan loads the DWG reader for it (about 11 MB).")
+                : t(`Liest ${name} …`, `Reading ${name} …`)
+            }
+          />
         )}
         {problem && (
           <p className="viewer3d-message is-error" role="alert">

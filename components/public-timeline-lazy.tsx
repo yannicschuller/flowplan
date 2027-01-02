@@ -5,4 +5,4 @@
 import dynamic from "next/dynamic";
 import { loadView } from "./load-view";
 
-export const PublicTimelineGrid = dynamic(() => loadView(() => import("./public-timeline").then((m) => m.PublicTimelineGrid)));
+export const PublicTimelineGrid = dynamic(() => loadView(() => import("./public-timeline").then((m) => m.PublicTimelineGrid), { withPage: true }));

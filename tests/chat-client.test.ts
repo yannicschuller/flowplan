@@ -28,9 +28,11 @@ import {
   toComposer,
   toTokens,
   triggerAt,
+  withConversations,
   withLatest,
   withNewer,
   withOlder,
+  withReopened,
   withWritten,
   wrapSelection,
   type ChatMessage,
@@ -273,4 +275,37 @@ test("while reading further up, the messages of others below are counted", () =>
   const list = [message(1, "du"), message(2, "du"), message(3, "ich"), message(4, "du", { deleted: true }), message(5, "du", { threadId: "1" }), message(6, "du", { threadId: "1", alsoChannel: true }), message(PENDING_SEQ + 1, "ich", { pending: true })];
   assert.equal(countSince(list, 1, "ich"), 2);
   assert.equal(countSince(list, 6, "ich"), 0);
+});
+
+test("conversations asked for by id go into the list in the server's order, and what else changed is named", () => {
+  const c = (id: string, lastSeq = 1, readSeq = 1, kind = "channel") => ({ id, kind: kind as "channel" | "direct", lastSeq, readSeq, unread: lastSeq - readSeq, mentions: 0 });
+  const list = { enabled: true, channels: [c("a"), c("b"), c("gone")], direct: [c("x", 1, 1, "direct"), c("y", 1, 1, "direct")] };
+  // y has a new message and comes first; a is as it was; b was read elsewhere; n is new here.
+  const part = { enabled: true, channels: [], direct: [c("y", 2, 1, "direct")], order: [["a", 1, 1], ["n", 0, 0], ["b", 1, 0], ["y", 2, 1], ["x", 1, 1]] as [string, number, number][] };
+  const merged = withConversations(list, part);
+  assert.deepEqual(merged.list.channels.map((x) => x.id), ["a", "b"]);
+  assert.deepEqual(merged.list.direct, [c("y", 2, 1, "direct"), c("x", 1, 1, "direct")]);
+  assert.equal(merged.list.channels[0], list.channels[0], "unchanged ones stay the same object");
+  assert.deepEqual(merged.also, ["n", "b"]);
+  assert.ok(!("order" in merged.list));
+});
+
+test("read here while the answer was on its way: the count does not come back", () => {
+  const c = (lastSeq: number, readSeq: number, unread = lastSeq - readSeq) => ({ id: "a", kind: "channel" as const, lastSeq, readSeq, unread, mentions: unread });
+  const answer = (now: ReturnType<typeof c>) => ({ channels: [now], direct: [], order: [["a", now.lastSeq, now.readSeq]] as [string, number, number][] });
+  // Read up to 5 here, the server did not know yet.
+  const read = withConversations({ channels: [c(5, 5)], direct: [] }, answer(c(5, 4)));
+  assert.deepEqual([read.list.channels, read.also], [[c(5, 5)], []]);
+  // A newer one came as well: how many are unread only the server knows, asked once more.
+  const more = withConversations({ channels: [c(5, 5)], direct: [] }, answer(c(6, 4)));
+  assert.deepEqual([more.list.channels, more.also], [[c(6, 4)], ["a"]]);
+  assert.deepEqual(withConversations(more.list, answer(c(6, 4))).also, [], "and not for ever, should it never have heard of it");
+});
+
+test("back in a conversation: what is gone by now does not stay, what was written here meanwhile does", () => {
+  const m = (seq: number) => ({ id: `m${seq}`, seq }) as ChatMessage;
+  const copy = { messages: [m(1), m(2)], hasOlder: false, hasNewer: false };
+  const now = { ...copy, messages: [...copy.messages, m(3)] };
+  assert.deepEqual(withReopened(now, { messages: [] }, copy).messages, [m(3)]);
+  assert.deepEqual(withReopened(now, { messages: [m(2)] }, copy).messages, [m(2), m(3)]);
 });

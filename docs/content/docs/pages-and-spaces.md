@@ -84,14 +84,14 @@ Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Sm
   - **Nach „Ziel“ kopieren** – ein eigener Tag bzw. eine eigene Eigenschaft im Zielbereich, mit allen Werten (Voreinstellung, wenn es am Ziel nichts Gleichnamiges gibt; ist der Name dort schon vergeben, bekommt die Kopie den Namen des alten Bereichs dazu, z. B. „Phase (Vertrieb)“),
   - **Entfernen** – die Werte gehen dann verloren.
 
-  Ohne diese Wahl wird nichts verschoben – auch nicht per Drag and Drop, beim Verschieben mehrerer Seiten oder über die API: Werte gehen nie stillschweigend verloren. **Rückgängig** holt die Seiten zurück und ordnet ihre Tags wieder den gleichnamigen des alten Bereichs zu. Die Originale im alten Bereich bleiben bestehen.
+  Ohne diese Wahl wird nichts verschoben – auch nicht per Drag and Drop, beim Verschieben mehrerer Seiten oder über die API. **Rückgängig** holt die Seiten zurück und ordnet ihre Tags wieder den gleichnamigen des alten Bereichs zu. Die Originale im alten Bereich bleiben bestehen.
 
 > [!NOTE]
-> Beim Verschieben behalten Seiten ihre Adresse. Links auf die Seite funktionieren weiter, sofern die lesende Person Zugriff im neuen Arbeitsbereich hat.
+> Verschobene Seiten behalten ihre Adresse: Links funktionieren weiter, sofern die lesende Person Zugriff im neuen Arbeitsbereich hat.
 
 ## Favoriten und „Verlinkt von“
 
-Der Stern in der Kopfzeile (auf dem Telefon **Favorit** im Menü `⋯`) legt eine Seite unter **Favoriten** in der Seitenleiste ab – persönlich, andere sehen deine Favoriten nicht. Unten auf jeder Seite zeigt **Verlinkt von**, welche Seiten und Datenbank-Einträge auf diese verweisen.
+Der Stern in der Kopfzeile (auf dem Telefon **Favorit** im Menü `⋯`) legt eine Seite unter deinen persönlichen **Favoriten** in der Seitenleiste ab. Unten auf jeder Seite zeigt **Verlinkt von**, welche Seiten und Datenbank-Einträge auf diese verweisen.
 
 **Heute als Favorit:** Im Menü `⋯` eines Journals oder eines seiner Tage – oder per Rechtsklick auf das Journal in der Seitenleiste – legt **Heute zu Favoriten** einen eigenen Eintrag „<Journal> – Heute“ unter **Favoriten** ab. Er öffnet immer den aktuellen Tag, legt ihn bei Bedarf an wie **Heute** und steht neben dem Stern der Journalseite. {since=0.11.6}
 
@@ -105,7 +105,7 @@ Bereiche und Unterbereiche haben dasselbe Menü: `…` neben dem Namen, Rechtskl
 - Sichtbarkeit zwischen öffentlich (alle Mitglieder) und privat wechseln,
 - **Wer hat Zugriff** (für Eigentümer des Arbeitsbereichs): Gruppen und Personen mit eigenen Rechten hinzufügen, zwischen **Ansehen** und **Bearbeiten** wechseln oder entfernen – wie unter [Gruppen & Rechte](/workspaces-and-permissions#gruppen); Rechte vergibt nur, wer den Bereich sieht, {since=0.13.0}
 - **Bereich duplizieren**: unabhängige Kopie aller aktiven Seiten, Einträge und Anhänge; Kommentare, Versionen und Freigaben werden nicht übernommen,
-- **Git-Export** (nur für die Eigentümerin oder den Eigentümer des Bereichs, wenn die Administration ihn eingeschaltet hat): den Bereich täglich oder wöchentlich in ein Git-Repository übertragen, siehe [Git-Export eines Bereichs](/markdown-git-export#git-export-eines-bereichs),
+- **Git-Export** (nur für Eigentümer des Bereichs, wenn die Administration ihn eingeschaltet hat): den Bereich täglich oder wöchentlich in ein Git-Repository übertragen, siehe [Git-Export eines Bereichs](/markdown-git-export#git-export-eines-bereichs),
 - in den Papierkorb verschieben. Der letzte aktive Bereich bleibt erhalten, bis ein weiterer existiert.
 
 **Bereich für neue Seiten** {since=0.17.1}: Unter **Einstellungen → Bereiche** wählst du für dich, welcher Bereich bei neuen Seiten vorausgewählt ist. **Automatisch** nimmt den der offenen Seite.
@@ -159,7 +159,7 @@ Gelöschte Seiten und Bereiche landen im **Papierkorb** unten in der Seitenleist
 
 - **Wiederherstellen** holt eine Seite mit den Unterseiten zurück, die mit ihr zusammen gelöscht wurden. Unterseiten, die schon vorher im Papierkorb lagen, bleiben dort – mit ihrer eigenen Frist.
 - **Endgültig löschen** neben einer Seite löscht sie samt ihren Unterseiten im Papierkorb. Der Dialog nennt die Seite und wie viele Unterseiten mitgehen. Dazu brauchst du dasselbe Recht wie zum Löschen: Bearbeiten der Seite. Unterseiten, die du nicht bearbeiten darfst, bleiben einzeln im Papierkorb.
-- **Papierkorb leeren** löscht alles im Papierkorb, was du löschen darfst: Seiten, die du bearbeiten darfst, Bereiche, die du verwaltest, und gelöschte Einträge, die du bearbeiten darfst. Der Dialog zeigt vorher die Anzahl. Seiten aus privaten Bereichen anderer und Seiten, die du nur lesen kannst, bleiben unberührt.
+- **Papierkorb leeren** löscht alles darin, was du löschen darfst: Seiten und Einträge, die du bearbeiten darfst, und Bereiche, die du verwaltest. Der Dialog zeigt vorher die Anzahl. Private Bereiche anderer und Seiten, die du nur lesen kannst, bleiben unberührt.
 - Endgültig gelöscht werden die Seite mit Inhalt, Versionen, Kommentaren und Randkommentaren, bei Datenbanken Eigenschaften, Ansichten und Einträge, dazu hochgeladene Dateien, Favoriten, Veröffentlichungen, Freigabelinks, Benachrichtigungen und Suchtreffer. Links aus anderen Seiten zeigen danach auf eine gelöschte Seite. Zurück führt nur eine [Sicherung](/storage-and-backups). Dateinamen bleiben im [Aktivitätsprotokoll](/administration#aktivitaetsprotokoll).
 - Nach **30 Tagen** im Papierkorb wird alles automatisch endgültig gelöscht – Seiten, Bereiche, Einträge, Dateien und [Vorlagen](/templates#eigene-vorlagen). Die Zeile oben nennt die Frist, jede Seite zeigt, wie viele Tage ihr noch bleiben. Admins ändern die Frist unter [Grenzen & Aufbewahrung](/administration#grenzen-aufbewahrung) (0 = nie automatisch).
 

@@ -3,6 +3,7 @@ import { openSidebarTool } from "./sidebar-tools";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { savesText } from "./document-save";
 async function session(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -150,17 +151,12 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
     });
     await page.route("**/api/command", async (route) => {
       const data = route.request().postDataJSON();
-      if (
-        data.action === "document.sync" &&
-        data.html?.includes("Draft before area deletion")
-      )
-        await gate;
+      if (savesText(data, "Draft before area deletion")) await gate;
       await route.continue();
     });
     const pending = page.waitForRequest(
       (req) =>
-        req.url().endsWith("/api/command") &&
-        req.postDataJSON()?.html?.includes("Draft before area deletion"),
+        req.url().endsWith("/api/command") && savesText(req.postDataJSON(), "Draft before area deletion"),
     );
     await page.getByLabel("Dokumentinhalt", { exact: true }).click();
     await page.keyboard.insertText("Draft before area deletion");

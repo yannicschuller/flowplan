@@ -62,6 +62,8 @@ import { serverMessage } from "@/lib/server-message";
 import { useEditorEditable } from "./editor-editable";
 import { Meeting, MeetingCite, MeetingTranscript } from "@/lib/meeting-schema";
 import { BROWSER_CAPTURE_HINT, MEETING_LANGUAGES, MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, citeAria, citeLabel, meetingSegmentIndex, type CitedSegment, type MeetingLanguage, type MeetingPreset, type MeetingTrack } from "@/lib/meeting-core";
+import { isCancelled } from "@/lib/progress-fetch";
+import { UploadBar } from "./upload-bar";
 import { MeetingRecorder, activeRecorder, getJson, postJson, systemAudioSupport, uploadMeetingFiles, type RecorderState } from "@/lib/meeting-recorder";
 import {
   calmState,
@@ -73,9 +75,10 @@ import {
   matchMembers,
   normalizeLevels,
   silentSourceOf,
+  transcribingText,
   transcriptEditableByDefault,
   withGlossaryEntry,
-  type Levels,
+  type TranscriptionProgress,
 } from "@/lib/meeting-ui";
 import {
   clearTranscript,
@@ -100,7 +103,8 @@ import { AnchoredPopover } from "./meeting-popover";
 import { escapeForLayer, layerHost } from "./layer-host";
 import { openLayerCount } from "@/lib/back-layers";
 import { LoadState } from "./load-state";
-import { Avatar, Modal } from "./ui";
+import { MeetingLevels } from "./meeting-levels";
+import { Avatar, endedSession, Modal } from "./ui";
 import { useAnnounced } from "./focus-after";
 import { useKeepFocus } from "./dialog-focus";
 import { useBackLayer } from "./use-back-layer";
@@ -135,6 +139,7 @@ type Status = {
   resultsReady?: boolean;
   consentRequired: boolean;
   transcription: boolean;
+  progress?: TranscriptionProgress | null;
   [key: string]: unknown;
 };
 type Settings = {
@@ -238,10 +243,10 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const [consent, setConsent] = useState(false);
   const [recorder, setRecorder] = useState<MeetingRecorder | null>(null);
   const [recording, setRecording] = useState<RecorderState | null>(null);
-  const [levels, setLevels] = useState<Levels>({});
   const [silent, setSilent] = useState<MeetingTrack | null>(null);
   const [notice, setNotice] = useState("");
   const [upload, setUpload] = useState<number | null>(null);
+  const uploading = useRef<AbortController | null>(null);
   const [hover, setHover] = useState<{ text: string; label: string; x: number; y: number } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<{ text: string; sids: string[] } | null>(null);
@@ -352,14 +357,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     if (!recorder) setRecorder(running);
     return running.subscribe(setRecording);
   }, [recorder, meetingId]);
-  // Its levels per source, and a source that stays silent (the warning
-  // goes once that source has sound again).
+  // A source that stays silent (the warning goes once that source has sound
+  // again); the levels themselves: components/meeting-levels.tsx.
   useEffect(() => {
     if (!recorder) return;
     return recorder.subscribeLevels(
       (next) => {
         const read = normalizeLevels(next);
-        setLevels((current) => ({ ...current, ...read }));
         setSilent((quiet) => (quiet && (read[quiet] || 0) > SOUND ? null : quiet));
       },
       (source) => setSilent(source),
@@ -488,7 +492,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       onError: context.onError,
     });
     try {
-      setLevels({});
       setSilent(null);
       await next.start();
       setRecorder(next);
@@ -534,7 +537,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     }
     setRecorder(null);
     setRecording(null);
-    setLevels({});
     setSilent(null);
     await load();
     setTab("transcript");
@@ -560,15 +562,19 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     setConsentOpen(false);
     // Two files: the first is the microphone, the second the call.
     const chosen: Partial<Record<MeetingTrack, File>> = picked.length === 2 ? { me: picked[0], others: picked[1] } : { mixed: picked[0] };
+    const control = new AbortController();
+    uploading.current = control;
     setUpload(0);
     try {
-      await uploadMeetingFiles({ meetingId, pageId: context.pageId, rowId: context.rowId, consent, language: spoken, files: chosen }, setUpload);
-      await load();
+      await uploadMeetingFiles({ meetingId, pageId: context.pageId, rowId: context.rowId, consent, language: spoken, files: chosen }, { signal: control.signal, onProgress: setUpload, onStatus: (status) => endedSession("/api/meetings", status) });
     } catch (error) {
-      handle(error);
-    } finally {
+      // The block is as it was before, also without a connection.
       setUpload(null);
+      if (!isCancelled(error)) handle(error);
     }
+    await load();
+    // Not that of another file chosen meanwhile.
+    if (uploading.current === control) setUpload(null);
   };
   const playConsent = () => {
     if (typeof speechSynthesis === "undefined") return;
@@ -927,7 +933,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   };
 
   const trackLabel = (track: MeetingTrack) => (track === "others" ? t("Systemton", "System sound") : track === "mixed" ? t("Alle", "Everyone") : t("Mikrofon", "Microphone"));
-  const levelTracks = (Object.keys(levels) as MeetingTrack[]).filter((k) => recorder?.tracks.includes(k) ?? true);
   const quiet = silent || silentSourceOf(recording);
 
   return (
@@ -1027,31 +1032,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               <span className="meeting-timer" role="timer">{formatTimestamp(recording.elapsedMs / 1000)}</span>
               <span className="muted meeting-record-state">
                 {phaseText}
+                {recording.phase === "uploading" && recording.pending > 1 && ` · ${t(`noch ${recording.pending} Teile`, `${recording.pending} pieces left`)}`}
                 {offlineText}
                 {recording.limitMs && recording.limitMs < 2 * 60 * 60_000
                   ? ` · ${t(`höchstens ${Math.floor(recording.limitMs / 60_000)} Min.`, `at most ${Math.floor(recording.limitMs / 60_000)} min`)}`
                   : ""}
               </span>
-              {levelTracks.length > 0 && recording.phase === "recording" && (
-                <span className="meeting-levels">
-                  {levelTracks.map((track) => (
-                    <span key={track} className={`meeting-level${quiet === track ? " silent" : ""}`}>
-                      {/* A single one is named by the state before it. */}
-                      {levelTracks.length > 1 && <span className="meeting-level-label">{trackLabel(track)}</span>}
-                      <span
-                        className="meeting-level-bar"
-                        role="meter"
-                        aria-label={t(`Pegel ${trackLabel(track)}`, `Level ${trackLabel(track)}||audio`)}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={Math.round((levels[track] || 0) * 100)}
-                      >
-                        <span style={{ transform: `scaleX(${Math.max(0.02, levels[track] || 0)})` }} />
-                      </span>
-                    </span>
-                  ))}
-                </span>
-              )}
+              {recorder && <MeetingLevels recorder={recorder} shown={recording.phase === "recording"} quiet={quiet} name={trackLabel} />}
               <span className="meeting-record-actions">
                 {recording.phase === "recording" && (
                   <button type="button" className="button" onClick={() => recorder?.pause()}>
@@ -1071,11 +1058,18 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               </span>
             </>
           ) : upload !== null ? (
-            <span className="muted meeting-record-state">{t(`Wird hochgeladen … ${Math.round(upload * 100)} %`, `Uploading … ${Math.round(upload * 100)} %`)}</span>
+            <span className="muted meeting-record-state">
+              <UploadBar share={upload} label={t("Aufnahme hochladen", "Upload recording")} text={`${Math.round(upload * 100)} %`} />
+              {t(`Wird hochgeladen … ${Math.round(upload * 100)} %`, `Uploading … ${Math.round(upload * 100)} %`)}
+              {/* Everything is there: what follows is the transcription. */}
+              <button type="button" className="text-button" disabled={upload >= 1} onClick={() => uploading.current?.abort()}>
+                {t("Abbrechen", "Cancel")}
+              </button>
+            </span>
           ) : calm.kind === "busy" ? (
             <span className="muted meeting-record-state">
               <span className="meeting-spinner" aria-hidden />
-              {busyText}
+              {status?.status === "transcribing" ? transcribingText(status.progress, t) : busyText}
             </span>
           ) : calm.kind === "failed" ? (
             <span className="meeting-status meeting-status-failed" role="alert">

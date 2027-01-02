@@ -12,7 +12,8 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tip
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { Node as TiptapNode } from "@tiptap/core";
 import { Blueprint, Cube, FileHtml, FilePdf } from "@phosphor-icons/react";
-import { PdfInline, PdfThumbnail, openPdf } from "./pdf-viewer";
+import { PdfInline, PdfThumbnail } from "./pdf-document";
+import { openPdf } from "./pdf-viewer";
 import { fileBlockDisplay } from "@/lib/file-blocks";
 import { openModel } from "./model-viewer";
 import { openHtml } from "./html-viewer";
@@ -21,8 +22,8 @@ import { OfficeCard } from "./office-card";
 import { MODEL_FORMAT_LABELS, isDrawingFormat, modelFormatOf } from "@/lib/model-formats";
 import { useT } from "./i18n";
 import { ClipPlayer } from "./clip-player";
-import { ConsentEmbedView } from "./consent-embed";
-import { nextcloudEmbedView, type NextcloudContext } from "./nextcloud-embed-lazy";
+import { ConsentEmbedView, nextcloudEmbedView } from "./embed-nodes";
+import type { NextcloudContext } from "./nextcloud-embed-lazy";
 import { embedProvider } from "@/lib/embed-providers";
 import { useLiveFileName } from "./file-live-names";
 

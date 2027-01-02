@@ -16,6 +16,7 @@ import { CopyButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { AiProviderFooter } from "./ai-context";
 import { api } from "./ui";
+import { useFollowText } from "./use-follow-text";
 
 type Phase = "ask" | "running" | "done" | "error" | "exists";
 
@@ -100,6 +101,7 @@ export function JournalAiSummary({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const preview = useMemo(() => aiMarkdownToHtml(answer), [answer]);
+  const follow = useFollowText<HTMLDivElement>(answer, phase === "running");
   const save = async (replace = false) => {
     setSaving(true);
     try {
@@ -174,7 +176,7 @@ export function JournalAiSummary({
               </span>
             </p>
           )}
-          <div className={`ai-preview${phase === "running" ? " streaming" : ""}`} aria-live="polite" aria-busy={phase === "running"}>
+          <div className={`ai-preview${phase === "running" ? " streaming" : ""}`} aria-live="polite" aria-busy={phase === "running"} {...follow}>
             {answer ? (
               <div dangerouslySetInnerHTML={{ __html: preview }} />
             ) : phase === "running" ? (

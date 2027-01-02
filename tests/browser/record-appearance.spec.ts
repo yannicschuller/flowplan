@@ -108,7 +108,7 @@ test("records get their own icon and cover, shown in dialog, table and gallery",
   await page.getByRole("button", { name: "Galerie", exact: true }).click();
   const cover = (await find()).cover;
   await expect(
-    page.locator(`.gallery-cover img[src="${cover}"]`),
+    page.locator(`.gallery-cover img[src^="${cover}"]`),
   ).toBeVisible();
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: p.id });

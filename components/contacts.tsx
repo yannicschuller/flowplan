@@ -116,6 +116,7 @@ export function ContactCard({
   onError: (message: string) => void;
 }) {
   const t = useT();
+  const [saving, setSaving] = useState(false);
   const has = (id: string) => fields.some((f) => f.id === id);
   const get = (id: string) => (has(id) ? text(row.cells[id]) : "");
   const name = text(row.cells[fields[0]?.id || "title"]) || [get("firstName"), get("lastName")].filter(Boolean).join(" ");
@@ -193,7 +194,14 @@ export function ContactCard({
         className="icon-button contact-vcard"
         title={t("Als vCard herunterladen", "Download as vCard")}
         aria-label={t("Als vCard herunterladen", "Download as vCard")}
-        onClick={() => void downloadVCards(pageId, name || "Kontakt", [row.id]).catch((e) => onError((e as Error).message))}
+        disabled={saving}
+        aria-busy={saving || undefined}
+        onClick={() => {
+          setSaving(true);
+          void downloadVCards(pageId, name || "Kontakt", [row.id])
+            .catch((e) => onError((e as Error).message))
+            .finally(() => setSaving(false));
+        }}
       >
         <DownloadSimple size={17} />
       </button>
@@ -298,7 +306,12 @@ function useContactsMenu({
     "Nur für Administratoren, Konten mit LDAP-Anmeldung und Mitglieder, die in einen Arbeitsbereich eingeladen wurden – nicht für Gäste.",
     "Only for administrators, accounts that sign in with LDAP and members invited to a workspace – not for guests.",
   );
-  const exportAll = (rowIds?: string[]) => void downloadVCards(pageId, title || "Kontakte", rowIds).catch((e) => onError((e as Error).message));
+  const exportAll = (rowIds?: string[]) => {
+    setBusy(true);
+    void downloadVCards(pageId, title || "Kontakte", rowIds)
+      .catch((e) => onError((e as Error).message))
+      .finally(() => setBusy(false));
+  };
   const items = (
     <>
       {editable && status?.available && (
@@ -326,12 +339,12 @@ function useContactsMenu({
           {t("vCard importieren (.vcf) …", "Import vCard (.vcf) …")}
         </Dropdown.Item>
       )}
-      <Dropdown.Item className="dropdown-item" onSelect={() => exportAll()}>
+      <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => exportAll()}>
         <DownloadSimple />
         {t("Alle als vCard exportieren", "Export all as vCard")}
       </Dropdown.Item>
       {selected.length > 0 && (
-        <Dropdown.Item className="dropdown-item" onSelect={() => exportAll(selected)}>
+        <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => exportAll(selected)}>
           <DownloadSimple />
           {t(`Auswahl als vCard exportieren (${selected.length})`, `Export selection as vCard (${selected.length})`)}
         </Dropdown.Item>

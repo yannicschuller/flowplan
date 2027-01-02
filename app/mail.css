@@ -422,6 +422,25 @@
   margin: 0 var(--space-3) var(--space-2);
   font-size: var(--text-sm);
 }
+/* A large mail on its way (components/mail/sending.tsx). */
+.mail-sending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-sm);
+}
+.mail-sending-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-sending .muted {
+  font-variant-numeric: tabular-nums;
+}
+.mail-sending .upload-placeholder-bar {
+  grid-column: 1 / -1;
+}
 .mail-list {
   list-style: none;
   margin: 0;
@@ -700,8 +719,15 @@
 .mail-reader-account {
   color: var(--secondary);
 }
-.mail-reader-loading {
-  padding: var(--space-4);
+/* The place of a list or a mail while it loads (components/skeleton.tsx). */
+.mail-loading {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 var(--space-3);
+}
+.mail-reader-body > .mail-loading {
+  padding: 0;
 }
 .mail-images-bar {
   display: flex;
@@ -796,6 +822,10 @@
   .mail-attachment-open {
     min-height: 44px;
   }
+}
+.mail-attachment .muted {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .mail-attachment-name {
   max-width: 16rem;

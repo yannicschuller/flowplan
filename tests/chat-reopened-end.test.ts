@@ -51,7 +51,8 @@ Object.defineProperties(proto, {
 });
 proto.getBoundingClientRect = function (this: HTMLElement) {
   const box = this.closest<HTMLElement>(".chat-messages");
-  const top = !box || box === this ? 0 : lines(box).indexOf(this) * LINE - box.scrollTop;
+  // (The "Neu" line: where its message is.)
+  const top = !box || box === this ? 0 : lines(box).indexOf(this.classList.contains("chat-new-line") ? this.nextElementSibling! : this) * LINE - box.scrollTop;
   const height = !box || box === this ? HEIGHT : LINE;
   return { top, height, bottom: top + height } as DOMRect;
 };
@@ -66,13 +67,25 @@ const stored = Array.from({ length: 200 }, (_, i) => ({
   id: uuid(i + 1), channelId: CHANNEL, seq: i + 1, author: { id: "ben", name: "Ben" }, text: `Zeile ${i + 1}`, cipher: null, threadId: null, alsoChannel: false, replyCount: 0, lastReplyAt: null,
   createdAt: i * 1000, editedAt: null, deleted: false, reactions: [], attachments: [], links: [], mayEdit: false, mayDelete: false,
 }));
-const channel = { id: CHANNEL, kind: "channel", general: true, name: "", lastSeq: 200, unread: 0, mentions: 0, notify: "all", encrypted: false, mayPost: false, rules: {} };
+let unread = 0;
+const channel = { get unread() { return unread; }, id: CHANNEL, kind: "channel", general: true, name: "", lastSeq: 200, mentions: 0, notify: "all", encrypted: false, mayPost: false, rules: {} };
 // How long the newer messages are on their way.
 let newerTakes = 30;
-globalThis.fetch = (async (url: string) => {
+// Answers wait until the test lets them through.
+let held: PromiseWithResolvers<void> | null = null;
+// How far one has read, as it was sent, and whether the server takes it.
+const marks: number[] = [];
+let takesMarks = true;
+globalThis.fetch = (async (url: string, init?: RequestInit) => {
+  const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+  if (body.action === "chat.read") {
+    marks.push(body.seq);
+    return Response.json(takesMarks ? {} : { error: "x" }, { status: takesMarks ? 200 : 503 });
+  }
   const { pathname, searchParams: q } = new URL(url, "https://flowplan.test");
   // On its way: what is there meanwhile is drawn.
   await new Promise((done) => setTimeout(done, q.has("after") ? newerTakes : 30));
+  await held?.promise;
   void document.querySelector(".chat-messages")?.scrollTop;
   if (pathname === "/api/chat/thread") return Response.json({ parent: stored.find((m) => m.id === q.get("message")), replies: [], refs: { users: {}, pages: {} } });
   if (pathname !== "/api/chat/messages") return Response.json({ scheduled: [], channels: [], direct: [] });
@@ -142,4 +155,87 @@ test("the conversation itself, opened from a linked message far back, shows its 
   } finally {
     await act(async () => root.unmount());
   }
+});
+
+test("back in a conversation one just left: at its end at once, then at the \"Neu\" line, and where one scrolled to meanwhile", async (t) => {
+  const visit = async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    t.after(() => act(async () => root.unmount()));
+    await act(async () => root.render(h(ChatConversation, { ctx, channelId: CHANNEL, messageId: null, pane: false, onBack: null })));
+    const box = host.querySelector<HTMLElement>(".chat-messages")!;
+    const last = () => Number(lines(box).at(-1)?.getAttribute("data-chat-message")?.slice(-12) ?? 0);
+    const until = async (seq: number) => {
+      for (const end = Date.now() + 10_000; last() !== seq && Date.now() < end; ) await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+      assert.equal(last(), seq);
+    };
+    return { box, last, until, leave: () => act(async () => root.unmount()) };
+  };
+  const answer = () => {
+    held?.resolve();
+    held = null;
+  };
+  const end = (box: HTMLElement) => box.scrollHeight - box.clientHeight;
+  const more = (n: number) => {
+    for (let i = 0; i < n; i++) stored.push({ ...stored[199], id: uuid(stored.length + 1), seq: stored.length + 1, text: "neu" });
+    unread = n;
+  };
+  (await import("../lib/chat-kept")).forgetConversations();
+  const first = await visit();
+  assert.ok(first.box.querySelector(".skeleton-list .sk-avatar"), "the first time: rows with pictures");
+  await first.until(200);
+  await first.leave();
+  // Three came meanwhile.
+  more(3);
+  held = Promise.withResolvers();
+  const again = await visit();
+  assert.deepEqual([again.last(), again.box.scrollTop, again.box.querySelector(".skeleton")], [200, end(again.box), null]);
+  answer();
+  await again.until(203);
+  const line = again.box.querySelector<HTMLElement>(".chat-new-line")!;
+  assert.equal(line.nextElementSibling!.getAttribute("data-chat-message"), uuid(201));
+  await again.leave();
+  more(20);
+  held = Promise.withResolvers();
+  const third = await visit();
+  assert.equal(third.last(), 203);
+  const place = (seq: number) => Math.round(third.box.querySelector(`[data-chat-message="${uuid(seq)}"]`)!.getBoundingClientRect().top);
+  await act(async () => void third.box.dispatchEvent(new Event("scroll", { bubbles: true })));
+  await act(async () => {
+    third.box.scrollTop = 1400;
+    third.box.dispatchEvent(new Event("scroll", { bubbles: true }));
+  });
+  const read = place(190);
+  answer();
+  await third.until(223);
+  assert.equal(place(190), read, "nobody is taken away from what they read");
+  await third.leave();
+  // Many unread ones: the line comes to the top.
+  more(30);
+  const fourth = await visit();
+  await fourth.until(253);
+  assert.equal(Math.round(fourth.box.querySelector(".chat-new-line")!.getBoundingClientRect().top), 8);
+  await fourth.leave();
+});
+
+test("a read mark the server did not take is sent again when the tab is shown", async (t) => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  t.after(() => act(async () => root.unmount()));
+  const settle = (ms: number) => act(async () => void (await new Promise((done) => setTimeout(done, ms))));
+  const shown = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+  unread = 0;
+  marks.length = 0;
+  takesMarks = false;
+  await act(async () => root.render(h(ChatConversation, { ctx, channelId: CHANNEL, messageId: null, pane: false, onBack: null })));
+  for (const end = Date.now() + 10_000; !marks.length && Date.now() < end; ) await settle(50);
+  const newest = stored.length;
+  assert.deepEqual(marks, [newest]);
+  takesMarks = true;
+  await shown();
+  await settle(20);
+  await shown();
+  assert.deepEqual(marks, [newest, newest]);
 });

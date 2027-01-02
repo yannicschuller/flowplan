@@ -75,3 +75,45 @@ test("Aufgabe hinzufügen writes into the chosen task database, and back to the 
     await page.request.post("/api/command", { headers: { origin }, data: { action: "task.target", workspaceId, databaseId: null } });
   }
 });
+
+test("a list that was asked for before does not take the chosen destination back", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await command(page, { action: "profile.onboarded" });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const workspaceId = boot.workspace.id as string;
+  await command(page, { action: "task.target", workspaceId, databaseId: null });
+  const name = `Ziel bleibt ${info.project.name} ${Date.now()}`;
+  const db = await command(page, { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: name, kind: "database", databaseKind: "tasks" });
+  try {
+    await page.goto("/#tasks");
+    const field = page.getByRole("combobox", { name: "Aufgabe hinzufügen" });
+    await expect(field).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Ziel: Aufgaben" })).toBeVisible();
+    // The list after a new task is read by the server and held on its way.
+    let release = () => {};
+    const chosen = new Promise<void>((done) => (release = done));
+    let asked = 0;
+    await page.route(/\/api\/tasks\?/, async (route) => {
+      const first = ++asked === 1;
+      const response = await route.fetch();
+      if (first) await chosen;
+      await route.fulfill({ response });
+    });
+    await field.fill(`Vorher ${Date.now()}`);
+    await field.press("Enter");
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Ziel: Aufgaben" }).click();
+    const panel = page.getByRole("dialog", { name: "Neue Aufgaben landen in" });
+    await panel.locator("label", { hasText: name }).click();
+    const chip = page.getByRole("button", { name: `Ziel: ${name}` });
+    await expect(chip).toBeVisible();
+    release();
+    await page.waitForTimeout(600);
+    await expect(chip).toBeVisible();
+  } finally {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await command(page, { action: "task.target", workspaceId, databaseId: null });
+    await command(page, { action: "page.delete", pageId: db.id });
+  }
+});

@@ -49,6 +49,7 @@ import {
   type SavedRange,
   type Scale,
 } from "@/lib/timeline-scale";
+import { dateFormatter } from "@/lib/locale-tag";
 import { announce } from "@/lib/announce";
 import { focusSoon } from "./focus-after";
 
@@ -396,7 +397,7 @@ export function frameStyle(frame: TimelineFrame, weekends: boolean) {
 }
 
 function format(day: number, tag: string, options: Intl.DateTimeFormatOptions) {
-  return new Date(day * DAY).toLocaleDateString(tag, { ...options, timeZone: "UTC" });
+  return dateFormatter(tag, { ...options, timeZone: "UTC" }).format(day * DAY);
 }
 function segmentLabel(s: AxisSegment, tag: string, t: Translate, width: number, top: boolean) {
   if (s.unit === "year") return String(s.value);

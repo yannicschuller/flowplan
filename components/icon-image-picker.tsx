@@ -1,6 +1,7 @@
 "use client";
-import { postUpload } from "@/lib/upload-progress";
-import { serverMessage } from "@/lib/server-message";
+import { isCancelled } from "@/lib/progress-fetch";
+import { uploadFile } from "./upload-file";
+import { UploadLines, useUploadLines } from "./upload-lines";
 import { useT } from "./i18n";
 import { needsConnection } from "./ui";
 import { useState } from "react";
@@ -8,7 +9,6 @@ import { FileButton } from "./file-button";
 import { gridKeys, tabStop } from "./choice-keys";
 import { imageAccept, type PageImage } from "@/lib/page-appearance";
 import { compressImage } from "@/lib/image-compress";
-import { idempotencyHeaders } from "@/lib/idempotency-key";
 
 // Image icons are uploaded to (or chosen from) the images of a page; database
 // records use the images of their database page.
@@ -27,6 +27,7 @@ export function IconImagePicker({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [uploads, setUploads] = useState<PageImage[]>([]);
+  const sending = useUploadLines();
   const all = [
     ...new Map([...uploads, ...images].map((i) => [i.url, i])).values(),
   ];
@@ -62,14 +63,11 @@ export function IconImagePicker({
             body.set("pageId", pageId);
             body.set("file", file);
             body.set("purpose", "cover");
-            const response = await postUpload(body, { headers: idempotencyHeaders() });
-            const result = await response.json();
-            if (!response.ok)
-              throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
+            const result = await sending.run(file.name, file.size, (watch) => uploadFile<PageImage>(body, watch));
             setUploads((prior) => [...prior, result]);
             await onSelect(result.url);
           } catch (e) {
-            setError((e as Error).message);
+            if (!isCancelled(e)) setError((e as Error).message);
           } finally {
             setBusy(false);
           }
@@ -77,6 +75,7 @@ export function IconImagePicker({
       >
         {t("Bild hochladen", "Upload image")}
       </FileButton>
+      <UploadLines of={sending} />
       <p className="muted">
         {t("Quadratische Bilder wirken am besten · PNG, JPEG, GIF, WebP oder AVIF · maximal 10 MB", "Square images work best · PNG, JPEG, GIF, WebP or AVIF · at most 10 MB")}
       </p>

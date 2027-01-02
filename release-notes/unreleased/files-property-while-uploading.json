@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Eigenschaft „Dateien“: Was du während eines Uploads entfernst oder hinzufügst, bleibt jetzt so. Bisher stellte das Ende des Uploads den Stand von vorher wieder her.",
+  "en": "Files property: what you remove or add while a file is uploading now stays that way. Until now, the end of the upload brought back the state from before.",
+  "fr": "Propriété « Fichiers » : ce que vous retirez ou ajoutez pendant un envoi est maintenant conservé. Jusqu’ici, la fin de l’envoi rétablissait l’état précédent.",
+  "zh": "“文件”属性：上传过程中移除或添加的内容现在会保留。此前上传结束后会恢复到之前的状态。",
+  "issues": []
+}

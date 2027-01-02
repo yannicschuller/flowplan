@@ -16,7 +16,8 @@ import { DownloadSimple, File as FileIcon, FilePdf, Lock, Paperclip } from "@pho
 import { LinkTargetIcon, MentionLink } from "./page-link-icons-store";
 import { ImageViewer } from "./image-viewer";
 import { useViewerEntry } from "./use-viewer-entry";
-import { openPdf, PdfThumbnail } from "./pdf-viewer";
+import { PdfThumbnail } from "./pdf-document";
+import { openPdf } from "./pdf-viewer";
 import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { pageLocationHash } from "@/lib/page-location";
@@ -169,12 +170,9 @@ export function CommentBody({
 export function CommentFiles({
   files,
   onRemove,
-  pending = [],
 }: {
   files: CommentAttachment[];
   onRemove?: (index: number) => void;
-  // Drafts: files still uploading (their names), shown after the others.
-  pending?: string[];
 }) {
   const t = useT();
   const [viewer, setViewer] = useViewerEntry<{ src: string; alt: string }>();
@@ -258,13 +256,6 @@ export function CommentFiles({
           </span>
         );
       })}
-      {pending.map((name, index) => (
-        <span className="comment-file uploading" role="listitem" key={`pending-${index}`}>
-          <Paperclip size={16} aria-hidden="true" />
-          <span className="comment-file-name">{name}</span>
-          <small>{t("Wird hochgeladen …", "Uploading …")}</small>
-        </span>
-      ))}
       {viewer && <ImageViewer image={viewer} onClose={() => setViewer(null)} />}
     </div>
   );

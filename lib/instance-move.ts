@@ -16,6 +16,7 @@
 // read-only; and hands everything to the restore on the next start (kept as
 // pre-move-<time>), exactly like a restore from a backup.
 import { snapshotDatabase } from "./db-snapshot";
+import { bodyLength } from "./body-length";
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { closeSync, createReadStream, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -388,7 +389,7 @@ export function serveMoveFile(source: string | { fd: number; size: number }, ran
     headers: {
       ...MOVE_HEADERS,
       "Content-Type": "application/octet-stream",
-      "Content-Length": String(size - start),
+      ...bodyLength(size - start),
       "Accept-Ranges": "bytes",
       ...(match ? { "Content-Range": `bytes ${start}-${size - 1}/${size}` } : {}),
     },

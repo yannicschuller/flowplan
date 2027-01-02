@@ -1160,6 +1160,7 @@ export default function DatabaseChart({
   sprints,
   editable,
   valuesFolded = false,
+  calculated = false,
   onSave,
   onOpenRow,
 }: {
@@ -1175,6 +1176,8 @@ export default function DatabaseChart({
   editable: boolean;
   // The value table starts folded (a dashboard's tile, #1814).
   valuesFolded?: boolean;
+  // The records hold calculated values ready made (lib/dashboard.ts).
+  calculated?: boolean;
   onSave: (c: ChartConfig, version: number) => Promise<unknown>;
   onOpenRow: (id: string) => void;
 }) {
@@ -1476,7 +1479,7 @@ export default function DatabaseChart({
                   onOpenRow(r.id);
                 }}
               >
-                <span>{recordTitleText(r, fields, { fields, members, related, ...names, t }) || t("Ohne Titel", "Untitled")}</span>
+                <span>{recordTitleText(r, fields, { fields, members, related, ...names, t, calculated }) || t("Ohne Titel", "Untitled")}</span>
                 {config.aggregate !== "count" && (
                   <small>{typeof r.cells[config.yField || ""] === "number" ? number(r.cells[config.yField || ""] as number) : cellText(r.cells[config.yField || ""]) || "–"}</small>
                 )}

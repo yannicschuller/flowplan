@@ -4,14 +4,13 @@
 // the person may read, sub-spaces included (#1708). From the space's row in the sidebar and from
 // Settings → Data.
 import { useState } from "react";
-import { serverMessage } from "@/lib/server-message";
-import { flushOpenDocuments } from "@/lib/document-flush";
 import { exportName } from "@/lib/export-name";
 import { useT } from "./i18n";
 import { Select } from "./select";
-import { downloadBlob, Modal } from "./ui";
-import { downloadExport, downloadPdf, epubUrl, pdfUrl, printExport } from "./export-download";
-import { requestPrint } from "./print-dialog";
+import { Modal } from "./ui";
+import { downloadPdf, epubUrl, pdfUrl, prepareLargeExport, prepareMarkdown, printExport } from "./export-download";
+import { ExportProgress, useExportRun } from "./export-run";
+import { requestPrint, type PrintRequest } from "./print-dialog";
 
 type SpaceChoice = { id: string; name: string; parent_id?: string | null };
 
@@ -20,50 +19,28 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
   const [spaceId, setSpaceId] = useState(initial || spaces[0]?.id || "");
   const [format, setFormat] = useState("zip");
   const [history, setHistory] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { busy, stage, run, cancel } = useExportRun(onClose);
   const space = spaces.find((s) => s.id === spaceId);
   async function download() {
     if (!space) return;
-    setBusy(true);
     setError("");
-    try {
-      await flushOpenDocuments();
-      if (format === "pdf") {
-        // The print options (#215), then the browser's print dialog.
-        const url = pdfUrl({ spaceId });
-        onClose();
-        requestPrint({ kind: "book", run: (options) => printExport(url, options) });
-        return;
-      }
-      if (format === "pdf-file") {
-        // The print options, then the PDF file from the server (#1205).
-        const name = `${exportName(space.name)}.pdf`;
-        onClose();
-        requestPrint({ kind: "book", download: true, run: (options) => downloadPdf({ spaceId }, options, name) });
-        return;
-      }
-      if (format === "epub") {
-        await downloadExport(epubUrl({ spaceId }), `${exportName(space.name)}.epub`);
-        onClose();
-        return;
-      }
-      const response = await fetch("/api/markdown-export", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spaceId, format: "zip", history }),
-      });
-      if (!response.ok) throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again."));
-      downloadBlob(`${exportName(space.name)}.zip`, await response.blob());
+    const print = (request: Pick<PrintRequest, "download" | "run">) => {
       onClose();
+      requestPrint({ kind: "book", ...request });
+    };
+    // The print options (#215) first: then the browser's print dialog, or the
+    // PDF file from the server (#1205).
+    if (format === "pdf") return print({ run: (options, _template, watch) => printExport(pdfUrl({ spaceId }), options, watch) });
+    if (format === "pdf-file") return print({ download: true, run: (options, _template, watch) => downloadPdf({ spaceId }, options, `${exportName(space.name)}.pdf`, null, watch) });
+    try {
+      await run((watch) => (format === "epub" ? prepareLargeExport(epubUrl({ spaceId }), watch) : prepareMarkdown({ spaceId, format: "zip", history }, space.name, watch)));
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again."));
-    } finally {
-      setBusy(false);
     }
   }
   return (
-    <Modal sheet open title={t("Bereich exportieren", "Export space")} onClose={() => !busy && onClose()}>
+    <Modal sheet open title={t("Bereich exportieren", "Export space")} onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -128,12 +105,13 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
               : t("Alle Unterbereiche, die du lesen darfst, sind als eigene Teile dabei.", "All sub-spaces you may read are included as parts of their own.")}
           </p>
         )}
-        {space && format === "zip" && (
+        {stage && <ExportProgress stage={stage} />}
+        {space && !stage && format === "zip" && (
           <p className="muted small">
             {t("Für Skripte mit einem Lese-Token:", "For scripts with a read token:")} <code>{`POST /api/markdown-export {"spaceId":"${space.id}","format":"zip"}`}</code>
           </p>
         )}
-        {space && format !== "zip" && (
+        {space && !stage && format !== "zip" && (
           <p className="muted small">
             {t("Für Skripte mit einem Lese-Token:", "For scripts with a read token:")} <code>{`GET /api/export/${format}?space=${space.id}`}</code>
           </p>
@@ -144,14 +122,12 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
           </p>
         )}
         <div className="modal-actions">
-          <button type="button" className="button" disabled={busy} onClick={onClose}>
+          <button type="button" className="button" onClick={busy ? cancel : onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={busy || !space}>
+          <button className="button primary" disabled={busy || !space} aria-busy={busy || undefined}>
             {busy
-              ? format === "pdf"
-                ? t("Druckansicht wird vorbereitet …", "Preparing the print view …")
-                : t("Export wird erstellt …", "Creating export …")
+              ? t("Export wird erstellt …", "Creating export …")
               : format === "pdf"
                 ? t("Drucken / PDF", "Print / PDF")
                 : format === "pdf-file"
