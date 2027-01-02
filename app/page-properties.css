@@ -184,10 +184,13 @@ button.page-tag:focus-visible,
   align-items: center;
   gap: 6px;
 }
-/* "+ Tag" and "+ Eigenschaft" side by side as one pair (#600). */
+/* "+ Tag" and "+ Eigenschaft" side by side as one pair (#600), 2 px apart:
+   only these two, the symbol and the chips keep the row's gap. */
 .page-properties-tags:has(> .page-properties-add + .page-properties-add) {
-  column-gap: 2px;
   min-height: 26px;
+}
+.page-properties-add:has(+ .page-properties-add) {
+  margin-inline-end: -4px;
 }
 /* Chips with a ✕ to hit (above): their lines 44 px apart. A single line
    stays as high as it was. */

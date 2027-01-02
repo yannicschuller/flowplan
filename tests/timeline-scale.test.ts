@@ -19,6 +19,7 @@ import {
   initialLeft,
   isoWeek,
   keyDay,
+  labelBesideArrows,
   LAST_END,
   MAX_WINDOW_DAYS,
   outsideLabel,
@@ -253,6 +254,23 @@ test("a bar's title stays in the part that is in view", () => {
   assert.equal(outsideLabel(day, name, 5000, { left: 1000, right: 2000 }), "right");
   // Wide enough for its title.
   assert.equal(outsideLabel({ left: 700, width: 290 }, name, 5000, { left: 0, right: 1000 }), null);
+});
+
+test("a title beside its bar stands next to the arrows that end there, not on their line", () => {
+  // From an earlier line, the usual case: an angled arrow comes down left of
+  // the title and a curved one sinks to the bar from above, so below is free.
+  assert.equal(labelBesideArrows("left", "fs", 7, [5]), "below");
+  assert.equal(labelBesideArrows("left", "ss", 7, [5]), "below");
+  assert.equal(labelBesideArrows("left", "fs", 2, [5]), "above");
+  assert.equal(labelBesideArrows("left", "fs", 4, [5, 1]), "below");
+  // Arrows into the end of a bar, where the title mostly is.
+  assert.equal(labelBesideArrows("right", "ff", 7, [5]), "below");
+  assert.equal(labelBesideArrows("right", "sf", 2, [5]), "above");
+  // The other side, no arrow or the title inside the bar: on the bar's middle.
+  assert.equal(labelBesideArrows("right", "fs", 7, [5]), null);
+  assert.equal(labelBesideArrows("left", "ff", 7, [5]), null);
+  assert.equal(labelBesideArrows("left", "fs", 7, []), null);
+  assert.equal(labelBesideArrows(null, "fs", 7, [5]), null);
 });
 
 test("dependency arrows leave and enter the linked ends", () => {

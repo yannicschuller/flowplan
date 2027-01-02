@@ -103,6 +103,22 @@ test("the arrows of the line under the pointer are in front", async () => {
   await page.end();
 });
 
+test("a short bar's title stands beside the arrow that ends on its side", async () => {
+  // In the year's scale every title is right of its bar; arrows of the type
+  // "end to end" arrive there.
+  const names = async (timelineConfig: Record<string, unknown>) => {
+    const page = await timeline(4, { timeline: { scale: "year", showWeekends: true, dependencyField: "after", ...timelineConfig } } as Partial<View>, (i) => (i === 1 ? { after: ["r0"] } : i === 2 ? { after: ["r3"] } : {}));
+    const sides = ["r0", "r1", "r2"].map((id) => [...page.line(id).querySelector(".timeline-range")!.classList].filter((c) => c.startsWith("label-")).join(" "));
+    await page.end();
+    return sides;
+  };
+  assert.deepEqual(await names({ dependencyType: "ff" }), ["label-right", "label-right label-below", "label-right label-above"]);
+  assert.deepEqual(await names({ dependencyType: "fs" }), ["label-right", "label-right", "label-right"]);
+  // Only arrows that are drawn count: none, or those of the critical path.
+  assert.deepEqual(await names({ dependencyType: "ff", arrowVisibility: "hidden" }), ["label-right", "label-right", "label-right"]);
+  assert.deepEqual(await names({ dependencyType: "ff", arrowVisibility: "critical" }), ["label-right", "label-right", "label-right"]);
+});
+
 for (const [name, config, cells] of [
   ["in groups", { groupBy: "state" }, undefined],
   ["below one parent", {}, (i: number) => (i ? { parent: ["r0"] } : {})],

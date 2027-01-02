@@ -106,11 +106,6 @@ a.file-preview-button[data-office-edit] {
 .office-edit-tool {
   text-decoration: none;
 }
-@media (any-pointer: coarse) {
-  a.file-preview-button[data-office-edit] {
-    min-height: var(--control-md);
-  }
-}
 /* The connection test in the instance settings. */
 .office-server-check {
   margin: 0;

@@ -9,7 +9,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowsInLineVertical, ArrowsOutLineVertical } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { besideLabel, dataRange, outsideLabel, type LinkType, type SavedRange, type Scale } from "@/lib/timeline-scale";
+import { besideLabel, dataRange, labelBesideArrows, outsideLabel, type LinkType, type SavedRange, type Scale } from "@/lib/timeline-scale";
 import { anchoredLinks, descendants, groupRange, summaryRanges, timelineOutline, type OutlineLine } from "@/lib/timeline-tree";
 import {
   barPlacement,
@@ -157,6 +157,14 @@ export function PublicTimelineGrid({
     onPointerEnter: () => setHoverLine(lineId),
     onPointerLeave: () => setHoverLine((h) => (h === lineId ? null : h)),
   });
+  // A title on the side where arrows end: below or above their line.
+  const lineAt = new Map(outline.lines.map((l, i) => [l.id, i]));
+  const arrowsInto = new Map<string, number[]>();
+  for (const l of lineLinks) if (arrows.visibility === "critical" ? l.critical : arrows.visibility !== "hidden") arrowsInto.set(l.to, [...(arrowsInto.get(l.to) || []), lineAt.get(l.from) ?? 0]);
+  const besideArrows = (id: string, side: "left" | "right" | null) => {
+    const at = labelBesideArrows(side, linkType, lineAt.get(id) ?? 0, arrowsInto.get(id) || []);
+    return at ? ` label-${at}` : "";
+  };
   const todayLine = today >= period.start && today < period.end && (
     <span className="timeline-today" aria-hidden="true" style={{ left: (today - period.start) * period.dayWidth }} />
   );
@@ -169,13 +177,14 @@ export function PublicTimelineGrid({
       const own = entry ? rangeOf(entry.id) : null;
       const baseline = summaryBaseline && own && (own.start !== summary.start || own.end !== summary.end) ? barPlacement(own, false, period, true).box : null;
       const count = line.type === "group" ? line.count : descendants(outline.childrenOf, line.id).length;
+      const side = box ? besideLabel(box, name, width, frame.seen) : null;
       return (
         <div className="timeline-lane">
           {todayLine}
           {baseline && <span className="timeline-baseline" aria-hidden="true" style={{ left: baseline.left, width: baseline.width }} />}
           {box ? (
             <div
-              className={`timeline-range summary label-${besideLabel(box, name, width, frame.seen)}${box.clippedStart ? " clipped-start" : ""}${box.clippedEnd ? " clipped-end" : ""}${lineHover ? " link-hover" : ""}`}
+              className={`timeline-range summary label-${side}${besideArrows(line.id, side)}${box.clippedStart ? " clipped-start" : ""}${box.clippedEnd ? " clipped-end" : ""}${lineHover ? " link-hover" : ""}`}
               style={{ left: box.left, width: box.width, "--bar-left": `${box.left}px` } as React.CSSProperties}
               {...hover(line.id)}
             >
@@ -210,7 +219,7 @@ export function PublicTimelineGrid({
         {todayLine}
         {bar ? (
           <div
-            className={`timeline-range${criticalSet.has(entry.id) ? " critical" : ""}${entry.color ? ` colored opt-${entry.color}` : ""}${lineHover ? " link-hover" : ""}${outside ? ` label-${outside}` : ""}${bar.clippedStart ? " clipped-start" : ""}${bar.clippedEnd ? " clipped-end" : ""}${milestone ? " milestone" : ""}`}
+            className={`timeline-range${criticalSet.has(entry.id) ? " critical" : ""}${entry.color ? ` colored opt-${entry.color}` : ""}${lineHover ? " link-hover" : ""}${outside ? ` label-${outside}${besideArrows(line.id, outside)}` : ""}${bar.clippedStart ? " clipped-start" : ""}${bar.clippedEnd ? " clipped-end" : ""}${milestone ? " milestone" : ""}`}
             style={{ left: bar.left, width: bar.width, "--bar-left": `${bar.left}px` } as React.CSSProperties}
             title={entry.label}
             {...hover(line.id)}

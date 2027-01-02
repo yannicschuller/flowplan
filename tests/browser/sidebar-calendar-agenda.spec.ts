@@ -228,6 +228,15 @@ const heights = (buttons: Element[]) =>
 // Slid in and opened; a running meeting's dot goes on.
 const settled = (page: Page) =>
   page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
+// A day's dot and the circle around its number: how much of the dot lies
+// outside the circle, in px, and whether both have one colour.
+const dotOf = (day: Element) => {
+  const circle = [...day.querySelectorAll(".sidebar-month-day > span")].find((el) => getComputedStyle(el).borderRadius === "50%")!;
+  const dot = getComputedStyle(day, "::after"),
+    box = day.getBoundingClientRect(),
+    bottom = box.bottom - parseFloat(dot.bottom) - parseFloat(getComputedStyle(day).borderBottomWidth);
+  return { clear: bottom - parseFloat(dot.height) - circle.getBoundingClientRect().bottom, same: dot.backgroundColor === getComputedStyle(circle).backgroundColor };
+};
 test("a finger hits 44 px of a day in the strip and the month, a mouse at least 24 px", async ({ page }, info) => {
   const phone = info.project.name === "mobile";
   const panel = await openTab(page, false, phone);
@@ -238,9 +247,13 @@ test("a finger hits 44 px of a day in the strip and the month, a mouse at least 
   await expect(panel.locator(".sidebar-week-day.marked").first()).toBeVisible();
   await settled(page);
   expect(Math.min(...(await week.evaluateAll(heights)))).toBeGreaterThanOrEqual(least);
+  // Today's dot is seen: below the filled circle, not in its colour inside it.
+  expect((await panel.locator(".sidebar-week-day.today.marked").evaluate(dotOf)).clear).toBeGreaterThanOrEqual(0);
   await panel.getByRole("button", { name: /März 2031/ }).click();
   const month = panel.getByRole("table").getByRole("button");
   await expect(month).toHaveCount(31);
   await settled(page);
   expect(Math.min(...(await month.evaluateAll(heights)))).toBeGreaterThanOrEqual(least);
+  const today = await panel.locator(".sidebar-month-grid td.today.marked").evaluate(dotOf);
+  expect(today.clear >= 0 || !today.same).toBe(true);
 });
