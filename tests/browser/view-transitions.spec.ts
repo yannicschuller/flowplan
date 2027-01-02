@@ -308,7 +308,7 @@ test("a board card opens its record as a dialog: no morph, it fades and scales i
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   expect(await seen(page)).toEqual([]);
-  // The keyboard is back on the card.
-  await expect(card).toBeFocused();
+  // The keyboard is back on the card: on its title, which is its button (#2081).
+  await expect(card.locator(".card-opener")).toBeFocused();
   expect(errors).toEqual([]);
 });

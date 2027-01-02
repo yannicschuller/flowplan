@@ -164,7 +164,8 @@ test("#1014: tinted columns, card lines, grey relations, neutral chips", async (
     expect(await full.boundingBox()).toEqual(before);
     await page.mouse.move(5, 5);
     await expect.poll(() => handle.evaluate(opacity)).toBe("0");
-    await full.focus();
+    // The keyboard reaches a card on its title, which is its button (#2081).
+    await full.locator(".card-opener").focus();
     await expect.poll(() => handle.evaluate(opacity)).toBe("1");
   } else {
     // Touch screens and phones: always there.

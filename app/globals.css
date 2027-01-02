@@ -13425,13 +13425,17 @@ tr.order-drop-after > td {
   grid-template-columns: fit-content(60%) minmax(0, 1fr);
   align-items: center;
 }
-.record-list-item > .record-list-main:where(:has(> .record-list-properties:empty)),
-.public-list .record-list-item:has(> .record-list-properties:empty) {
+/* Two rules: the build puts a list of selectors with :has() into one :is(),
+   and the heavier one then beats the columns of .record-list-before below. */
+.record-list-item > .record-list-main:where(:has(> .record-list-properties:empty)) {
   grid-template-columns: minmax(0, 1fr);
 }
 .public-list .record-list-item {
   gap: 12px;
   padding: 12px;
+}
+.public-list .record-list-item:has(> .record-list-properties:empty) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .record-list-item .record-list-properties {
   display: flex;
