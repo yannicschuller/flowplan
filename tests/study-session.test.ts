@@ -305,13 +305,22 @@ test("the next batch is asked for before the last card, without cards that are h
 });
 
 test("the last card waits for its answer, as the next batch depends on it, and says so when it takes long", async (t) => {
-  const view = await session(t, (n) => (n === 1 ? deck([card(1)], 1) : deck([card(2)], 1)));
+  let next = () => {};
+  const view = await session(t, (n) => (n === 1 ? deck([card(1)], 1) : new Promise((done) => (next = () => done(deck([card(2)], 1))))));
+  const steps = () => view.host.querySelector(".study-progress-text")?.textContent;
+  assert.equal(steps(), "1 / 1");
   await view.rate(1);
   await pass();
   assert.equal(view.question(), "Frage 1");
   await pass(450);
-  assert.ok(view.host.querySelector(".study-focus-loading"));
-  await view.sent[0].answer();
+  // The rating is on its way, no card: still at the first of one.
+  assert.equal(view.host.querySelector(".study-focus-loading")?.textContent, "Einen Moment …");
+  assert.equal(steps(), "1 / 1");
+  await view.sent[0].answer(deck([], 0));
+  assert.equal(steps(), "1 / 1", "it is rated, and the next batch on its way");
+  await act(async () => next());
+  await pass();
+  assert.equal(steps(), "2 / 2");
   assert.equal(view.question(), "Frage 2");
   assert.equal(view.loads(), 2);
 });

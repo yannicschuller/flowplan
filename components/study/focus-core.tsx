@@ -913,9 +913,11 @@ export function FocusSession({
       )
     : undefined;
   // "1 / 2": the card shown of the session's cards (ratings, as a card in
-  // its learning phase comes again); at the end all of them.
-  const step = phase === "card" ? position : reviewed;
-  const steps = phase === "card" ? Math.max(position, position - 1 + left) : reviewed + left;
+  // its learning phase comes again), also while its rating is on its way; at
+  // the end all of them.
+  const atCard = !!shown && rated.at(-1)?.id !== shown.reviewId;
+  const step = atCard ? position : reviewed;
+  const steps = atCard ? Math.max(position, position - 1 + left) : reviewed + left;
   // The summary: cards (each once), new ones, the share known and the
   // ratings by button.
   const cardsSeen = new Set(rated.map((r) => r.key)).size;
@@ -1033,7 +1035,8 @@ export function FocusSession({
           {note}
         </p>
       )}
-      {phase === "loading" && <p className="study-focus-loading muted">{t("Karten werden geladen …", "Loading cards …")}</p>}
+      {/* After a card: its rating or action is on its way, too. */}
+      {phase === "loading" && <p className="study-focus-loading muted">{shown ? t("Einen Moment …", "One moment …") : t("Karten werden geladen …", "Loading cards …")}</p>}
       {phase === "card" && shown && deck && (
         <section className="study-focus-main">
           <div

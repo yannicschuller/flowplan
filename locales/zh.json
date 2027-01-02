@@ -14069,7 +14069,6 @@
   "Only letters, digits, dots, dashes and underscores, folders with /.": "仅限字母、数字、点、连字符和下划线，文件夹用 /。",
   "Only light lines between the rows": "行与行之间只有浅线",
   "Only link cards have url and title.": "只有链接卡片才有 url 和 title。",
-  "Only linked records count": "只有关联记录才计数",
   "Only mapped properties can be filtered by.": "只能按已映射的属性筛选。",
   "Only mapped properties can be sorted by.": "只能按已映射的属性排序。",
   "Only mapped properties can be written.": "只能写入已映射的属性。",

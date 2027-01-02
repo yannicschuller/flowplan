@@ -565,9 +565,12 @@ label:where(:has(> input:is([type="checkbox"], [type="radio"]))) {
   flex-direction: row;
   align-items: center;
 }
+/* The browser leaves room above a radio button only, which put the circle
+   below the middle of its text; as below a checkbox. */
 label input:where([type="radio"]) {
   width: auto;
   flex-shrink: 0;
+  margin-bottom: 3px;
 }
 kbd {
   font-size: var(--text-xs);
@@ -12804,6 +12807,9 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .form-field-options > label:not(.checkbox-label) :is(select, .fp-select) {
   width: auto;
 }
+:is(.form-field-options, .form-rich-design) > .checkbox-label {
+  margin: 0;
+}
 .form-field-design label {
   font-size: var(--text-sm);
 }
@@ -13658,7 +13664,7 @@ tr.order-drop-after > td {
 .advanced-filter-condition > label:nth-child(4) {
   grid-column: 3;
 }
-.advanced-filter-condition:has(.moving-date) > label {
+.advanced-filter-condition:has(:is(.moving-date, .field-error)) > label {
   align-self: start;
 }
 .advanced-filter-condition label {
@@ -13668,6 +13674,14 @@ tr.order-drop-after > td {
 }
 .advanced-filter-condition .icon-button {
   margin-bottom: 4px;
+}
+/* A message below the value: the bin stays beside the field, below the line
+   of the fields' names. (Narrower, it stands beside the first field.) */
+@media (min-width: 601px) {
+  .advanced-filter-condition:has(.field-error) > .icon-button {
+    align-self: start;
+    margin-top: calc(var(--text-sm) * 1.5 + 12px);
+  }
 }
 .advanced-filter-condition input,
 .advanced-filter-condition :is(select, .fp-select) {
@@ -17667,6 +17681,9 @@ img.inline-comment-mark {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
+.record-layout fieldset > .checkbox-label {
+  margin: 0;
+}
 /* A frame's line keeps a gap to the title in it. */
 :is(.record-layout fieldset, .slack-import-list) > legend {
   padding: 0 var(--space-1);
@@ -17777,6 +17794,10 @@ img.inline-comment-mark {
   gap: 4px 12px;
   max-height: 160px;
   overflow: auto;
+}
+/* A list of values, not a form's fields below each other. */
+.filter-values .checkbox-label {
+  margin: 0;
 }
 .database-group-level-3 {
   padding-left: 44px;
@@ -34408,6 +34429,11 @@ h3 .block-reactions {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
+/* The last line in its frame: no room of a form's field below it. */
+.question-condition > .checkbox-label,
+.question-options > .question-editor-row:last-child > label {
+  margin-bottom: 0;
+}
 .question-options legend,
 .question-condition legend,
 .question-matrix legend,
@@ -40868,6 +40894,14 @@ td.ai-filled {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) 30px;
   gap: 6px;
   align-items: center;
+}
+/* A message below the value: the controls stay on one line, the bin (30 px)
+   in the middle of theirs (40 px). */
+.chip-condition:has(.field-error) {
+  align-items: start;
+}
+.chip-popover .chip-condition:has(.field-error) > .icon-button {
+  margin-top: 5px;
 }
 /* A date compared with a fixed or a moving value (#1863) needs the room of
    two controls. */
@@ -47641,6 +47675,11 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .home-widget.card .home-widget-head h2 svg {
   color: var(--secondary);
+}
+/* A button in the heading ("New page") does not make it higher than the
+   headings of the cards beside it. */
+.home-widget.card .home-widget-head > .text-button:not(.home-more) {
+  margin-block: -5px;
 }
 .home-widget-head .home-more {
   margin-left: auto;

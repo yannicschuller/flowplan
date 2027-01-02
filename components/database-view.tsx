@@ -6255,7 +6255,7 @@ function DatabaseViewBody({
     setFilterStart(undefined);
     setPhoneSheet(next);
   };
-  // "Zurücksetzen" of the open sheet, while there is something to reset.
+  // The button at the sheet's foot, while there is something to remove.
   const resetPhoneSheet = () =>
     !viewEditable
       ? undefined
