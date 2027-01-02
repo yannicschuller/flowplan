@@ -279,6 +279,7 @@ test("on the server: two-way relations, hidden records and properties, private d
   const people = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Personen", kind: "database" })).id as string;
   const secret = (await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id as string;
   const notes = (await act({ action: "page.create", workspaceId: wid, spaceId: secret, title: "Notizen", kind: "database" })).id as string;
+  const board = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tafel", kind: "whiteboard" })).id as string;
   const schema = async (page: string, fields: Field[], relation?: Record<string, unknown>) => {
     const d = await database(page);
     await act({ action: "database.update", pageId: page, version: d.version, views: d.views, fields, relation });
@@ -307,7 +308,7 @@ test("on the server: two-way relations, hidden records and properties, private d
   await act({ action: "row.access", pageId: people, rowId: hidden, access: "private", grants: [] });
   await flushRelationChanges(owner);
 
-  const offer = await relationGraphProperties(owner, { pageId: people, rowId: mama });
+  const offer = await relationGraphProperties(owner, board, { pageId: people, rowId: mama });
   assert.equal(offer.start.title, "Mama");
   assert.equal(offer.start.database, "Personen");
   const names = offer.properties.map((p) => p.name).sort();
@@ -316,7 +317,7 @@ test("on the server: two-way relations, hidden records and properties, private d
   const kinder = offer.properties.find((p) => p.name === "Kinder")!;
   assert.deepEqual(offer.properties.find((p) => p.name === "Eltern")!.inverse, { pageId: people, fieldId: kinder.fieldId });
   // The member sees neither the hidden property nor the private database.
-  const memberOffer = await relationGraphProperties(member, { pageId: people, rowId: mama });
+  const memberOffer = await relationGraphProperties(member, board, { pageId: people, rowId: mama });
   assert.deepEqual(memberOffer.properties.map((p) => p.name).sort(), ["Eltern", "Kinder", "Partner"]);
 
   const follow: FollowSpec[] = [
@@ -327,7 +328,7 @@ test("on the server: two-way relations, hidden records and properties, private d
     { pageId: notes, fieldId: "about", role: "down" },
   ];
   const title = (g: { nodes: { title?: string }[] }) => g.nodes.map((n) => n.title).sort();
-  const mine = await relationGraphFor(owner, { pageId: people, rowId: mama }, follow, { up: 2, down: 2 });
+  const mine = await relationGraphFor(owner, board, { pageId: people, rowId: mama }, follow, { up: 2, down: 2 });
   assert.deepEqual(title(mine), ["Affäre", "Enkel", "Kind", "Mama", "Oma", "Opa", "Tagebuch", "Versteckt"]);
   // Eltern and Kinder are one pair: each link once, named after the side followed first.
   const parentLinks = mine.edges.filter((e) => e.name === "Eltern" || e.name === "Kinder");
@@ -336,16 +337,16 @@ test("on the server: two-way relations, hidden records and properties, private d
   assert.equal(new Set(mine.edges.map((e) => `${e.from}>${e.to}`)).size, mine.edges.length);
   // The member: no private record (nor what lies only behind it), no hidden
   // property, no record of the private space.
-  const theirs = await relationGraphFor(member, { pageId: people, rowId: mama }, follow, { up: 2, down: 2 });
+  const theirs = await relationGraphFor(member, board, { pageId: people, rowId: mama }, follow, { up: 2, down: 2 });
   assert.deepEqual(title(theirs), ["Kind", "Mama", "Oma", "Opa"]);
   assert.ok(theirs.edges.every((e) => e.fieldId !== "secret"));
   assert.equal(theirs.truncated, false);
   // One-way only (just "Eltern", up and down): the children come by looking backwards.
-  const oneWay = await relationGraphFor(owner, { pageId: people, rowId: oma }, [{ pageId: people, fieldId: "parents", role: "up" }], { up: 0, down: 2 });
+  const oneWay = await relationGraphFor(owner, board, { pageId: people, rowId: oma }, [{ pageId: people, fieldId: "parents", role: "up" }], { up: 0, down: 2 });
   assert.deepEqual(title(oneWay), ["Kind", "Mama", "Oma", "Versteckt"]);
   // A limit, and a start record the person may not read.
-  const limited = await relationGraphFor(owner, { pageId: people, rowId: mama }, follow, { up: 2, down: 2, limit: 3 });
+  const limited = await relationGraphFor(owner, board, { pageId: people, rowId: mama }, follow, { up: 2, down: 2, limit: 3 });
   assert.deepEqual([limited.nodes.length, limited.truncated], [3, true]);
-  await assert.rejects(relationGraphFor(member, { pageId: people, rowId: hidden }, follow, { up: 1, down: 1 }), /nicht gefunden/);
-  await assert.rejects(relationGraphProperties(await account("rg-stranger"), { pageId: people, rowId: mama }), /Berechtigung/);
+  await assert.rejects(relationGraphFor(member, board, { pageId: people, rowId: hidden }, follow, { up: 1, down: 1 }), /nicht gefunden/);
+  await assert.rejects(relationGraphProperties(await account("rg-stranger"), board, { pageId: people, rowId: mama }), /Berechtigung/);
 });

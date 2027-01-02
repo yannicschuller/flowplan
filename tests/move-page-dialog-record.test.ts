@@ -48,13 +48,13 @@ const page = (id: string, title: string, extra: Record<string, unknown> = {}) =>
   ({ id, title, space_id: "s1", parent_id: null, parent_row_id: null, kind: "document", position: 0, deleted_at: null, ...extra }) as never;
 
 const TEXT = { fields: [{ id: "title", name: "Name", type: "text" }], rows: [{ id: "r1", cells: { title: "U3a Schnittstelle" } }, { id: "r2", cells: { title: "Andere Anforderung" } }] };
-function setup(stored: { fields: unknown[]; rows: unknown[] } = TEXT, names = ["Andere Anforderung", "U3a Schnittstelle"]) {
+function setup({ fields, ...stored }: { fields: unknown[]; rows: unknown[]; related?: unknown; relatedSchemas?: unknown } = TEXT, names = ["Andere Anforderung", "U3a Schnittstelle"]) {
   globalThis.fetch = (async (url: string) => {
     assert.equal(url, "/api/pages/db");
     return new Response(
       JSON.stringify({
-        rows: stored.rows,
-        database: { fields: stored.fields },
+        ...stored,
+        database: { fields },
       }),
       { headers: { "Content-Type": "application/json" } },
     );
@@ -153,5 +153,14 @@ test("records titled by a person are offered by name (#2081)", async () => {
   await chooseRecord();
   await act(async () => moveButton().click());
   assert.equal((moves[0] as { parentRowId: string }).parentRowId, "r1");
+  await done();
+});
+
+test("records titled by a linked record are offered by its name (#2081)", async () => {
+  const fields = [{ id: "title", name: "Firma", type: "relation", relationPage: "firms" }];
+  const linked = { related: { firms: [{ id: "f1", cells: { title: "Acme" } }] }, relatedSchemas: { firms: [{ id: "title", name: "Name", type: "text" }] } };
+  const { render, chooseRecord, done } = setup({ fields, rows: [{ id: "r1", cells: { title: ["f1"] } }], ...linked }, ["Acme"]);
+  await render(page("loose", "Flussdiagramme"));
+  await chooseRecord();
   await done();
 });

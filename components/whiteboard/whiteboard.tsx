@@ -229,7 +229,7 @@ import { useBoardMention } from "./board-mention";
 import { BoardCommentHover, BoardCommentPopover, useCommentFileCleanup } from "./board-comment";
 import type { CommentNode } from "@/lib/comment-content";
 import type { Field } from "@/lib/types";
-import { linkedTitle } from "@/lib/cell-label";
+import { linkedTitle, pageTitles, type DatabasePage } from "@/lib/cell-label";
 import { colorName } from "@/lib/color-names";
 import { editedBoardMessage, mayChangeBoardMessage, withoutBoardMessage } from "@/lib/whiteboard-comments";
 import { presentationSlides } from "@/lib/whiteboard-frames";
@@ -6485,8 +6485,8 @@ export default function Whiteboard({
                   setCardDb({ id: p.id, title: p.title, rows: null });
                   setCardQuery("");
                   try {
-                    const data = await api<{ database: { fields: Field[] }; rows: { id: string; cells: Record<string, unknown> }[] }>(`/api/pages/${p.id}`);
-                    const names = { schemas: { [p.id]: data.database.fields }, members, t };
+                    const data = await api<DatabasePage>(`/api/pages/${p.id}`);
+                    const names = { ...pageTitles(p.id, data), members, t };
                     setCardDb({
                       id: p.id,
                       title: p.title,

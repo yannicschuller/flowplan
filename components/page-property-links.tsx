@@ -27,7 +27,7 @@ import type { Field, Page, Row, User } from "@/lib/types";
 // Without it a chip goes to the record in its database.
 export type RecordHost = { userId: string; pages: Page[]; ai?: AiStatus; onChanged: () => Promise<unknown>; onError: (message: string) => void };
 
-type Target = { fields: Field[]; rows: Row[] };
+type Target = { fields: Field[]; rows: Row[]; related?: Record<string, Row[]>; relatedSchemas?: Record<string, Field[]> };
 // The records and properties of a relation's database, as the person reads them.
 function useTarget(workspaceId: string, databaseId: string | undefined) {
   const [state, setState] = useState<{ id?: string; target?: Target; error?: unknown }>({}),
@@ -173,8 +173,8 @@ export function RecordChoice({
       field={{ id: databaseId, name, type: "relation", relationPage: databaseId }}
       value={ids(value)}
       members={members as User[]}
-      related={{ [databaseId]: target.rows }}
-      schemas={{ [databaseId]: target.fields }}
+      related={{ ...target.related, [databaseId]: target.rows }}
+      schemas={{ ...target.relatedSchemas, [databaseId]: target.fields }}
       commit={draft ? "change" : undefined}
       onChange={async (next) => onChange(ids(next).length ? next : null)}
     />

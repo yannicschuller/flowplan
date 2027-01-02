@@ -38,9 +38,7 @@ export async function pageLinks(user: Identity, workspaceId: string, defs: reado
   if (!links.length) return null;
   const fields = asFields(defs);
   const rows = pages.map((p) => ({ id: p.id, page_id: "", cells: p.values }) as Row);
-  // A count per relation loads its records, for their names.
-  const names: Field[] = links.filter((d) => d.type === "relation").map((d) => ({ id: `names:${d.id}`, name: "", type: "rollup", relationField: d.id, aggregate: "count" }));
-  const { related, relatedSchemas } = await relatedForRows(user, pseudoPage(workspaceId), [...fields, ...names], rows);
+  const { related, relatedSchemas } = await relatedForRows(user, pseudoPage(workspaceId), fields, rows, { named: fields });
   const rollups = new Set(links.filter((d) => d.type === "rollup").map((d) => d.id));
   const results = new Map<string, Record<string, unknown>>();
   if (rollups.size)
@@ -99,15 +97,20 @@ export async function pageLinks(user: Identity, workspaceId: string, defs: reado
           need(own.find((f) => f.id === field.relationField)?.relationPage, field.rollupField);
         }
       };
+      const name = (databaseId: string | undefined, listed: readonly string[], depth = 0) => {
+        const title = relatedSchemas[databaseId ?? ""]?.[0];
+        if (!databaseId || !relatedSchemas[databaseId]) return;
+        need(databaseId, title?.id);
+        // An empty entry says that the database is readable.
+        const ids = shown.get(databaseId) ?? new Set<string>();
+        for (const id of listed) ids.add(id);
+        shown.set(databaseId, ids);
+        // Titled by a linked record: that one by name, too.
+        if (title?.type === "relation" && depth < 5) name(title.relationPage, listed.flatMap((id) => linkedIds(byDatabase.get(databaseId)?.get(id)?.cells[title.id])), depth + 1);
+      };
       for (const field of fields) {
         if (field.type === "rollup") need(fields.find((f) => f.id === field.relationField)?.relationPage, field.rollupField);
-        const listed = isLinkProperty(field.type) ? listedDatabase(field, ctx) : undefined;
-        if (!listed || !relatedSchemas[listed]) continue;
-        need(listed, relatedSchemas[listed][0]?.id);
-        // An empty entry says that the database is readable.
-        const ids = shown.get(listed) ?? new Set<string>();
-        for (const id of linkedIds(values[field.id])) ids.add(id);
-        shown.set(listed, ids);
+        if (isLinkProperty(field.type)) name(listedDatabase(field, ctx), linkedIds(values[field.id]));
       }
       return {
         related: Object.fromEntries(
@@ -158,12 +161,21 @@ export async function parseRelation(def: PagePropertyDef, value: unknown, worksp
 
 // The records of a database with their titles, for the picker, for names in
 // Markdown and for the tools of AI assistants; null where the person cannot
-// open it.
+// open it. `related` and `relatedSchemas`: what names records titled by a
+// linked record, as this person reads it.
 export async function linkableRecords(user: Identity, workspaceId: string, databaseId: string) {
   const there = await schemaReader(user, pseudoPage(workspaceId))(databaseId);
   if (!there) return null;
   const rows = (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? ORDER BY position", databaseId)).map((r) => ({ ...r, cells: JSON.parse(r.cells) as Row["cells"] }));
-  return { page: there.page, fields: there.fields, rows: (await visibleRows(user, there.page, rows)).map((r) => titleOnly(r, there.fields)) };
+  const readable = (await visibleRows(user, there.page, rows)).map((r) => titleOnly(r, there.fields));
+  const names = await relatedForRows(user, there.page, there.fields, readable, { only: new Set(), named: there.fields.slice(0, 1) });
+  return {
+    page: there.page,
+    fields: there.fields,
+    rows: readable,
+    related: Object.fromEntries(Object.entries(names.related).map(([id, list]) => [id, list.map((r) => titleOnly(r, names.relatedSchemas[id]))])),
+    relatedSchemas: Object.fromEntries(Object.entries(names.relatedSchemas).map(([id, list]) => [id, list.slice(0, 1)])),
+  };
 }
 // Ids or titles as ids (Markdown, AI assistants). Of several records with
 // the same title the one that is linked already; `unknown` and `several` are
@@ -175,9 +187,9 @@ export async function recordsByName(user: Identity, def: PagePropertyDef, worksp
     unknown: string[] = [],
     several: string[] = [];
   const byTitle = new Map<string, string[]>();
-  const members = titledByPerson(found?.fields) ? await workspacePeople(workspaceId) : [];
+  const members = [found?.fields, ...Object.values(found?.relatedSchemas ?? {})].some(titledByPerson) ? await workspacePeople(workspaceId) : [];
   for (const r of found?.rows ?? []) {
-    const key = foldName(recordTitle(r, found!.fields, { members }));
+    const key = foldName(recordTitle(r, found!.fields, { members, related: found!.related, schemas: found!.relatedSchemas, t: ct }));
     byTitle.set(key, [...(byTitle.get(key) ?? []), r.id]);
   }
   const readable = new Set(found?.rows.map((r) => r.id));
@@ -198,7 +210,7 @@ export async function recordsByName(user: Identity, def: PagePropertyDef, worksp
 export async function propertyTarget(user: Identity, workspaceId: string, databaseId: string) {
   const found = await linkableRecords(user, workspaceId, databaseId);
   if (!found) throw new HttpError(404, "Seite nicht gefunden.");
-  return { fields: found.fields, rows: found.rows };
+  return { fields: found.fields, rows: found.rows, related: found.related, relatedSchemas: found.relatedSchemas };
 }
 
 // ---- Definitions ----

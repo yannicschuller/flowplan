@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { recordTitle } from "./record-title";
+import { linkedTitles, recordTitle } from "./record-title";
 import { purgeRecordInk } from "./page-ink-store";
 import { all, id, one, run, nowText, daysAgoText, sql } from "./db";
 import { HttpError } from "./auth";
@@ -10,9 +10,9 @@ import { reindexRowTasks } from "./doc-tasks";
 import { rowGrants, storedRoleResolver, type RowGrant } from "./row-access";
 import { keepTrashHead, readTrashHead, trashHead, TRASH_WITH_HEADS, type TrashHead } from "./row-trash-head";
 import { raiseTicketCounter } from "./ticket-numbers";
-import { ct } from "./content-locale";
+import { contentLocale, ct } from "./content-locale";
 import type { Field, Identity, Page, Role } from "./types";
-import { filterAsync } from "./each-async";
+import { filterAsync, mapAsync } from "./each-async";
 import { returnRowActivity, takeRowActivity, type TrashedActivity } from "./row-activity";
 import { withRowActivity } from "./row-activity-context";
 import { afterTransaction } from "./db-driver/context";
@@ -94,18 +94,21 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
     activity: await takeRowActivity(rowId),
     entries: await takeRecordEntries(rowId),
   };
+  const cells = JSON.parse(row.cells) as Record<string, unknown>;
+  // Everybody who sees the trash reads the title: linked records are named
+  // for each of them (listRowTrash), not with the rights of who deletes.
+  const linked = fields[0]?.type === "relation" ? { relationPage: fields[0].relationPage, ids: [cells[fields[0].id]].flat().slice(0, 10) } : undefined;
   await run(
     "INSERT INTO row_trash(id,page_id,workspace_id,title,payload,deleted_by) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET page_id=excluded.page_id,workspace_id=excluded.workspace_id,title=excluded.title,payload=excluded.payload,deleted_by=excluded.deleted_by,deleted_at=excluded.deleted_at",
     rowId,
     page.id,
     page.workspace_id,
-    // Kept for everybody who sees the trash: no private record's title.
-    (await recordTitle(fields, JSON.parse(row.cells), undefined, { reader: user, channel: true })).slice(0, 300) ||
+    (await recordTitle(fields, cells)).slice(0, 300) ||
       ct("Ohne Titel", "Untitled"),
     JSON.stringify(payload),
     user.id,
   );
-  await keepTrashHead(rowId, trashHead(payload));
+  await keepTrashHead(rowId, { ...trashHead(payload), linked });
   await run("DELETE FROM comments WHERE page_id=? AND row_id=?", page.id, rowId);
   await run("DELETE FROM rows WHERE id=? AND page_id=?", rowId, page.id);
 }
@@ -137,9 +140,10 @@ async function trashedRecords(user: Identity, workspaceId: string, limit = "") {
   return out;
 }
 export async function listRowTrash(user: Identity, workspaceId: string) {
-  return (await trashedRecords(user, workspaceId, " LIMIT 500")).map((r) => ({
+  const names = new Map<string, string>();
+  return await mapAsync(await trashedRecords(user, workspaceId, " LIMIT 500"), async (r) => ({
     id: r.id,
-    title: r.title,
+    title: (r.head.linked && (await linkedTitles(r.head.linked, r.head.linked.ids, contentLocale(), { reader: user, names })).join(", ").slice(0, 300)) || r.title,
     pageId: r.page.id,
     pageTitle: r.page.title,
     deletedAt: r.deletedAt,

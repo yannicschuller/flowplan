@@ -31,7 +31,7 @@ import { showLinksAs } from "@/lib/shown-text";
 import { smallPictureUrl } from "@/lib/small-picture-address";
 import { PageIcon } from "./ui";
 
-type Info = { icon: string; kind: string; title?: string; color?: OptionColor };
+type Info = { icon: string; kind: string; title?: string; linked?: boolean; color?: OptionColor };
 type TargetPage = { id: string; title?: string; icon: string; kind: string; deleted_at?: string | null };
 const REFETCH_AFTER = 60_000;
 
@@ -170,7 +170,9 @@ export function shownLinkText(href: string | null | undefined, text: string): st
   const placeholder = isLabelPlaceholder(text);
   if (!placeholder && kept.has(keptKey(target, text))) return text;
   const info = linkTargetInfo(target);
-  if (info) return placeholder && info.title ? labelWithTitle(text, info.title) : text;
+  // `linked`: a title of linked records, which the text may have been stored
+  // with by somebody who reads more of them.
+  if (info) return (placeholder || info.linked) && info.title ? labelWithTitle(text, info.title) : text;
   return info === undefined ? TITLE_PLACEHOLDER : HIDDEN_LINK_LABELS[PAGE_LOCALE];
 }
 

@@ -19,3 +19,13 @@ test("records titled by a person are offered by name, whatever the property's id
     await until(() => assert.deepEqual([...host.querySelectorAll(".relation-options label")].map((l) => l.textContent), ["Mara Brandt"]));
   }
 });
+
+test("records titled by a linked record are offered by its name", async (t) => {
+  const relation = { id: "title", name: "Firma", type: "relation", relationPage: "firms" };
+  const answer = { fields: [relation], rows: [{ id: "r1", cells: { title: ["f1"] } }, { id: "r2", cells: { title: ["f2"] } }], related: { firms: [{ id: "f1", cells: { title: "Acme" } }] }, relatedSchemas: { firms: [{ id: "title", name: "Name", type: "text" }] } };
+  globalThis.fetch = (async () => Response.json(answer)) as typeof fetch;
+  const { host, draw, end } = mount();
+  t.after(end);
+  await draw(h(RecordChoice, { workspaceId: "w", name: "Kontakt", databaseId: "visits", value: [], members: [], onChange: () => undefined }));
+  await until(() => assert.deepEqual([...host.querySelectorAll(".relation-options label")].map((l) => l.textContent), ["Acme", "Nicht verfügbar"]));
+});

@@ -13,6 +13,7 @@ import { journalLocked, requireUnlocked } from "./journal-extras";
 import { rowRoleResolver } from "./row-access";
 import { visibleFields } from "./field-access";
 import { recordTitle } from "./record-title";
+import { titleForReaders } from "./link-labels-server";
 import { relationPairs } from "./relation-sync";
 import {
   refKey,
@@ -113,7 +114,13 @@ function reader(user: Identity, workspaceId: string) {
       r = await row(ref);
     return db && r ? recordTitle(db.fields, r.cells, undefined, { reader: user, names }) : "";
   };
-  return { database, row, relation, source, title };
+  // The title the frame on the board keeps, for everybody who reads the board.
+  const frameTitle = async (ref: RowRef, board: string) => {
+    const db = await database(ref.pageId),
+      r = await row(ref);
+    return db && r ? titleForReaders({ pageId: board }, db.fields, r.cells) : "";
+  };
+  return { database, row, relation, source, title, frameTitle };
 }
 
 // The start record, readable, or 404 (as if it were not there).
@@ -129,7 +136,7 @@ async function startRecord(user: Identity, start: RowRef) {
 // The relation properties to offer: those of the start record's database
 // and of the databases they lead to, each with the other side of its
 // two-way relation when the person sees that too.
-export async function relationGraphProperties(user: Identity, start: RowRef) {
+export async function relationGraphProperties(user: Identity, board: string, start: RowRef) {
   const read = await startRecord(user, start);
   const db = (await read.database(start.pageId))!;
   const pages = [start.pageId];
@@ -161,7 +168,7 @@ export async function relationGraphProperties(user: Identity, start: RowRef) {
       const property = properties.find((p) => p.pageId === side.pageId && p.fieldId === side.fieldId);
       if (property && (await read.relation(otherSide.pageId, otherSide.fieldId))) property.inverse = otherSide;
     }
-  return { start: { ...start, title: await read.title(start), database: db.page.title }, properties };
+  return { start: { ...start, title: await read.title(start), frame: await read.frameTitle(start, board), database: db.page.title }, properties };
 }
 
 async function pairsAmong(pages: string[]) {
@@ -177,7 +184,7 @@ async function pairsAmong(pages: string[]) {
 }
 
 // The graph along the chosen properties, with the records' titles.
-export async function relationGraphFor(user: Identity, start: RowRef, follow: FollowSpec[], options: Omit<TraverseOptions, "inverses">) {
+export async function relationGraphFor(user: Identity, board: string, start: RowRef, follow: FollowSpec[], options: Omit<TraverseOptions, "inverses">) {
   const read = await startRecord(user, start);
   const pages = [...new Set(follow.map((f) => f.pageId))];
   const inverses: TraverseOptions["inverses"] = (await pairsAmong(pages)).map((p) => ({
@@ -188,5 +195,5 @@ export async function relationGraphFor(user: Identity, start: RowRef, follow: Fo
   for (const node of graph.nodes) node.title = await read.title(node);
   for (const edge of graph.edges) edge.name = (await read.relation(edge.pageId, edge.fieldId))?.field.name || "";
   const db = (await read.database(start.pageId))!;
-  return { start: { ...start, title: await read.title(start), database: db.page.title }, ...graph };
+  return { start: { ...start, title: await read.title(start), frame: await read.frameTitle(start, board), database: db.page.title }, ...graph };
 }

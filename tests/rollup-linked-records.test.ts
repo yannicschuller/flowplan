@@ -78,6 +78,31 @@ test("a rollup of such a rollup names them too", async () => {
   }
 });
 
+test("a record titled by a linked record brings that one along, and so on (#2081)", async () => {
+  const titled = async (name: string, relationPage: string) => {
+    const pid = await make(name, []);
+    await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([{ id: "title", name: "Of", type: "relation", relationPage }]), pid);
+    return pid;
+  };
+  const visits = await titled("Visits", regions), reports = await titled("Reports", visits);
+  const visit = await add(visits, { title: [spokelands] }), report = await add(reports, { title: [visit] });
+  const only = { id: "about", name: "About", type: "relation", relationPage: reports } as Field;
+  const notes = await make("Notes", [only]);
+  await add(notes, { title: "Note", about: [report] });
+  const page = await pageOf(notes), list = (await rows(notes)) as Row[];
+  for (const { related, relatedSchemas } of [await relatedForView(ana, page), await relatedForRows(ana, page, [title, only], list, { named: [only] })])
+    assert.equal(cellLabel(only, [report], { related, schemas: relatedSchemas }), "The Spokelands");
+  // In a circle: an end, and no id for a name.
+  const [one, two] = [await titled("One", regions), await titled("Two", regions)];
+  for (const [a, b] of [[one, two], [two, one]]) await run("UPDATE databases SET fields=replace(fields,?,?) WHERE page_id=?", regions, b, a);
+  const first = await add(one, {}), second = await add(two, { title: [first] });
+  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: [second] }), first);
+  const around = { ...only, relationPage: one };
+  const { related, relatedSchemas } = await relatedForRows(ana, page, [around], [{ id: "", cells: { about: [first] } }], { named: [around] });
+  assert.equal(cellLabel(around, [first], { related, schemas: relatedSchemas }), "Untitled");
+  assert.equal((await relatedForView(ana, await pageOf(one))).ownRows, true);
+});
+
 test("a rollup leading back to its own database needs all of its records", async () => {
   await command(ana, { action: "database.update", pageId: continents, version: (await database(continents)).version, fields: [...(await database(continents)).fields, { id: "regions", name: "Regions", type: "relation", relationPage: regions }, roll("show_unique", "within", "regions")], views: (await database(continents)).views });
   assert.equal((await relatedForView(ana, await pageOf(continents))).ownRows, true);

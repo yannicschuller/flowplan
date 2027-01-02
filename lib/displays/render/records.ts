@@ -10,7 +10,7 @@ import { one, sql } from "../../db";
 import { translate, localeTag } from "../../i18n";
 import { queryDatabaseRows, type DatabaseQuery } from "../../database-query";
 import { restrictedFieldIds, visibleFields } from "../../field-access";
-import { relatedForQuery } from "../../related-data";
+import { relatedForQuery, relatedForRows } from "../../related-data";
 import { calendarRange } from "../../database-calendar";
 import { calendarWindow } from "../../calendar-window";
 import { scheduleFields } from "../../database-timeline";
@@ -112,10 +112,12 @@ function viewFields(fields: Field[], view: View): Field[] {
 }
 
 // Records of related databases, for the names in relations and rollups:
-// read once, only when a shown property needs them.
-async function withRelated(source: Source, fields: Field[]) {
+// read once, only when a shown property needs them. `row`: for that record's
+// relations alone.
+async function withRelated(source: Source, fields: Field[], row?: Pick<Row, "id" | "cells">) {
   if (source.related || !fields.some((f) => f.type === "relation" || COMPUTED.has(f.type))) return;
-  source.related = await relatedForQuery(source.reader.user, source.page, source.all);
+  const { reader, page, all } = source;
+  source.related = row ? await relatedForRows(reader.user, page, all, [row], { only: new Set(), named: fields }) : await relatedForQuery(reader.user, page, all);
   const { related, relatedSchemas } = source.related;
   source.cells.schemas = relatedSchemas;
   // Rollups count only what a display may bring along, too.
@@ -158,7 +160,14 @@ export async function recordName(reader: Reader, page: Page, rowId: string): Pro
   const row = await one<{ id: string; access: string; created_by: string | null; cells: string }>("SELECT id,access,created_by,cells FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   if (!row || row.access === "private" || !(await rowRole(reader.user, page, row))) return null;
   const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id);
-  return recordTitle(parse<Field[]>(raw?.fields, []), { cells: parse(row.cells, {}) }, { ...reader.ctx, members: await reader.members() });
+  const fields = parse<Field[]>(raw?.fields, []),
+    cells = parse<Row["cells"]>(row.cells, {});
+  if (fields[0]?.type !== "relation") return recordTitle(fields, { cells }, { ...reader.ctx, members: await reader.members() });
+  // Titled by a linked record, which has to be one a display may bring along.
+  const source = await openDatabase(reader, page);
+  if (source?.fields[0]?.id !== fields[0].id) return null;
+  await withRelated(source, source.fields.slice(0, 1), { id: row.id, cells });
+  return recordTitle(source.fields, { cells }, source.cells);
 }
 
 // ---- Table ----
@@ -186,7 +195,7 @@ export async function board(source: Source): Promise<BoardBody | null> {
   if (!group) return null;
   const { cells, reader } = source;
   const others = source.shown.slice(1).filter((f) => f.id !== group.id);
-  await withRelated(source, [group, ...others]);
+  await withRelated(source, [...source.fields.slice(0, 1), group, ...others]);
   // Every record counts, only the shown cards are read whole.
   const { rows } = await records(source, { cells: [group.id] });
   const members = [...cells.members].map(([id, name]) => ({ id, name }));
@@ -247,6 +256,7 @@ export const calendarPlace = (source: Source) => {
 export async function calendar(source: Source, days = CALENDAR_DAYS): Promise<CalendarBody | null> {
   const { cells, reader, fields } = source;
   if (!calendarPlace(source)) return null;
+  await withRelated(source, fields.slice(0, 1));
   const zone = cells.zone;
   const zoned = (ms: number) => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone);
   const shift = (day: string, by: number) => Temporal.PlainDate.from(day).add({ days: by }).toString();
@@ -395,6 +405,7 @@ function unitOf(field: Field | undefined, c: CellContext) {
 const CREATED = "display:created";
 export async function announcements(source: Source): Promise<{ items: Announcement[] }> {
   const { reader, cells, page, shown, fields } = source;
+  await withRelated(source, fields.slice(0, 1));
   const dateField = fields.find((f) => f.id === source.view.dateField && f.type === "date") ?? shown.find((f) => f.type === "date");
   const created: Field = { id: CREATED, name: "", type: "created_at" };
   const at = (row: Row) => {

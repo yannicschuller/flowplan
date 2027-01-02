@@ -357,7 +357,7 @@ export function TestDialog({
                 </label>
                 <Select id={ids.target} value={target} onChange={(e) => setTarget(e.target.value)}>
                   <option value="">{t("Eintrag wählen …", "Choose a record …")}</option>
-                  {(databases.get(db)?.rows || []).map((r) => <option key={r.id} value={r.id}>{linkedTitle(r, db, { schemas: { [db]: databases.get(db)!.fields }, members: ws.members, t }) || t("Ohne Titel", "Untitled")}</option>)}
+                  {(databases.get(db)?.rows || []).map((r) => <option key={r.id} value={r.id}>{linkedTitle(r, db, { ...databases.get(db)!.names, members: ws.members, t }) || t("Ohne Titel", "Untitled")}</option>)}
                 </Select>
               </div>
             )}

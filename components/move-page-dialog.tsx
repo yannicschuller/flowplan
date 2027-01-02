@@ -5,8 +5,8 @@ import { ApiError, Modal, api } from "./ui";
 import { Select } from "./select";
 import { MetaResolution, moveIntro } from "./meta-scope";
 import { planFrom, type ForeignMeta, type MetaChoice, type MetaPlan } from "@/lib/meta-scope";
-import type { Field, Page, Space } from "@/lib/types";
-import { linkedTitle } from "@/lib/cell-label";
+import type { Page, Space } from "@/lib/types";
+import { linkedTitle, pageTitles, type DatabasePage } from "@/lib/cell-label";
 import { allowedTargets, moveTargets, parseTargetValue, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
 import { LoadFailed, SlowLoad } from "./load-state";
@@ -51,7 +51,7 @@ export function MovePageDialog({
     [parentId, setParentId] = useState(""),
     // A record of the parent database, and the records to choose from.
     [rowId, setRowId] = useState(""),
-    [loaded, setRecords] = useState<{ fields: Field[]; rows: { id: string; cells: Record<string, unknown> }[] } | null>(null),
+    [loaded, setRecords] = useState<{ rows: { id: string; cells: Record<string, unknown> }[]; names: ReturnType<typeof pageTitles> } | null>(null),
     [recordsError, setRecordsError] = useState<unknown>(null),
     [other, setOther] = useState<Place | null>(null),
     [otherError, setOtherError] = useState<unknown>(null),
@@ -175,10 +175,10 @@ export function MovePageDialog({
     if (!open || !parentDatabase) return;
     let alive = true;
     // The records the person may edit (only those take sub-pages).
-    void api<{ rows: { id: string; cells: Record<string, unknown>; role?: string }[]; database: { fields: Field[] } }>(`/api/pages/${parentDatabase.id}`)
+    void api<DatabasePage>(`/api/pages/${parentDatabase.id}`)
       .then((d) => {
         if (!alive) return;
-        setRecords({ fields: d.database.fields, rows: d.rows.filter((r) => r.role !== "viewer") });
+        setRecords({ rows: d.rows.filter((r) => r.role !== "viewer"), names: pageTitles(parentDatabase.id, d) });
       })
       .catch((e) => alive && setRecordsError(e));
     return () => {
@@ -186,8 +186,8 @@ export function MovePageDialog({
     };
   }, [open, parentDatabase, recordsAttempt]);
   const records = useMemo(
-    () => loaded && loaded.rows.map((r) => ({ id: r.id, title: linkedTitle(r, parentId, { schemas: { [parentId]: loaded.fields }, members }) })).sort((a, b) => a.title.localeCompare(b.title)),
-    [loaded, parentId, members],
+    () => loaded && loaded.rows.map((r) => ({ id: r.id, title: linkedTitle(r, parentId, { ...loaded.names, members, t }) })).sort((a, b) => a.title.localeCompare(b.title)),
+    [loaded, parentId, members, t],
   );
   const retry = () => setAttempt((n) => n + 1);
   type Destination = { spaceId: string; parentId: string; rowId: string };

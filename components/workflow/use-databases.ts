@@ -5,16 +5,17 @@
 // placeholders come from them.
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../ui";
+import { pageTitles, type DatabasePage } from "@/lib/cell-label";
 import type { Field } from "@/lib/types";
 import type { WorkflowGraph } from "@/lib/workflows/graph";
 
-export type DatabaseInfo = { fields: Field[]; templates: { id: string; name: string }[]; rows: { id: string; cells: Record<string, unknown> }[]; views: { id: string; name: string }[] };
+export type DatabaseInfo = { fields: Field[]; templates: { id: string; name: string }[]; rows: { id: string; cells: Record<string, unknown> }[]; names: ReturnType<typeof pageTitles>; views: { id: string; name: string }[] };
 // What was read last shows at once; it is read again whenever an editor
 // opens and when the database changes meanwhile (#1827).
 const known = new Map<string, DatabaseInfo>();
 const reading = new Map<string, Promise<void>>();
 
-type Answer = { database?: { fields: Field[]; views?: { id: string; name: string }[] }; rows?: { id: string; cells: Record<string, unknown> }[]; rowTemplates?: { id: string; name: string }[] };
+type Answer = Pick<DatabasePage, "related" | "relatedSchemas"> & { database?: { fields: Field[]; views?: { id: string; name: string }[] }; rows?: { id: string; cells: Record<string, unknown> }[]; rowTemplates?: { id: string; name: string }[] };
 // `again`: also when a read is under way, whose answer may be older than
 // the change. Only the newest read counts.
 function read(pageId: string, again = false) {
@@ -26,10 +27,13 @@ function read(pageId: string, again = false) {
       if (!d.database) return void known.delete(pageId);
       // Of a record only its title is kept: the picker names it.
       const title = d.database.fields[0]?.id || "title";
+      const rows = (d.rows || []).slice(0, 500).map((r) => ({ id: r.id, cells: { [title]: r.cells[title] } }));
+      const linked = d.database.fields[0]?.type === "relation";
       known.set(pageId, {
         fields: d.database.fields,
         templates: (d.rowTemplates || []).map((x) => ({ id: x.id, name: x.name })),
-        rows: (d.rows || []).slice(0, 500).map((r) => ({ id: r.id, cells: { [title]: r.cells[title] } })),
+        rows,
+        names: pageTitles(pageId, { database: d.database, rows, ...(linked ? { related: d.related, relatedSchemas: d.relatedSchemas } : {}) }),
         views: (d.database.views || []).map((v) => ({ id: v.id, name: v.name })),
       });
     })

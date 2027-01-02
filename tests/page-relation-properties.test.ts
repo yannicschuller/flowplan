@@ -17,8 +17,8 @@ const { evaluateQuery } = await import("../lib/collections");
 const { metaFrontmatter, syncMetaFromFrontmatter, workspaceProperties } = await import("../lib/page-properties-server");
 const { visibleProperties } = await import("../lib/page-properties");
 const { setPageProperties, frontmatterPlan } = await import("../lib/mcp-page-properties");
-const { cellLabel } = await import("../lib/cell-label");
-const { asFields } = await import("../lib/page-property-links");
+const { cellLabel, linkedTitle } = await import("../lib/cell-label");
+const { asFields, recordsByName } = await import("../lib/page-property-links");
 
 async function account(name: string) {
   const uid = id();
@@ -114,6 +114,28 @@ test("the picker offers the readable records of a readable database", async () =
   assert.deepEqual((await target(editor)).rows.map((r) => r.cells.title), ["Acme", "Zeta"]);
   assert.deepEqual((await target(editor)).fields.map((f) => f.id), ["title", "umsatz", "ort"]);
   await assert.rejects(target(await account("Fremd")), /Seite nicht gefunden|Berechtigung/);
+});
+
+test("records titled by a linked record go by its name, as each person may read it (#2081)", async () => {
+  const visits = await page("Besuche", team, "database");
+  await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([{ id: "title", name: "Kunde", type: "relation", relationPage: customers }]), visits);
+  const open = await record(visits, { title: [acme] }), closed = await record(visits, { title: [secret] });
+  const relation = await property({ name: "Besuch", type: "relation", relationPage: visits });
+  const def = (await workspaceProperties(wid)).find((d) => d.id === relation)!;
+  await act({ action: "page.properties", pageId: leer, values: { Besuch: [open, closed] } });
+  for (const [as, name] of [[owner, "Geheim"], [editor, "Nicht verfügbar"]] as const) {
+    // The picker, the chips, Markdown.
+    const target = (await act({ action: "property.target", databaseId: visits }, as)) as unknown as Meta & { rows: Row[]; fields: Field[] };
+    const names = { related: { ...target.related, [visits]: target.rows }, schemas: { ...target.relatedSchemas, [visits]: target.fields } };
+    assert.deepEqual(target.rows.map((r) => linkedTitle(r, visits, { ...names, t: (de) => de })), ["Acme", name]);
+    const shown = await meta(leer, as);
+    assert.deepEqual(shown.related![visits].map((r) => linkedTitle(r, visits, { related: shown.related, schemas: shown.relatedSchemas, t: (de) => de })), ["Acme", name]);
+    for (const sent of [target.related, target.relatedSchemas, shown.related]) assert.ok(!JSON.stringify(sent![customers]).includes("umsatz"), "only what names them");
+    assert.deepEqual((await metaFrontmatter(leer, () => undefined, as)).Besuch, ["Acme", name]);
+    assert.deepEqual((await recordsByName(as, def, wid, ["acme"])).ids, [open]);
+    assert.equal((await recordsByName(as, def, wid, ["Geheim"])).ids.length, as === owner ? 1 : 0);
+  }
+  await act({ action: "property.delete", propertyId: relation });
 });
 
 test("a database in a private space: neutral for who cannot open it", async () => {
