@@ -105,11 +105,12 @@ export function PresenterView({ deckId }: { deckId: string }) {
           {t(`Folie ${index + 1} von ${deck.slides.length}`, `Slide ${index + 1} of ${deck.slides.length}`)}
         </span>
         <span className="presenter-nav">
-          <button type="button" className="button compact" onClick={() => go(index - 1)} disabled={index === 0}>
+          {/* Not disabled at the ends: the focus would be lost, and the next Space turn the slide. */}
+          <button type="button" className="button compact" onClick={() => go(index - 1)} aria-disabled={index === 0 || undefined}>
             <ArrowLeft size={16} />
             {t("Zurück", "Back")}
           </button>
-          <button type="button" className="button primary compact" onClick={() => go(index + 1)} disabled={index >= deck.slides.length - 1}>
+          <button type="button" className="button primary compact" onClick={() => go(index + 1)} aria-disabled={index >= deck.slides.length - 1 || undefined}>
             {t("Weiter", "Next")}
             <ArrowRight size={16} />
           </button>

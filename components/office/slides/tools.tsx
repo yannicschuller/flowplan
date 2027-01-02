@@ -201,8 +201,9 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
     <div ref={toolbarKeys} className="os-bar" role="toolbar" aria-label={t("Einfügen und Ansicht", "Insert and view")}>
       {!readOnly && (
         <div className="os-bar-scroll" ref={fadeAtEnd}>
-          <IconButton label={t("Rückgängig", "Undo")} icon={<ArrowArcLeft />} disabled={!undo} onClick={() => undo?.()} {...keep} />
-          <IconButton label={t("Wiederholen", "Redo")} icon={<ArrowArcRight />} disabled={!redo} onClick={() => redo?.()} {...keep} />
+          {/* Not disabled without a step: after the last Undo the focus would go on to Redo. */}
+          <IconButton label={t("Rückgängig", "Undo")} icon={<ArrowArcLeft />} aria-disabled={!undo || undefined} onClick={() => undo?.()} {...keep} />
+          <IconButton label={t("Wiederholen", "Redo")} icon={<ArrowArcRight />} aria-disabled={!redo || undefined} onClick={() => redo?.()} {...keep} />
           <span className="os-gap" />
           <Menu label={t("Neue Folie", "New slide")} text={t("Folie", "Slide")} icon={<Plus aria-hidden />} wide onClosed={back}>
             <Dropdown.Label className="menu-label">{t("Layout wählen", "Choose a layout")}</Dropdown.Label>

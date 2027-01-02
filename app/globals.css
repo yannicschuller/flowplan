@@ -7498,6 +7498,13 @@ td:hover .link-cell-edit,
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* Over a flashcard or a slide a finger on the card presses only the card: an
+   answer to choose or a link may lie under it. */
+@media (hover: none), (any-pointer: coarse) {
+  :is(.study-focus, .presentation) .link-preview {
+    pointer-events: auto;
+  }
+}
 .version-compare {
   display: flex;
   flex-direction: row;
@@ -30349,7 +30356,7 @@ h3 .block-reactions {
 /* Hover only where there is one: a finger or the Apple Pencil (hovering or
    after a tap) would leave it stuck on a button. */
 @media (hover: hover) {
-  .annotator-tools button:hover:not(:disabled) {
+  .annotator-tools button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--hover);
     color: var(--text);
   }
@@ -30358,7 +30365,7 @@ h3 .block-reactions {
   background: var(--blue-light);
   color: var(--blue);
 }
-.annotator-tools button:disabled {
+.annotator-tools button:is(:disabled, [aria-disabled="true"]) {
   opacity: var(--disabled-opacity);
   cursor: default;
 }
@@ -30930,7 +30937,7 @@ h3 .block-reactions {
   color: var(--ink-bar-fg);
 }
 @media (hover: hover) {
-  .ink-toolbar button:hover:not(:disabled) {
+  .ink-toolbar button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--ink-bar-hover);
     color: var(--ink-bar-strong);
   }
@@ -30939,7 +30946,7 @@ h3 .block-reactions {
   background: var(--ink-bar-active-bg);
   color: var(--ink-bar-active);
 }
-.ink-toolbar button:disabled {
+.ink-toolbar button:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.35;
   cursor: default;
 }
@@ -43478,6 +43485,10 @@ body:not(.print-view) .presentation-print {
   display: inline-flex;
   gap: 8px;
 }
+.presenter-nav .button[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
 .presenter-ended {
   grid-area: header;
   justify-self: center;
@@ -47219,7 +47230,7 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
 /* The hovering Apple Pencil (#315, components/ink/pen-hover.ts): iPadOS
    reports (hover: none), so the control under the pen is marked by script
    – clearly, without the sticky hover a finger would leave. */
-.ink-block .ink-toolbar button.is-pen-hover:not(:disabled) {
+.ink-block .ink-toolbar button.is-pen-hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--ink-bar-hover);
   color: var(--ink-bar-strong);
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink-bar-active) 55%, transparent);

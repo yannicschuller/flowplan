@@ -140,10 +140,14 @@ a.ui-icon-button {
   height: 20px;
 }
 @media (hover: hover) {
-  .ui-icon-button:hover:not(:disabled) {
+  .ui-icon-button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--hover);
     color: var(--text);
   }
+}
+.ui-icon-button[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
 }
 /* Pressed toggles and the marked tool keep the accent, as .icon-button.active. */
 .ui-icon-button[data-active] {

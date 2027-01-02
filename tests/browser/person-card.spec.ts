@@ -171,6 +171,18 @@ test("on a flashcard Enter and a press on a mention open the card and do not tur
   if (info.project.name === "mobile") {
     await mention.tap();
     await expect(card).toContainText(me.email);
+    // A tap on the card presses nothing under it, one beside it only closes
+    // it, the next one turns the flashcard.
+    await card.tap();
+    await expect(card).toBeVisible();
+    await expect(session.locator(".study-back")).toHaveCount(0);
+    const front = session.locator(".study-front");
+    await front.tap({ position: { x: 4, y: 4 } });
+    await expect(card).toHaveCount(0);
+    await expect(session.locator(".study-back")).toHaveCount(0);
+    await front.tap({ position: { x: 4, y: 4 } });
+    await expect(session.locator(".study-back")).toBeVisible();
+    return;
   } else {
     await mention.press("Enter");
     await expect(card).toBeFocused();

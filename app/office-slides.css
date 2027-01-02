@@ -894,7 +894,7 @@
   .os-notes-head:hover {
     color: var(--text);
   }
-  .os-present-bar button:hover:not(:disabled) {
+  .os-present-bar button:hover:not([aria-disabled="true"]) {
     background: color-mix(in srgb, white 18%, transparent);
   }
 }
@@ -990,6 +990,10 @@
 .osp-steps .button {
   min-width: 120px;
   min-height: var(--control-touch);
+}
+:is(.os-present-bar button, .osp-steps .button)[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
 }
 .osp-count {
   min-width: 110px;

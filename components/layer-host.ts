@@ -1,3 +1,5 @@
+"use client";
+import { type RefObject, useEffect, useRef } from "react";
 import type { EditorView } from "@tiptap/pm/view";
 import { isFollowing } from "@/lib/following";
 
@@ -83,4 +85,15 @@ export function takeTextEscape(view: () => EditorView | null | undefined, open: 
 export const PRESSABLE = 'a, button, [role="button"]';
 export function forCard(root: Element | null, event: KeyboardEvent) {
   return event.key === "Escape" ? !!root?.querySelector(".link-preview") : !!(event.target as Element | null)?.closest?.(".link-preview");
+}
+// The press beside such a card only closes it: whether one was open when the
+// last press began. Heard on the window, before the card hears it and is gone.
+export function useCardPress(root: RefObject<Element | null>) {
+  const open = useRef(false);
+  useEffect(() => {
+    const down = () => void (open.current = !!root.current?.querySelector(".link-preview"));
+    window.addEventListener("pointerdown", down, true);
+    return () => window.removeEventListener("pointerdown", down, true);
+  }, [root]);
+  return open;
 }

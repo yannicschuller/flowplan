@@ -211,10 +211,13 @@ export function LinkPreview({
       if (target?.matches('a[href^="https://"]') && !target.matches('a[href*="#page="]') && !isIssueLink(target)) return null;
       return target;
     };
+    // Its link went from under the pointer (the next slide or flashcard): no
+    // mouseout comes, what the pointer is on or presses next closes the card.
+    const gone = () => !!current.current && !current.current.isConnected;
     const over = (event: Event) => {
       const target = previewTarget(event.target as Element | null);
-      if (!target || target.closest(".sidebar, .link-preview")) return;
-      show(target);
+      if (target && !target.closest(".sidebar, .link-preview")) show(target);
+      else if (gone() && !contactCard.current?.contains(event.target as Node)) clear();
     };
     const out = (event: Event) => {
       const related = (event as MouseEvent).relatedTarget as Element | null;
@@ -317,7 +320,7 @@ export function LinkPreview({
     let mouse = true;
     const down = (event: PointerEvent) => {
       mouse = event.pointerType === "mouse";
-      const open = tapped.current && tapped.current === current.current ? tapped.current : null;
+      const open = gone() || (tapped.current && tapped.current === current.current) ? current.current : null;
       if (open && !open.contains(event.target as Node) && !contactCard.current?.contains(event.target as Node)) clear();
     };
     document.addEventListener("keydown", press, true);

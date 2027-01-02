@@ -75,7 +75,7 @@ import { SideTools, speak, stopSpeaking } from "./speak";
 import { speaksAuto, speechLang, speechText } from "@/lib/study-speech";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useDialogFocus } from "../dialog-focus";
-import { forCard, PRESSABLE } from "../layer-host";
+import { forCard, PRESSABLE, useCardPress } from "../layer-host";
 import { useRatingQueue } from "./rating-queue";
 
 // The scratchpad brings the ink engine: loaded when it is first opened.
@@ -839,6 +839,7 @@ export function FocusSession({
   // Swiping a revealed card (pointer events; the transform is set through
   // the element's style object, which the CSP allows).
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const cardOpen = useCardPress(root);
   // Gestures the zoom of an occlusion picture took (pinch, pan, double tap).
   const zoomGate = useRef({ claimed: false }).current;
   const directionOf = (dx: number, dy: number, el: HTMLElement): StudyRating | null => {
@@ -890,8 +891,9 @@ export function FocusSession({
       return;
     }
     if (!d.moved) {
-      // A choice card is answered by its options; a tap elsewhere reveals.
-      if (!shown?.revealed && !(shown?.card.choice && (e.target as HTMLElement).closest(".study-choices"))) reveal();
+      // A choice card is answered by its options; a tap elsewhere reveals,
+      // unless it closed a mentioned person's card.
+      if (!cardOpen.current && !shown?.revealed && !(shown?.card.choice && (e.target as HTMLElement).closest(".study-choices"))) reveal();
       return;
     }
     const rating = directionOf(e.clientX - d.x, e.clientY - d.y, el);
