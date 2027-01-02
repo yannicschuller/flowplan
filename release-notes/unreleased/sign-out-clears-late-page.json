@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Beim Abmelden bleibt keine Offline-Kopie mehr auf dem Gerät, auch wenn gerade noch eine Seite geladen wurde. Bisher konnte diese eine Seite danach im Speicher des Browsers liegen bleiben.",
+  "en": "Signing out no longer leaves an offline copy on the device, even if a page was still loading at that moment. Until now, that one page could stay in the browser’s storage.",
+  "fr": "La déconnexion ne laisse plus de copie hors ligne sur l’appareil, même si une page était encore en cours de chargement. Jusqu’ici, cette page pouvait rester dans le stockage du navigateur.",
+  "zh": "退出登录后，设备上不会再留下离线副本，即使当时仍有页面在加载。此前，该页面可能会留在浏览器的存储中。",
+  "issues": []
+}
