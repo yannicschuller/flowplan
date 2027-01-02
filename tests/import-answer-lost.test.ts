@@ -5,10 +5,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { importInBatches } from "../lib/import-batches";
-import { chooseTarget, importIdentity, proposeMapping } from "../lib/import-mapping";
+import { chooseTarget, importIdentity, proposeMapping, type TicketImportChoice } from "../lib/import-mapping";
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from "../lib/idempotency-key";
 import { forgetImportsInto, rowsImport } from "../lib/unfinished-imports";
 import { RETRIES, importRun, postOnce, sendOnce } from "../lib/upload-retry";
+import type { Field } from "../lib/types";
 
 const lost = () => new TypeError("Failed to fetch");
 const wait = async () => {};
@@ -153,6 +154,23 @@ test("the same file is the same import, also once its first try made the new pro
   assert.notEqual(await identity({ ...data, rows: [...data.rows, ...data.rows] }, made), first);
   assert.notEqual(await identity(data, made, [{ fieldId: "a" }]), first);
   assert.notEqual(await importIdentity(chooseTarget(proposeMapping(data, made, true), 2, { kind: "skip" }), data, made, null), first);
+});
+
+test("another type for a new property, or another choice for the ticket numbers, is another import", async () => {
+  const title = { id: "title", name: "Name", type: "text" as const };
+  const data = { columns: ["Name", "Menge", "Nr"], rows: [{ Name: "Reis", Menge: "ca. 2", Nr: "PRJ-7" }] };
+  const identity = (type: "number" | "text", ticket: TicketImportChoice, fields: Field[] = [title]) => {
+    const places = chooseTarget(proposeMapping(data, fields, true), 2, { kind: "ticket" });
+    return importIdentity(fields.length > 1 ? places : chooseTarget(places, 1, { kind: "new", type }), data, fields, null, ticket);
+  };
+  const chosen = { copyName: "Nr (alt)", prefix: "PRJ" };
+  const first = await identity("number", chosen);
+  assert.notEqual(await identity("text", chosen), first);
+  assert.notEqual(await identity("number", { prefix: "PRJ" }), first);
+  assert.notEqual(await identity("number", { copyName: "Nr (alt)" }), first);
+  // The first try made the properties: the prefix is no choice any more.
+  const made: Field[] = [title, { id: "a", name: "Menge", type: "number" }, { id: "b", name: "Nr", type: "id", prefix: "PRJ" }, { id: "c", name: "Nr (alt)", type: "text" }];
+  assert.equal(await identity("number", { copyName: "Nr (alt)" }, made), first);
 });
 
 test("a refused batch is not sent again", async () => {

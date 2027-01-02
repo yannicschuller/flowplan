@@ -226,13 +226,18 @@ export function applyMapping(
 }
 
 // Tells one import from another (lib/unfinished-imports.ts): the file, where
-// its columns go and what else was chosen. By names, not ids: a property the
-// first, broken try made has its column's name by now and stands for it.
+// its columns go and as what, and what else was chosen. By names and types,
+// not ids: a property the first, broken try made stands for its column by
+// now, and so does a ticket number with the prefix chosen for it.
 const plainName = (name: string) => foldName(name.replace(/\s+/g, " ").trim().slice(0, TABLE_DATABASE_LIMITS.name));
-export async function importIdentity(mappings: readonly ColumnMapping[], data: ImportRows, fields: readonly Field[], choice: unknown): Promise<string> {
-  const places = mappings.map(({ column, target }) =>
-    target.kind === "new" ? plainName(column) : target.kind === "field" ? plainName(fields.find((f) => f.id === target.fieldId)?.name ?? "") : `:${target.kind}`,
-  );
+export async function importIdentity(mappings: readonly ColumnMapping[], data: ImportRows, fields: readonly Field[], choice: unknown, ticket: TicketImportChoice = {}): Promise<string> {
+  const places = mappings.map(({ column, target }) => {
+    if (target.kind === "new") return [plainName(column), target.type];
+    const field = target.kind === "field" ? fields.find((f) => f.id === target.fieldId) : undefined;
+    return field ? [plainName(field.name), field.type] : `:${target.kind}`;
+  });
+  const ownTicket = ticketField(fields);
+  const numbers = mappings.some((m) => m.target.kind === "ticket") ? [ticket.copyName, (ownTicket ?? ticket).prefix || ""] : null;
   const rows = await mapInSlices(data.rows, (row) => fingerprint(JSON.stringify(mappings.map((m) => row[m.column] ?? ""))));
-  return fingerprint(JSON.stringify([mappings.map((m) => m.column), places, choice, rows]));
+  return fingerprint(JSON.stringify([mappings.map((m) => m.column), places, numbers, choice, rows]));
 }

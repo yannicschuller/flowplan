@@ -234,7 +234,7 @@ export default function ImportMapping({
     const large = mapped.rows.length > IMPORT_BATCH_ROWS;
     if (large) setProgress({ done: 0, total: mapped.rows.length });
     try {
-      const identity = await importIdentity(mappings, named, fields, [mapped.match, mapped.relationMatch]);
+      const identity = await importIdentity(mappings, named, fields, [mapped.match, mapped.relationMatch], ticketOptions());
       // A small file shows how far it is only while it waits for the server.
       await onImport(mapped, (p) => setProgress((shown) => (large || p.waiting || shown ? p : null)), controller.signal, askUnread, identity);
       if (!left.current) onClose();
