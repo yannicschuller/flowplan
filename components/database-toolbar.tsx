@@ -257,7 +257,7 @@ export function FilterChipBody({
   save: (group: FilterGroup) => Promise<unknown>;
   onAdvanced: () => void;
   // The bottom sheet on phones (#992): each condition as a card headed by
-  // its sentence, "Zurücksetzen" and "Fertig" at the sheet's foot.
+  // its sentence, "Alle entfernen" and "Fertig" at the sheet's foot.
   phone?: { onDone: () => void };
   me?: string;
   // Opens with a new condition on this property (#1793).
@@ -354,7 +354,7 @@ export function FilterChipBody({
       </span>
       {editable && draft.rules.length > 0 && (
         <button type="button" className="button" onClick={clear}>
-          {t("Zurücksetzen", "Reset")}
+          {t("Alle entfernen", "Remove all")}
         </button>
       )}
       <button type="button" className="button primary" onClick={phone.onDone}>
@@ -553,7 +553,8 @@ export function SortChipBody({
   fields: Field[];
   editable: boolean;
   updateView: (patch: Partial<View>) => Promise<unknown>;
-  // In the phone's sheet: added like a filter's condition.
+  // In the phone's sheet: added like a filter's condition, and "Alle
+  // entfernen" stands at the sheet's foot (components/database-phone.tsx).
   phone?: boolean;
 }) {
   const t = useT();
@@ -643,7 +644,7 @@ export function SortChipBody({
           <Plus size={phone ? 16 : 14} />
           {t("Sortierung hinzufügen", "Add sorting")}
         </button>
-        {view.sorts.length > 0 && (
+        {!phone && view.sorts.length > 0 && (
           <button type="button" className="text-button danger" onClick={() => updateView({ sorts: [] })}>
             {t("Alle entfernen", "Remove all")}
           </button>

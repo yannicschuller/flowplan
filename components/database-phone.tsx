@@ -601,8 +601,9 @@ export function PhoneToolSheet({
   onClose: () => void;
   query: string;
   onQuery: (query: string) => void;
-  // "Zurücksetzen" at the foot of the sort and group sheets (the filter
-  // sheet has its own, components/database-toolbar.tsx).
+  // At the foot of the sort sheet ("Alle entfernen", as on the desktop) and
+  // the group sheet ("Zurücksetzen"); the filter sheet has its own
+  // (components/database-toolbar.tsx).
   onReset?: () => void;
   children: ReactNode;
 }) {
@@ -652,7 +653,7 @@ export function PhoneToolSheet({
             <div className="phone-sheet-footer">
               {onReset && (
                 <button type="button" className="button" onClick={onReset}>
-                  {t("Zurücksetzen", "Reset")}
+                  {sheet === "sort" ? t("Alle entfernen", "Remove all") : t("Zurücksetzen", "Reset")}
                 </button>
               )}
               <button type="button" className="button primary" onClick={onClose}>

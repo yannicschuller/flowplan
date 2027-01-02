@@ -7698,7 +7698,7 @@ const databaseScenes: Scene[] = [
     id: "database-filter-not-a-number",
     group: "Databases",
     title: "Filter: not a number",
-    covers: ["components/number-text-input.tsx", "components/database-filter-editor.tsx"],
+    covers: ["components/number-text-input.tsx", "components/database-filter-editor.tsx", "components/database-toolbar.tsx"],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Quotes" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
