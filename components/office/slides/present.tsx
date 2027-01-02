@@ -214,7 +214,8 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
         {ended ? t("Ende der Präsentation. Ein Klick schließt sie.", "End of the presentation. Click to close it.") : `${t(`Folie ${at + 1} von ${shown.length}`, `Slide ${at + 1} of ${shown.length}`)}. ${slideText(slide)}`}
       </p>
       <div className="os-present-bar">
-        <button type="button" onClick={() => go(-1)} disabled={!at && !ended} aria-label={t("Vorige Folie", "Previous slide")} title={t("Vorige Folie", "Previous slide")}>
+        {/* Not disabled on the first slide: the focus would be lost, and the next press go on. */}
+        <button type="button" onClick={() => go(-1)} aria-disabled={(!at && !ended) || undefined} aria-label={t("Vorige Folie", "Previous slide")} title={t("Vorige Folie", "Previous slide")}>
           <CaretLeft size={20} aria-hidden />
         </button>
         <span aria-hidden>

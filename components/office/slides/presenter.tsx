@@ -146,14 +146,15 @@ export default function SlidesPresenter({ id }: { id: string }) {
           </Fit>
         </section>
         <nav className="osp-steps" aria-label={t("Folien", "Slides")}>
-          <button type="button" className="button" onClick={() => ask("back")} disabled={!at && !ended}>
+          {/* Not disabled at the ends: the focus would be lost, and the next press go on. */}
+          <button type="button" className="button" onClick={() => ask("back")} aria-disabled={(!at && !ended) || undefined}>
             <CaretLeft size={16} aria-hidden />
             {t("Zurück", "Back")}
           </button>
           <span className="osp-count" aria-live="polite">
             {t(`Folie ${at + 1} von ${count}`, `Slide ${at + 1} of ${count}`)}
           </span>
-          <button type="button" className="button primary" onClick={() => ask("next")} disabled={ended}>
+          <button type="button" className="button primary" onClick={() => !ended && ask("next")} aria-disabled={ended || undefined}>
             {t("Weiter", "Next")}
             <CaretRight size={16} aria-hidden />
           </button>

@@ -43396,6 +43396,10 @@ body:not(.print-view) .presentation-print {
   display: inline-flex;
   gap: 8px;
 }
+.presenter-nav .button[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
 .presenter-ended {
   grid-area: header;
   justify-self: center;
