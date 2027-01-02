@@ -48,12 +48,14 @@ import {
 import { fileKeys, importPreview, isKeyField, type FileKeys, type MatchAnswer, type RelationMatchAnswer } from "@/lib/import-keys";
 import { unreadValues, type UnreadValues } from "@/lib/import-unread";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { importBegun, rowsImport } from "@/lib/unfinished-imports";
 import type { Field } from "@/lib/types";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { skippedReasons, summaryLine } from "./import-summary";
 import { confirmDanger } from "./confirm-dialog";
+import { importAgain } from "./import-again";
 import { Modal } from "./ui";
 
 // `match`: update records by a key column (#1175) instead of only adding.
@@ -232,9 +234,17 @@ export default function ImportMapping({
     const controller = new AbortController();
     stop.current = controller;
     const large = mapped.rows.length > IMPORT_BATCH_ROWS;
-    if (large) setProgress({ done: 0, total: mapped.rows.length });
+    const begin = () => setProgress(large ? { done: 0, total: mapped.rows.length } : null);
+    begin();
     try {
       const identity = await importIdentity(mappings, named, fields, [mapped.match, mapped.relationMatch], ticketOptions());
+      const scope = rowsImport(pageId, identity);
+      if (!controller.signal.aborted && importBegun(scope)) {
+        // It does not run while the person is asked.
+        setProgress(null);
+        if (!(await importAgain(scope))) return needed ? setBusy(false) : onClose();
+        begin();
+      }
       // A small file shows how far it is only while it waits for the server.
       await onImport(mapped, (p) => setProgress((shown) => (large || p.waiting || shown ? p : null)), controller.signal, askUnread, identity);
       if (!left.current) onClose();

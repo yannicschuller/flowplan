@@ -51,6 +51,7 @@ import { rowsSummary } from "./rows-summary";
 import { useKeptView } from "./kept-view";
 import { RecordsLoading } from "./records-loading";
 import { confirmAsk, confirmDanger, mineCounts } from "./confirm-dialog";
+import { mayComeIn } from "./import-again";
 import { becomesNames, hidesLinks } from "@/lib/type-conversion";
 import { FlowletSelect, newPlacement, useSurfaceBlocks, type SurfaceBlock } from "./flowlet-picker";
 import { guessProperties } from "@/lib/flowlet-fields";
@@ -2594,19 +2595,25 @@ function DatabaseViewBody({
       signal,
       send: async (batch, onWait) => {
         unanswered = false;
-        return (await run.send({ action: "rows.import", ...batch, ...options }, (body) => rowChange(body, (sent) => mutate(sent, { refresh: false })), {
+        let earlier = false;
+        const answer = (await run.send({ action: "rows.import", ...batch, ...options }, (body) => rowChange(body, (sent) => mutate(sent, { refresh: false })), {
           signal,
           onWait: () => ((unanswered = true), onWait()),
+          onKnown: () => (earlier = true),
         })) as BatchAnswer;
+        return earlier ? { ...answer, earlier } : answer;
       },
     });
     run.end(!outcome.failed && !outcome.cancelled);
+    const { open } = outcome;
+    void open?.late.then(onRefresh).catch(() => {});
     // A refused batch is refused again: there the message says what is wrong.
     const goOn =
-      (outcome.cancelled && outcome.processed) || (outcome.failed && unanswered)
+      (outcome.cancelled && (outcome.processed || open)) || (outcome.failed && unanswered)
         ? ` ${t("Importiere dieselbe Datei noch einmal in diese Datenbank, mit denselben Zuordnungen, dann geht es mit dem Rest weiter.", "Import the same file into this database again, with the columns matched the same way, and it continues with the rest.")}`
         : "";
     const count = (n: number) => n.toLocaleString(LOCALE_TAG);
+    const mayCome = open ? ` ${mayComeIn(open.from, open.to)}` : "";
     // The result of an update by key: updated, added, skipped and why.
     if (file) {
       const summary = addSummaries(outcome.summary ?? emptySummary(), {
@@ -2625,7 +2632,7 @@ function DatabaseViewBody({
         : outcome.cancelled
           ? t(`Import abgebrochen nach ${count(outcome.processed ?? 0)} von ${count(outcome.total)} Zeilen.`, `Import cancelled after ${count(outcome.processed ?? 0)} of ${count(outcome.total)} rows.`)
           : t("Import fertig.", "Import finished.");
-      const text = `${head} ${summaryLine(t, summary)}.${unchanged} ${skippedReasons(t, summary).join(" ")}`.trim() + goOn;
+      const text = `${head} ${summaryLine(t, summary)}.${unchanged} ${skippedReasons(t, summary).join(" ")}`.trim() + mayCome + goOn;
       if (outcome.failed) onError(text);
       else showToast({ text });
     } else {
@@ -2644,10 +2651,12 @@ function DatabaseViewBody({
           text: t(
             `Import abgebrochen: ${count(outcome.imported)} von ${count(outcome.total)} Einträgen sind importiert.`,
             `Import cancelled: ${count(outcome.imported)} of ${count(outcome.total)} records were imported.`,
-          ) + goOn,
+          ) + mayCome + goOn,
         });
-      else if (outcome.total > IMPORT_BATCH_ROWS)
-        showToast({ text: outcome.imported === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(outcome.imported)} Einträge importiert.`, `${count(outcome.imported)} records imported.`) });
+      else if (outcome.total > IMPORT_BATCH_ROWS) {
+        const added = outcome.imported - outcome.earlier;
+        showToast({ text: added === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(added)} Einträge importiert.`, `${count(added)} records imported.`) });
+      }
     }
     // Values that were not options yet were added as options: say where.
     const added = outcome.newOptions;

@@ -9,14 +9,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileArrowUp, Warning } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { importAgain, mayComeIn } from "../import-again";
 import { Modal } from "../ui";
 import { Select } from "../select";
 import { browserZone } from "@/lib/date-values";
 import { toPlain } from "@/lib/inline-markdown";
-import { importRun } from "@/lib/upload-retry";
+import { importRun, StillUnderWay } from "@/lib/upload-retry";
 import { fingerprint, rowsImport } from "@/lib/unfinished-imports";
 import {
   IMPORTABLE,
+  IMPORT_BATCH,
   MAX_IMPORT_BYTES,
   MAX_IMPORT_CARDS,
   cardsLeft,
@@ -128,26 +130,32 @@ export function StudyImport({
     const now = new Set(imported);
     const controller = (stop.current = new AbortController());
     const { signal } = controller;
-    const attempt = importRun(rowsImport(database.page_id, fingerprint(JSON.stringify(plan.records))));
+    const scope = rowsImport(database.page_id, fingerprint(JSON.stringify(plan.records)));
+    // After a try in this dialog its button already says that it is the rest.
+    if (!imported.size && !(await importAgain(scope))) return setBusy(false);
+    const attempt = importRun(scope);
+    let added = cardsLeft(plan.records, now).length;
     let complete = false;
     try {
       await importCards(
         plan.records,
         now,
         async (rows) => {
-          await attempt.send({ action: "rows.import", rows, timeZone: browserZone() }, send, { signal, onWait: () => setWaiting(true) });
+          const onKnown = () => void (added -= rows.length);
+          await attempt.send({ action: "rows.import", rows, timeZone: browserZone() }, send, { signal, onWait: () => setWaiting(true), onKnown });
           setWaiting(false);
         },
         setProgress,
       );
       complete = true;
       setImported(new Set());
-      onDone(total);
+      onDone(added);
     } catch (e) {
       const done = total - cardsLeft(plan.records, now).length;
-      if (signal.aborted && !done) return onClose();
+      const open = e instanceof StillUnderWay ? mayComeIn(done + 1, Math.min(done + IMPORT_BATCH, total)) : "";
+      if (signal.aborted && !done && !open) return onClose();
       const saved = done ? t(`${done} von ${total} Karten sind schon importiert, der nächste Versuch macht mit dem Rest weiter.`, `${done} of ${total} cards are already imported; the next try continues with the rest.`) : "";
-      setError(`${signal.aborted ? t("Der Import wurde abgebrochen.", "The import was stopped.") : (e as Error).message} ${saved}`.trim());
+      setError([signal.aborted ? t("Der Import wurde abgebrochen.", "The import was stopped.") : (e as Error).message, saved, open].filter(Boolean).join(" "));
       setImported(now);
     } finally {
       attempt.end(complete);

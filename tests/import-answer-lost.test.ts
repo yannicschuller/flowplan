@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { importInBatches } from "../lib/import-batches";
 import { chooseTarget, importIdentity, proposeMapping, type TicketImportChoice } from "../lib/import-mapping";
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from "../lib/idempotency-key";
-import { forgetImportsInto, rowsImport } from "../lib/unfinished-imports";
+import { forgetImport, importBegun, recordsDeleted, rowsImport } from "../lib/unfinished-imports";
 import { RETRIES, importRun, postOnce, sendOnce } from "../lib/upload-retry";
 import type { Field } from "../lib/types";
 
@@ -45,7 +45,11 @@ function server(problems: ("request" | "answer" | "gateway" | "offline" | "refus
 const records = Array.from({ length: 5 }, (_, i) => ({ title: `Zeile ${i + 1}` }));
 async function importInto(to: ReturnType<typeof server>, scope: string, signal?: AbortSignal, pause: (ms: number) => Promise<void> = wait) {
   const run = importRun(scope);
-  const outcome = await importInBatches({ records, rows: 2, signal, send: (batch, onWait) => run.send({ action: "rows.import", ...batch }, to.receive, { signal, wait: pause, onWait }) });
+  const outcome = await importInBatches({ records, rows: 2, signal, send: async (batch, onWait) => {
+    let earlier = false;
+    const answer = await run.send({ action: "rows.import", ...batch }, to.receive, { signal, wait: pause, onWait, onKnown: () => (earlier = true) });
+    return { ...answer, earlier };
+  } });
   run.end(!outcome.failed && !outcome.cancelled);
   return outcome;
 }
@@ -79,8 +83,9 @@ test("an import that breaks off after some batches goes on with the rest, and a 
     const first = await importInto(to, scope);
     assert.equal(first.imported, 4);
     assert.deepEqual(first.failed && [first.failed.from, first.failed.to], [5, 5]);
-    // All of them count as imported, the last one alone was missing.
-    assert.equal((await importInto(to, scope)).imported, 5);
+    // All of them are imported, the last one alone was missing and is new.
+    const second = await importInto(to, scope);
+    assert.deepEqual([second.imported, second.earlier], [5, 4]);
     assert.deepEqual(to.rows, records, problem);
     await importInto(to, scope);
     assert.equal(to.rows.length, 10);
@@ -115,20 +120,72 @@ test("cancelled, an import goes on with the rest as well, and does not wait for 
   t.mock.timers.tick(5000);
   await assert.rejects(run, { name: "AbortError" });
 });
+
+test("cancelled while the server is still at a batch: its records are named, and its late answer is heard", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const stop = new AbortController();
+  const to = server();
+  let answer = () => {};
+  const slow = async (body: Batch) => {
+    if (to.rows.length) await new Promise<void>((done) => (answer = done));
+    return to.receive(body);
+  };
+  const started = importInto({ ...to, receive: slow }, "slow", stop.signal);
+  while (!to.rows.length) await Promise.resolve();
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  stop.abort();
+  t.mock.timers.tick(5000);
+  const outcome = await started;
+  assert.deepEqual([outcome.cancelled, outcome.imported, outcome.open?.from, outcome.open?.to], [true, 2, 3, 4]);
+  answer();
+  await outcome.open!.late;
+  assert.equal(to.rows.length, 4);
+  t.mock.timers.reset();
+  const rest = await importInto(to, "slow");
+  assert.deepEqual([rest.imported, rest.earlier], [5, 4]);
+  assert.deepEqual(to.rows, records);
+
+  // While it only waits for its next try, nothing is under way.
+  const other = new AbortController();
+  const waiting = await importInto(server(["request"]), "not under way", other.signal, async () => other.abort());
+  assert.deepEqual([waiting.cancelled, waiting.open], [true, undefined]);
+});
 // It is in, and its answer is lost.
 const lostAfter = async (to: ReturnType<typeof server>, body: Batch) => {
   await to.receive(body);
   throw lost();
 };
 
-test("records taken away again, or a page that is gone: their import is not skipped", async () => {
+test("nothing is forgotten when records are deleted: the person is asked how the import goes on", async () => {
   const scope = rowsImport("page-1", "file");
   const to = server([null, null, ...gone("request")]);
+  assert.equal(importBegun(scope), false);
   await importInto(to, scope);
-  forgetImportsInto("page-1");
+  assert.equal(importBegun(scope), true);
+  // Some other records: the rest alone is still right.
+  recordsDeleted({ action: "rows.bulk", operation: "delete", pageId: "page-1" });
+  assert.equal(importBegun(scope), true);
   await importInto(to, scope);
-  assert.equal(to.rows.length, 4 + 5);
+  assert.deepEqual(to.rows, records);
+  // Complete: not asked any more, and everything comes again.
+  assert.equal(importBegun(scope), false);
 
+  // Nothing known to be in: asked only once records were deleted there.
+  const lostFirst = server(gone("answer"));
+  await importInto(lostFirst, scope);
+  for (const command of [{ action: "row.delete", pageId: "page-2" }, { action: "row.update", pageId: "page-1" }, { action: "rows.bulk", operation: "set", pageId: "page-1" }]) recordsDeleted(command);
+  assert.equal(importBegun(scope), false);
+  // One at a time as well.
+  recordsDeleted({ action: "row.delete", pageId: "page-1" });
+  assert.equal(importBegun(scope), true);
+  // "Everything again".
+  forgetImport(scope);
+  lostFirst.rows.length = 0;
+  await importInto(lostFirst, scope);
+  assert.deepEqual(lostFirst.rows, records);
+});
+
+test("a page that is gone is made anew", async () => {
   let made = 0;
   const send = async () => ({ id: ++made });
   const answers = [];

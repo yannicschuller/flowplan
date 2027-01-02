@@ -114,15 +114,24 @@ type SendOptions<T> = {
   onWait?: () => void;
   // Whether what an earlier try added is still there.
   still?: (answer: T) => boolean;
+  // In since an earlier try: nothing is sent.
+  onKnown?: () => void;
 };
 // Cancelled, the part under way may still come to its end, so that what is in
-// can be told; the answer of a dead connection is not waited for.
+// can be told; the answer of a dead connection is not waited for. The server
+// may still be at it then: `late` ends with its answer.
 const LAST_MOMENT = 5000;
+export class StillUnderWay extends Error {
+  name = "AbortError";
+  constructor(readonly late: Promise<unknown>) {
+    super("Cancelled");
+  }
+}
 async function untilCancelled<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let over = () => {};
   const cancelled = new Promise<never>((_, reject) => {
-    over = () => void (timer = setTimeout(() => reject(signal.reason), LAST_MOMENT));
+    over = () => void (timer = setTimeout(() => reject(new StillUnderWay(work)), LAST_MOMENT));
     signal.addEventListener("abort", over);
   });
   try {
@@ -140,14 +149,17 @@ export function importRun(scope: string) {
   return {
     prepared: <T>() => known.prepared as T | undefined,
     prepare: (value: unknown) => void (known.prepared = value),
-    async send<B extends object, T>(body: B, send: (body: B) => Promise<T>, { signal, wait, onWait, still }: SendOptions<T> = {}): Promise<T> {
+    async send<B extends object, T>(body: B, send: (body: B) => Promise<T>, { signal, wait, onWait, still, onKnown }: SendOptions<T> = {}): Promise<T> {
       const content = fingerprint(JSON.stringify(body));
       const nth = (sent.get(content) ?? 0) + 1;
       sent.set(content, nth);
       const id = `${content}:${nth}`;
       const before = parts.get(id);
       // In by now, and not taken away again.
-      if (before?.answer && (still?.(before.answer.value as T) ?? true)) return before.answer.value as T;
+      if (before?.answer && (still?.(before.answer.value as T) ?? true)) {
+        onKnown?.();
+        return before.answer.value as T;
+      }
       signal?.throwIfAborted();
       const part: ImportPart = before && !before.answer ? before : { key: newIdempotencyKey() };
       parts.set(id, part);
@@ -173,8 +185,9 @@ export function importRun(scope: string) {
   };
 }
 // An import of one part.
+export const onceScope = (what: string, body: object) => `${what}:${fingerprint(JSON.stringify(body))}`;
 export async function sendOnce<B extends object, T>(what: string, body: B, send: (body: B) => Promise<T>, options?: SendOptions<T>): Promise<T> {
-  const run = importRun(`${what}:${fingerprint(JSON.stringify(body))}`);
+  const run = importRun(onceScope(what, body));
   let complete = false;
   try {
     const answer = await run.send(body, send, options);
@@ -187,13 +200,13 @@ export async function sendOnce<B extends object, T>(what: string, body: B, send:
 // A request with a form or JSON (`post` is fetch). `signal`: cancelled, it is
 // not sent again; the one under way comes to its end.
 const gatewayError = (status: number) => status === 502 || status === 503 || status === 504;
-export async function postOnce(
-  url: string,
-  body: FormData | string,
-  { post = fetch, signal, wait = (ms) => pause(ms, signal) }: { post?: typeof fetch; signal?: AbortSignal; wait?: (ms: number) => Promise<void> } = {},
-): Promise<Response> {
+export function postScope(url: string, body: FormData | string) {
   const content = typeof body === "string" ? body : JSON.stringify([...body].map(([name, value]) => [name, typeof value === "string" ? value : [value.name, value.size, value.lastModified]]));
-  const scope = `${url}:${fingerprint(content)}`;
+  return `${url}:${fingerprint(content)}`;
+}
+type PostOptions = { post?: typeof fetch; signal?: AbortSignal; wait?: (ms: number) => Promise<void> };
+export async function postOnce(url: string, body: FormData | string, { post = fetch, signal, wait = (ms) => pause(ms, signal) }: PostOptions = {}): Promise<Response> {
+  const scope = postScope(url, body);
   const { parts } = unfinishedImport(scope);
   const part = parts.get("") ?? { key: newIdempotencyKey() };
   parts.set("", part);

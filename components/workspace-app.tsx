@@ -61,7 +61,7 @@ import { OfflineFailedUploads, OfflineMark, OfflinePageNotice } from "./offline-
 import { chatUnsentFlag } from "@/lib/chat-unsent-flag";
 import { STUDY_PENDING, studyPendingFlag } from "@/lib/study-pending-flag";
 import { draftKey, draftSent, keyed, newIdempotencyKey } from "@/lib/idempotency-key";
-import { forgetImportsInto } from "@/lib/unfinished-imports";
+import { recordsDeleted } from "@/lib/unfinished-imports";
 import {
   parsePageLocation,
   pageLocationHash,
@@ -2354,6 +2354,7 @@ export default function WorkspaceApp({
   // batches of a large import (lib/import-batches.ts).
   const mutate = useCallback(
     async (b: Record<string, unknown>, options?: { refresh?: boolean }) => {
+      recordsDeleted(b);
       const rows = () =>
         applyQueue(
           dataRef.current?.rows || [],
@@ -2417,8 +2418,6 @@ export default function WorkspaceApp({
           throw e;
         }
         if (newTitle !== null) offlineQueue.dropTitle(String(b.pageId));
-        // Records an import that broke off had brought may be gone.
-        if (b.action === "snapshot.restore" || (b.action === "rows.bulk" && b.operation === "delete")) forgetImportsInto(String(b.pageId));
         // lib/undo.ts loads with the first change (not with the app).
         const plan = undoing.has(b) || !UNDOABLE.has(String(b.action)) ? null : (await import("@/lib/undo")).undoFor(b, before, openBefore, result);
         if (plan) showUndo(plan.message, () => undoRef.current(plan));

@@ -278,9 +278,18 @@ test("an import that broke off goes on with the rest when the file is imported a
   await choose("gross.csv", large);
   await expect(page.getByText("Import gestoppt: 5.000 von 5.003 Einträgen sind importiert.").first()).toBeVisible({ timeout: 60_000 });
   await expect(progress).toBeHidden();
+  // Asked first how it goes on: cancelled, nothing is sent.
+  const question = page.getByRole("alertdialog");
   await choose("gross.csv", large);
-  await expect(page.getByText("5.003 Einträge importiert.").first()).toBeVisible({ timeout: 60_000 });
-  // The 5,000 that were in are not sent once more.
+  await expect(question).toContainText("Dieser Import ist schon einmal abgebrochen.", { timeout: 20_000 });
+  await question.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(question).toBeHidden();
+  await mapping.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  expect(sent).toEqual([5000, 3]);
+  await choose("gross.csv", large);
+  await question.getByRole("button", { name: "Nur den Rest" }).click({ timeout: 20_000 });
+  // The 5,000 that were in are not sent once more, and are not new.
+  await expect(page.getByText(/(^|[^.\d])3 Einträge importiert\./).first()).toBeVisible({ timeout: 60_000 });
   expect(sent).toEqual([5000, 3, 3]);
 
   // The server is away: said so, and Cancel ends the waiting.

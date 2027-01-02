@@ -44,6 +44,7 @@ import { RULES_MAX, RULE_TEXT_MAX, type RuleField, type SortRule, type SortTier 
 import type { UndoState } from "@/lib/undo";
 import { moduleShown } from "@/lib/feature-modules-client";
 import type { Command } from "@/lib/optimistic-commands";
+import { recordsDeleted } from "@/lib/unfinished-imports";
 import { focusAdded } from "./focus-after";
 
 type SortFile = { id: string; name: string; kind: "audio" | "image" | "file" };
@@ -221,6 +222,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
     setBusy(true);
     const action = { action: "row.delete", pageId, rowId: item.rowId };
     try {
+      recordsDeleted(action);
       await run(action);
       const name = item.title || t("Ohne Titel", "Untitled");
       const trashed = t(`„${name}“ in den Papierkorb gelegt`, `“${name}” moved to the trash`);
