@@ -215,7 +215,8 @@ for (const at of ["nothing has the focus", "a button has the focus", "a picture 
       await page.waitForTimeout(700);
       expect(await same!.evaluate((el) => el.isConnected)).toBe(true);
     }
-    await page.locator('button[title="Tastatur ausblenden"]:visible').tap();
+    // The toolbar may still be leaving, with the round button to follow.
+    await expect(() => page.locator('button[title="Tastatur ausblenden"]:visible').tap({ timeout: 1000 })).toPass({ timeout: 15_000 });
     await expect.poll(() => page.evaluate(() => (window as unknown as { __handed: string[] }).__handed)).toEqual(["none"]);
     await expect(page.locator("[data-close-keyboard]")).toHaveCount(0);
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
