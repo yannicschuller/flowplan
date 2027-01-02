@@ -1,7 +1,7 @@
 // A display with the real server's answers and nobody in front of it
 // (#1479): paired, on, and opened for presenting. For the gallery's scenes
 // and tests/browser/present-display.spec.ts; `api` is an administrator's.
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
 
 export type FakeDisplay = { id: string; name: string; get: (path: string) => Promise<any>; post: (path: string, data: unknown) => Promise<any>; remove: () => Promise<void> };
@@ -11,7 +11,10 @@ export async function fakeDisplay(api: APIRequestContext, origin: string, worksp
     return await answer.json();
   };
   const own = { headers: { origin } };
-  const pairing = await read(await api.post(`${origin}/api/display/pair`, { ...own, data: { deviceId: randomUUID(), platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "en" } }));
+  // Each at an address of its own (198.18.0.0/15, for tests): an address may
+  // ask for ten codes an hour, and the gallery sets up more displays in a run.
+  const address = `198.18.${randomInt(256)}.${randomInt(1, 255)}`;
+  const pairing = await read(await api.post(`${origin}/api/display/pair`, { headers: { origin, "x-forwarded-for": address }, data: { deviceId: randomUUID(), platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "en" } }));
   const act = async (data: Record<string, unknown>) => await read(await api.post(`${origin}/api/admin/displays`, { ...own, data }));
   const base = { name, kind: "room", roomId: null, zone: "Europe/Berlin" };
   const { paired: id } = await act({ action: "pair", code: pairing.code, workspaceId, ...base });
