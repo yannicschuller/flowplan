@@ -4978,11 +4978,11 @@
    "paragraphs": [
     "Klickst du in der Tabelle auf eine Zelle einer Auswahl oder Mehrfachauswahl – oder im Eintrag und im Feed auf den Wert –, öffnet sich die Liste der Optionen mit einem Suchfeld.",
     "– Tippen filtert: Groß- und Kleinschreibung und Akzente zählen nicht („cafe“ findet „Café“); Optionen, die mit dem Getippten beginnen, stehen oben. Mit den Pfeiltasten wählst du aus, Enter übernimmt, Esc schließt ohne Änderung.",
-    "– Neue Option: Gibt es das Getippte noch nicht, steht in der Liste „…“ erstellen – Enter oder ein Tipp darauf legt die Option in der Eigenschaft an (mit der nächsten Farbe der Reihe, wie in den Einstellungen) und setzt sie gleich im Eintrag. Den Umweg über die Spaltenüberschrift brauchst du dafür nicht mehr.",
-    "– Mehrfachauswahl: Die Liste bleibt nach jeder Wahl offen, damit du gleich die nächste Option suchen kannst. Esc schließt.",
+    "– Neue Option: Gibt es das Getippte noch nicht, steht in der Liste „…“ erstellen – Enter oder ein Tipp darauf legt die Option an (mit der nächsten Farbe der Reihe) und setzt sie gleich im Eintrag.",
+    "– Mehrfachauswahl: Die Liste bleibt nach jeder Wahl offen. Esc schließt.",
     "– Abwählen: Was gewählt ist, steht als Chips über dem Suchfeld. ✕ am Chip entfernt den Wert. Mit der Tastatur entfernt Rückschritt im leeren Suchfeld den letzten; ← und → wechseln zwischen den Chips, Entf entfernt den, auf dem du stehst. Das lässt sich rückgängig machen.",
-    "– Wer darf erstellen: Nur wer die Eigenschaften der Datenbank ändern darf. Alle anderen, die Einträge bearbeiten (etwa in einer verknüpften Datenbank), finden nur vorhandene Optionen; Leser ändern nichts.",
-    "– Eine Option, die es in anderer Schreibweise schon gibt („erledigt“ neben „Erledigt“), wird nicht doppelt angelegt – die vorhandene wird gewählt. Optionen sind höchstens 100 Zeichen lang.",
+    "– Wer darf erstellen: Nur wer die Eigenschaften der Datenbank ändern darf. Wer sonst Einträge bearbeitet (etwa in einer verknüpften Datenbank), findet nur vorhandene Optionen; Leser ändern nichts.",
+    "– Eine Option, die es in anderer Schreibweise schon gibt („erledigt“ neben „Erledigt“), wird nicht doppelt angelegt. Optionen sind höchstens 100 Zeichen lang.",
     "– Aus Text: {since=0.16.0} Wird eine Text-Eigenschaft zur Auswahl oder Mehrfachauswahl, werden ihre Werte zu Optionen – schon vor dem Speichern im Feld Optionen sichtbar, höchstens 1000 (die häufigsten); eine Mehrfachauswahl teilt an Kommas."
    ]
   },
@@ -4993,14 +4993,23 @@
    "anchor": "farben-der-optionen",
    "paragraphs": [
     "Jede Option einer Auswahl oder Mehrfachauswahl kann ihre eigene Farbe haben, dieselben neun wie bei den Tags. Die Farbe zeigt sich überall, wo der Wert steht: Tabelle, Board-Spalten, Liste, Galerie, Feed, Gruppen, Filter, im Eintrag, bei Mehrfachauswahlen in Formularen und auf veröffentlichten Seiten.",
-    "– Ändern: In den Einstellungen der Eigenschaft (Klick auf die Spaltenüberschrift) steht unter den Optionen jede Option als Chip – ein Klick darauf öffnet die Farben. Schneller geht es am Wert selbst: Rechtsklick auf einen Chip in der Tabelle oder auf die Überschrift einer Board-Spalte, Farbe wählen. Das wird sofort gespeichert; Rückgängig im Hinweis stellt die alte Farbe wieder her.",
-    "– Neue Optionen bekommen von selbst die nächste Farbe der Reihe, die in der Eigenschaft noch frei ist – ob du sie in den Einstellungen tippst, auf dem Board eine Spalte anlegst, beim Auswählen anlegst oder sie per Import, API, Vorlage oder KI dazukommen; „Erledigt“, „In Arbeit“, „Hoch“ und „Mittel“ bleiben grün, blau, rot und gelb. {since=0.13.2} Eine umbenannte Option behält ihre Farbe.",
-    "– Reihenfolge: {since=0.14.3} Zieh eine Option in den Einstellungen am Griff an eine andere Stelle (Touchscreen: lange drücken) oder nutze Alt+Pfeiltaste bzw. Nach vorn/Nach hinten im Menü der Option. Board-Spalten und Sortierung folgen ihr.",
-    "– Farben automatisch vergeben färbt alle Optionen der Eigenschaft auf einmal der Reihe nach (vorhandene Farben werden ersetzt). Rückgängig daneben oder Schließen ohne Speichern verwirft das, Speichern übernimmt es.",
-    "– Bestehende Datenbanken: Optionen ohne Farbe haben einmalig eine bekommen – die aus der Zeitleiste, wenn sie in der Eigenschaft noch frei war. {since=0.13.2}",
+    "– Ändern: In den Einstellungen der Eigenschaft (Klick auf die Spaltenüberschrift) steht jede Option als Chip – ein Klick öffnet die Farben. Schneller: Rechtsklick auf einen Chip in der Tabelle oder die Überschrift einer Board-Spalte. Das wird sofort gespeichert; Rückgängig im Hinweis stellt die alte Farbe wieder her.",
+    "– Neue Optionen bekommen von selbst die nächste freie Farbe der Reihe – ob du sie in den Einstellungen tippst, auf dem Board eine Spalte anlegst, beim Auswählen anlegst oder sie per Import, API, Vorlage oder KI dazukommen; „Erledigt“, „In Arbeit“, „Hoch“ und „Mittel“ bleiben grün, blau, rot und gelb. {since=0.13.2} Eine umbenannte Option behält ihre Farbe.",
+    "– Reihenfolge: {since=0.14.3} Zieh eine Option am Griff (Touchscreen: lange drücken) oder nutze Alt+Pfeiltaste oder ihr Menü. Board-Spalten und Sortierung folgen ihr.",
+    "– Farben automatisch vergeben färbt alle Optionen der Reihe nach und ersetzt vorhandene Farben. Rückgängig oder Schließen ohne Speichern verwirft das.",
+    "– Bestehende Datenbanken: Optionen ohne Farbe haben einmalig eine bekommen – die der Zeitleiste, wenn sie frei war. {since=0.13.2}",
     "– Import: Der HTML-Export von Notion bringt die Farben der Optionen mit (Notions Braun wird Orange, „Standard“ Grau), ebenso AFFiNE; CSV, Markdown, Jira und Trello bekommen Farben der Reihe nach. Beim Verschieben oder Kopieren von Einträgen in eine andere Datenbank nehmen neue Optionen ihre Farbe mit. Der CSV-Export enthält keine Farben.",
     "– API und MCP: database.update nimmt und liefert optionColors, z. B. {\"Offen\": \"blue\"}. Ohne optionColors bleiben die gespeicherten Farben, {} entfernt sie.",
     "– Eine Mehrfachauswahl mit den Tags des Arbeitsbereichs (unten) zeigt die Farben der Tags."
+   ]
+  },
+  {
+   "slug": "database-properties",
+   "page": "Eigenschaften von Datenbanken",
+   "heading": "Abschnitte",
+   "anchor": "abschnitte",
+   "paragraphs": [
+    "Abschnitt hinzufügen unter den Optionen gliedert sie, etwa in „Offen“, „In Arbeit“ und „Fertig“. Optionen ziehst du hinein oder wählst Abschnitt in ihrem Menü; entfernst du einen Abschnitt, bleiben sie. Die Auswahl zeigt die Namen als Überschriften, und ein Filter nimmt einen ganzen Abschnitt samt später ergänzten Optionen. Aus Notion (Verbindung) kommen die Gruppen eines Status mit. API: optionSections, im Filter @section:."
    ]
   },
   {
@@ -11091,7 +11100,7 @@
    "anchor": "seitenlinks-und-erwaehnungen",
    "paragraphs": [
     "@ sucht Seiten, Einträge aus Datenbanken und Personen – einfach weitertippen, um die Liste zu filtern. Die Pfeiltasten wandern durch die Treffer, Enter fügt den markierten ein. @ öffnet die Liste am Zeilenanfang, nach einem Leerzeichen oder nach einer öffnenden Klammer oder einem Anführungszeichen; mitten im Wort – etwa in einer E-Mail-Adresse wie ada@example.org – wird @ einfach geschrieben. Esc (oder Enter ohne Treffer) schließt die Liste und schreibt @ und den gesuchten Text in den Text. Personen dieses Namens stehen zuerst, Textstellen zuletzt. {since=0.17.1} Journaltage stehen hinter den übrigen Seiten. @heute, @gestern oder ein Datum wie @2026-10-27 bieten unter Link zum Journal-Tag einen Link auf diesen Tag des Journals an. Den Tag als Datum zum Einfügen gibt es dazu – bei @heute direkt unter dem Journal-Link, bei anderen Tagen darüber (siehe Datum und Uhrzeit). {since=0.14.0} Einträge erscheinen mit ihrer Datenbank, etwa „Heizung – Wartung · Notizen“; angeboten werden nur Einträge, die du lesen darfst. Eine Erwähnung einer Person benachrichtigt sie im Posteingang.",
-    "Ein Link auf eine Seite, einen Eintrag oder einen Block (aus /Seite, @ oder eingefügt) ist ein Baustein im Text {since=0.11.5}: Die Pfeiltasten springen mit einem Druck darüber, ⇧ ←/⇧ → markiert ihn ganz, ⌫ direkt dahinter löscht ihn ganz, und du kannst ihn mit der Maus an eine andere Stelle ziehen. Ein Klick öffnet die Seite, beim Darüberfahren erscheint die Vorschau. Links mit eigener Formatierung mitten im Text bleiben normale Links. Im Markdown-Export steht er weiterhin als Titel.",
+    "Ein Link auf eine Seite, einen Eintrag oder einen Block (aus /Seite, @ oder eingefügt) ist ein Baustein im Text {since=0.11.5}: Die Pfeiltasten springen mit einem Druck darüber, ⇧ ←/⇧ → markiert ihn ganz, ⌫ direkt dahinter löscht ihn ganz, und du kannst ihn mit der Maus an eine andere Stelle ziehen. Ein Klick öffnet die Seite, Darüberfahren zeigt die Seite oder den Eintrag. Links mit eigener Formatierung mitten im Text bleiben normale Links. Im Markdown-Export steht er weiterhin als Titel.",
     "Links auf Seiten und Einträge bleiben gültig, auch wenn sie umbenannt oder verschoben werden. Steht im Link der alte Titel, wird er beim Umbenennen durch den neuen ersetzt – in allen Dokumenten und Einträgen, die du bearbeiten darfst; ein Link mit eigenem Text behält ihn. Das Ziel zeigt alle Links darauf unter Verlinkt von (Seiten) bzw. Verknüpft von (Einträge). Dort stehen auch Einträge, in deren Text der Link steht. Wer einen verlinkenden Eintrag oder seine Seite nicht lesen darf, sieht ihn dort nicht.",
     "Der Pfeil vor Verlinkt von · 4 unter einer Seite klappt die Liste ein und aus, wie bei Verwandte Seiten und Nicht verlinkte Erwähnungen. Das gilt für alle Seiten und Geräte. {since=0.15.0} Filtern, gruppieren, als Block {since=0.18.0}",
     "Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Symbol des Ziels: ein Emoji, ein Zeichen oder ein eigenes Bild – ohne eigenes Symbol das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Symbol, ändert es sich in allen Links mit. Das gilt überall, auch in Kommentaren, in der Suche und auf veröffentlichten Seiten. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Symbol hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Symbole mit; Markdown-Exporte enthalten nur den Linktext.",
@@ -17541,9 +17550,10 @@
     "Jetzt daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig. {since=0.13.2}",
     "Eine neue Eigenschaft legst du in jeder Ansicht über ⋯ → Eigenschaft hinzufügen … an, in Tabellen auch mit + am Ende der Spaltenköpfe. {since=0.13.0}",
     "Im Eintrag: ⋯ → Mehr → Layout anpassen → + Eigenschaft; zum Ändern auf den Griff (⋮⋮) klicken, dann Eigenschaft bearbeiten …. {since=0.18.0}",
+    "Eine Beschreibung sagt, wofür die Eigenschaft ist: beim Zeigen auf ihren Namen, am Handy im Eintrag mit einem Tipp darauf. {since=0.18.0}",
     "Eine Zahl kann eine eigene Einheit haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}",
-    "Brauchst du bei einem Datum keine Uhrzeit – etwa in einem Formular, das andere ausfüllen –, schalte im Eigenschaftsdialog Mit Uhrzeit aus. {since=0.10.0} Dann gibt es + Uhrzeit für diese Eigenschaft nirgends mehr: nicht in der Tabelle, im Eintrag, in Formularen und Umfragen, im Kalender und bei der Schnellerfassung. Werte, die schon eine Uhrzeit haben, bleiben so und zeigen sie weiter; Uhrzeit entfernen steht bei ihnen bereit, eine neue Uhrzeit lässt sich aber nicht mehr hinzufügen. Der Dialog zeigt, wie viele Einträge noch eine Uhrzeit haben. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum. Eingeschaltet (Standard) ist alles wie bisher.",
-    "URL, E-Mail und Telefon erscheinen in Tabelle, Liste, Board, Galerie und im Eintrag als Link: Webadressen öffnen sich in einem neuen Tab (gekürzt auf Host und Pfad, die volle Adresse steht im Tooltip), E-Mail-Adressen im Mailprogramm, Telefonnummern in der Telefon-App. Zum Ändern klickst du auf den Stift neben dem Link (am Computer beim Überfahren oder mit der Tab-Taste, am Handy immer sichtbar) oder auf die freie Fläche der Zelle; Enter speichert, Esc verwirft. Nur http://- und https://-Adressen, E-Mail-Adressen und Telefonnummern werden zu Links – alles andere bleibt einfacher Text."
+    "Brauchst du bei einem Datum keine Uhrzeit, schalte im Eigenschaftsdialog Mit Uhrzeit aus. {since=0.10.0} Dann gibt es + Uhrzeit für diese Eigenschaft nirgends mehr, auch nicht in Formularen, im Kalender und bei der Schnellerfassung. Werte mit Uhrzeit behalten und zeigen sie, Uhrzeit entfernen bleibt bei ihnen; der Dialog zählt sie. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum.",
+    "URL, E-Mail und Telefon erscheinen in Tabelle, Liste, Board, Galerie und im Eintrag als Link: Webadressen öffnen sich in einem neuen Tab (gekürzt auf Host und Pfad, die volle Adresse steht im Tooltip), E-Mail-Adressen im Mailprogramm, Telefonnummern in der Telefon-App. Zum Ändern klickst du auf den Stift neben dem Link (am Computer beim Überfahren) oder auf die freie Fläche der Zelle; Enter speichert, Esc verwirft. Nur http://- und https://-Adressen, E-Mail-Adressen und Telefonnummern werden zu Links – alles andere bleibt einfacher Text."
    ]
   },
   {
@@ -17558,6 +17568,7 @@
     "– Filter hinzufügen {since=0.17.0} – öffnet die Filter mit dieser Spalte.",
     "– Spalte fixieren / Fixierung lösen {since=0.15.0} – hält sie links fest (Tabelle).",
     "– Spalte ausblenden – wie unter Ansicht konfigurieren; die Titelspalte bleibt immer.",
+    "– Zellen umbrechen / Nicht umbrechen {since=0.18.0} – nur für diese Spalte.",
     "– Breite an Inhalt anpassen – so breit wie Überschrift und angezeigte Zellen (80 bis 800 px), auch per Doppelklick auf den Spaltenrand. Alle Spalten anpassen gilt für alle sichtbaren.",
     "Eigenschaft bearbeiten fehlt in verknüpften Datenbanken (das geht in der Quelldatenbank), alles andere, wenn du die Ansicht nicht ändern darfst."
    ]
@@ -17653,14 +17664,15 @@
     "– Eigenschaft hinzufügen → Relation und die Zieldatenbank wählen.",
     "– Optional in beide Richtungen: Die Zieldatenbank erhält eine Gegen-Eigenschaft, Änderungen werden auf beiden Seiten gepflegt.",
     "– In der Zelle Einträge suchen und verknüpfen; mehrere Verknüpfungen lassen sich einzeln entfernen oder gemeinsam leeren.",
-    "Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (Notizen · Bereiche). Über Bereiche hinweg folgt der Bereich (Notizen · Familie). Andere Datenbankauswahlen ebenso. {since=0.11.6}",
+    "Die Zieldatenbanken sind nach Bereichen gruppiert. Bei gleichem Titel steht die übergeordnete Seite dahinter (Notizen · Bereiche), über Bereiche hinweg der Bereich (Notizen · Familie). Andere Datenbankauswahlen ebenso. {since=0.11.6}",
     "{since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten „Beispiel-Stiftung“ in Kunden erstellen, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank; dein Eintrag bleibt offen. Nicht in Formularen, offline oder ohne Recht, dort Einträge zu erstellen.",
-    "{since=0.17.0} Filtern unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa Status: Aktiv, mit denselben Bedingungen wie die Filter einer Ansicht. Mehrere Bedingungen gelten zusammen. Schon verknüpfte Einträge, die nicht passen, stehen darunter. Der Filter gilt, bis du die Auswahl schließt; nicht in Formularen und offline.",
-    "{since=0.17.0} Soll die Auswahl schon gefiltert aufgehen, setze in den Einstellungen der Relation Filter beim Auswählen, etwa Typ: Workshop oder ein Datum in Dieser Monat. Beim Auswählen lässt er sich ändern oder entfernen. Bedingungen auf Eigenschaften, die jemand nicht sehen darf, wirken für diese Person nicht. Eine andere Zieldatenbank löscht den Filter.",
+    "{since=0.17.0} Filtern unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa Status: Aktiv, wie die Filter einer Ansicht, bis du die Auswahl schließt. Alle Bedingungen müssen passen; andere schon verknüpfte Einträge stehen darunter. Nicht in Formularen und offline.",
+    "{since=0.17.0} Filter beim Auswählen in den Einstellungen der Relation öffnet die Auswahl schon gefiltert, etwa nach Typ: Workshop oder einem Datum in Dieser Monat; beim Auswählen änderbar. Bedingungen auf verborgene Eigenschaften wirken für die betroffene Person nicht. Eine andere Zieldatenbank löscht ihn.",
+    "Die Auswahl zeigt Einträge, wie sie erstellt wurden, die Zelle, wie du sie verknüpft hast, unabhängig von Ansichten. {since=0.18.0} Reihenfolge in den Einstellungen der Relation sortiert beides nach einer Eigenschaft der Zieldatenbank, etwa Monate nach Nummer; leere Werte zuletzt.",
     "{since=0.17.1} In der Tabelle bleibt die Liste offen, bis du daneben klickst. Im geöffneten Eintrag sind Relationen Links.",
     "Datenbanksuche und Relationsfilter kennen die Namen verknüpfter Einträge.",
-    "In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst. {since=0.11.5}",
-    "Verknüpfte Einträge zeigen ihr Symbol. Ein Klick öffnet ihn als Fenster über der Tabelle. In Datenbank öffnen wechselt in die Datenbank des Eintrags."
+    "In beide Richtungen ändert jedes Verknüpfen und Lösen auch den anderen Eintrag. Dafür musst du ihn und seine Gegen-Eigenschaft bearbeiten dürfen. {since=0.11.5}",
+    "Verknüpfte Einträge zeigen ihr Symbol. Ein Klick öffnet sie als Fenster über der Tabelle, In Datenbank öffnen wechselt in ihre Datenbank."
    ]
   },
   {
@@ -17681,7 +17693,7 @@
    "heading": "KI-Eigenschaften",
    "anchor": "ki-eigenschaften",
    "paragraphs": [
-    "Ist die KI eingeschaltet, kann eine Eigenschaft ihren Wert aus einem Auftrag an die KI beziehen – etwa eine Zusammenfassung oder eine Kategorie aus anderen Eigenschaften. Alles dazu unter KI in Datenbanken."
+    "Mit eingeschalteter KI kann eine Eigenschaft ihren Wert aus einem Auftrag an die KI beziehen, etwa eine Zusammenfassung anderer Eigenschaften: KI in Datenbanken."
    ]
   },
   {
@@ -17690,7 +17702,7 @@
    "heading": "Formeln",
    "anchor": "formeln",
    "paragraphs": [
-    "Im Eigenschaftsdialog den Typ Formel wählen. Der Editor bietet 58 Funktionen mit Suche und Beispielen, Vorschläge beim Tippen und eine Live-Vorschau an einem Eintrag.",
+    "Im Eigenschaftsdialog den Typ Formel wählen. Der Editor bietet 58 Funktionen mit Suche und Beispielen, Vorschläge beim Tippen und eine Live-Vorschau.",
     "round(prop(\"Aufwand\") * prop(\"Stundensatz\"), 2)",
     "if(prop(\"Erledigt\"), \"✓\", concat(format(dateBetween(prop(\"Fällig\"), today(), \"days\")), \" Tage\"))",
     "– Bezüge mit prop(\"Name\") bleiben beim Umbenennen der Eigenschaft gültig.",
@@ -21257,7 +21269,7 @@
     "{since=0.12.0} Einträge ohne Wert stehen beim Sortieren immer am Ende, auf- wie absteigend.",
     "{since=0.14.3} Auswahl und Mehrfachauswahl sortieren nach der Reihenfolge der Optionen wie die Board-Spalten. Ältere Sortierungen bleiben alphabetisch; im Sortiermenü umstellbar.",
     "Neue Ansicht: + neben den Ansichtsreitern, dann eine der 13 Darstellungen wählen. Ansicht und Eigenschaften steuert Sichtbarkeit und Reihenfolge der Eigenschaften.",
-    "Ein Rechtsklick auf einen Ansichtsreiter öffnet sein Menü: Umbenennen, Duplizieren, Einstellungen …, Als Standardansicht festlegen, Nach links, Nach rechts und Ansicht löschen (die Einträge bleiben; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch per Ziehen neu anordnen, ein Doppelklick benennt sie um. {since=0.17.0} Einstellungen … → Darstellung macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.",
+    "Ein Rechtsklick auf einen Ansichtsreiter öffnet sein Menü: Umbenennen, Duplizieren, Einstellungen …, Als Standardansicht festlegen, Nach links, Nach rechts und Ansicht löschen (die Einträge bleiben; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch per Ziehen neu anordnen, ein Doppelklick benennt sie um. {since=0.17.0} Eine Beschreibung in den Einstellungen erscheint am Reiter. {since=0.18.0} Einstellungen … → Darstellung macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.",
     "Standardansicht: Die Ansicht beim ersten Öffnen (sonst die erste), mit einem Stern im Reiter. {since=0.17.1} Danach öffnet sich deine letzte, auf jedem Gerät; Links auf eine Ansicht gehen vor."
    ]
   },
@@ -21283,7 +21295,7 @@
    "anchor": "tabelle",
    "paragraphs": [
     "– Zellen direkt bearbeiten, Einträge über den Titel als Seite öffnen.",
-    "– Spalten an ihrer Überschrift auf eine andere Spalte ziehen – sie landen davor (blaue Linie) –, an den Rändern in der Breite ändern. Auf Touchscreens die Überschrift erst kurz halten. Ein Rechtsklick öffnet ihr Menü.",
+    "– Spalten an ihrer Überschrift auf eine andere Spalte ziehen – sie landen davor (blaue Linie) –, an den Rändern in der Breite ändern. Ein Rechtsklick (Touchscreens: kurz halten) öffnet ihr Menü.",
     "– Fußzeile {since=0.15.0}: Neuer Eintrag, darunter eine schmale Zeile mit Anzahl und Berechnungen unter ihren Spalten.",
     "– Gruppieren: Chip Gruppieren → Gruppieren nach (voreingestellt Keine Gruppierung) gruppiert die Tabelle, Untergruppen nach fügt eine Ebene hinzu und Weitere Ebenen … bis zu fünf. Gruppen lassen sich einklappen und zeigen Zusammenfassungen.",
     "– Spalten fixieren {since=0.15.0}: Die Titelspalte bleibt beim seitlichen Scrollen stehen. Spalte fixieren im Spaltenmenü hält weitere links fest, Fixierung lösen gibt sie frei; ihre Zellen bleiben bearbeitbar. Auf dem Smartphone bleibt nur die erste (höchstens 40 % breit).",
@@ -21574,7 +21586,7 @@
    "heading": "Erklärung ansehen",
    "anchor": "erklaerung-ansehen",
    "paragraphs": [
-    "Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken, Seitenlinks öffnen im selben Fenster. Eintrag öffnen führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit Tab: Enter springt in die Karte, Esc schließt sie."
+    "Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken, Seitenlinks öffnen im selben Fenster. Eintrag öffnen führt zum Begriff. Ein Link auf den Eintrag, etwa in einer Verknüpfung, zeigt dieselbe Karte {since=0.18.0}. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit Tab: Enter springt in die Karte, Esc schließt sie."
    ]
   },
   {
@@ -28102,11 +28114,11 @@
    "paragraphs": [
     "Click a select or multi-select cell in the table – or the value in a record or the feed – and the list of options opens with a search field.",
     "– Typing filters: case and accents do not matter (“cafe” finds “Café”); options starting with what you typed come first. Arrow keys move, Enter picks, Esc closes without a change.",
-    "– New option: if what you typed does not exist yet, the list shows Create “…” – Enter or a tap adds the option to the property and sets it on the record right away.",
-    "– Multi-select: the list stays open after each pick so you can look for the next option. Esc closes.",
-    "– Deselecting: what is chosen shows as chips above the search field. ✕ on a chip removes the value. With the keyboard, Backspace in the empty search field removes the last one; ← and → move between the chips, Delete removes the one you are on. It can be undone.",
-    "– Who can create: only people who may change the database's properties. Everyone else who edits records (for example in a linked database) only finds existing options; readers change nothing.",
-    "– An option that exists in another spelling (“done” next to “Done”) is not created twice. Options are at most 100 characters long.",
+    "– New option: if what you typed does not exist yet, the list shows Create “…” – Enter or a tap adds the option and sets it on the record.",
+    "– Multi-select: the list stays open after each pick. Esc closes.",
+    "– Deselecting: what is chosen shows as chips above the search field. ✕ on a chip removes the value. Backspace in the empty search field removes the last one; ← and → move between the chips, Delete removes the one you are on. It can be undone.",
+    "– Who can create: only people who may change the database's properties. Others who edit records (for example in a linked database) only find existing options; readers change nothing.",
+    "– An option in another spelling (“done”, “Done”) is not created twice. Options have at most 100 characters.",
     "– From text: {since=0.16.0} a text property turned into a select brings its values as options."
    ]
   },
@@ -28116,15 +28128,24 @@
    "heading": "Option colours",
    "anchor": "option-colours",
    "paragraphs": [
-    "Every option of a select or multi-select can have its own colour, the same nine as tags. The colour shows wherever the value appears: table, board columns, list, gallery, feed, groups, filters, in the record, in forms (multi-selects) and on published pages.",
-    "– Changing it: in the property's settings (click the column header), every option is listed as a chip below the options – click one to pick its colour. Faster, on the value itself: right-click a chip in the table or the header of a board column and choose a colour. Undo in the notice brings the old colour back.",
-    "– New options get the next free colour in turn by themselves – whether you type them in the settings, add a board column, create them while picking or they come in through an import, the API, a template or AI; “Done”, “In progress”, “High” and “Medium” stay green, blue, red and yellow. {since=0.13.2} A renamed option keeps its colour.",
+    "Every option can have its own colour, the same nine as tags. It shows wherever the value appears: table, board, list, gallery, feed, groups, filters, record, forms (multi-selects) and published pages.",
+    "– Changing it: in the property's settings (click the column header), every option is a chip – click one to pick its colour. Faster: right-click a chip in the table or the header of a board column. Undo in the notice brings the old colour back.",
+    "– New options get the next free colour – whether you type them in the settings, add a board column, create them while picking or they come in through an import, the API, a template or AI; “Done”, “In progress”, “High” and “Medium” stay green, blue, red and yellow. {since=0.13.2} A renamed option keeps its colour.",
     "– Order: {since=0.14.3} drag an option's handle or press Alt+arrows; board columns and sorting follow.",
-    "– Assign colours automatically colours all options of the property in turn at once (replacing the colours set so far). Undo next to it or closing without saving discards it, Save keeps it.",
+    "– Assign colours automatically colours all options in turn, replacing the colours set so far. Undo or closing without saving discards it.",
     "– Existing databases: options without a colour got one once – their timeline colour if still free. {since=0.13.2}",
-    "– Import: Notion's HTML export brings the options' colours along (Notion's brown becomes orange, “default” grey), as does AFFiNE; CSV, Markdown, Jira and Trello get colours in turn. When records are moved or copied to another database, new options take their colour along. The CSV export has no colours.",
+    "– Import: Notion's HTML export brings the options' colours along (Notion's brown becomes orange, “default” grey), as does AFFiNE; CSV, Markdown, Jira and Trello get colours in turn. Records moved or copied to another database take their options' colours along. The CSV export has no colours.",
     "– API and MCP: database.update accepts and returns optionColors, e.g. {\"Open\": \"blue\"}. Without optionColors the stored colours stay; {} removes them.",
     "– A multi-select with the workspace's tags (below) shows the tags' colours."
+   ]
+  },
+  {
+   "slug": "database-properties",
+   "page": "Database properties",
+   "heading": "Sections",
+   "anchor": "sections",
+   "paragraphs": [
+    "Add section below the options sorts them, e.g. into “To-do” and “Complete”. Drag options in or choose Section in their menu; removing one keeps its options. Pickers show the names as headings, and a filter takes a whole section, including options added later. A Notion status brings its groups along (connection). API: optionSections, in filters @section:."
    ]
   },
   {
@@ -34211,7 +34232,7 @@
    "anchor": "page-links-and-mentions",
    "paragraphs": [
     "@ searches pages, database records and people – keep typing to narrow the list. The arrow keys move through the hits, Enter inserts the highlighted one. @ opens the list at the start of a line, after a space, an opening bracket or quote; inside a word (ada@example.org) it is simply typed. Esc (or Enter without a hit) closes the list and types the @ and what you searched for into the text. People of that name come first, passages last. {since=0.17.1} Journal days come after the other pages. @today, @yesterday (also @heute, @gestern) or a date such as @2026-10-27 offer a link to that day of the journal under Link to journal day. The day is also offered as a date to insert – right below the journal link for @today, above it for other days (see Dates and times). {since=0.14.0} Records appear with their database, such as \"Heating – maintenance · Notes\"; only records you may read are offered. Mentioning a person notifies them in the inbox.",
-    "A link to a page, record or block (from /page, @ or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ⇧ ←/⇧ → selects it whole, ⌫ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it shows the preview. Links with their own formatting in the middle stay normal links. The Markdown export still writes it as Title.",
+    "A link to a page, record or block (from /page, @ or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ⇧ ←/⇧ → selects it whole, ⌫ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it previews the page or record. Links with their own formatting in the middle stay normal links. The Markdown export still writes it as Title.",
     "Links to pages and records stay valid even if they are renamed or moved. A link that shows the old title gets the new one on a rename – in all documents and records you may edit; a link with its own text keeps it. The target lists all links to it under Linked from – including records whose text contains the link. Records and pages you may not read do not appear there.",
     "Below a page, the arrow before Linked from · 4 folds the list, on all pages and devices. {since=0.15.0} Filter and group {since=0.18.0}",
     "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When the icon changes, every link follows. A link to a block keeps its paragraph mark unless the page has its own icon. Pages and records you may not read show only the general link sign. Printing includes the icons; Markdown exports only the link text.",
@@ -40659,11 +40680,12 @@
     "A click on the column header or View and properties opens the property dialog: name, type (one of 28 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to numeric formulas; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
     "A date's Time format Automatic follows the reader's time format; 24 hours or 12 hours applies to everyone. A formula with Format Date shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.16.0}",
     "Now beside them fills in today's date and current time in your time zone, once. {since=0.13.2}",
-    "You add a new property in any view with ⋯ → Add property …, in tables also with + at the end of the column headers. {since=0.13.0}",
+    "Add a property in any view with ⋯ → Add property …, in tables also with + after the headers. {since=0.13.0}",
     "In an open record: ⋯ → More → Adjust layout → + Property; to change one, click its handle (⋮⋮), then Edit property …. {since=0.18.0}",
-    "A number can have its own Unit (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. “12 kg” pasted or imported from CSV becomes 12. Values stay numbers for sorting, filters, sums, the CSV export and the API. Currency and percent have no unit. {since=0.11.6}",
-    "If a date needs no time, switch off With time in the property dialog. {since=0.10.0} Then + Time no longer appears for that property – not in table, record, forms, surveys, calendar or quick capture. Values with a time keep and show it, and Remove time stays available for them; the dialog counts them. The API and MCP refuse a new time; the CSV import, automations (\"Now\") and quick capture take the date only.",
-    "URL, email and phone properties show as links in tables, lists, boards, galleries and records: web addresses open in a new tab (shortened to host and path, the full address in the tooltip), email addresses in your mail app, phone numbers in your phone app. To change one, click the pencil next to the link (on hover or via Tab on a computer, always shown on phones) or the empty part of the cell; Enter saves, Esc discards. Only http:// and https:// addresses, email addresses and phone numbers become links – anything else stays plain text."
+    "A Description says what the property is for: when you point at its name, on phones with a tap on it in the record. {since=0.18.0}",
+    "A number can have its own Unit (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. “12 kg” pasted or imported from CSV becomes 12. Sorting, sums, CSV export and API use the plain number. Currency and percent have no unit. {since=0.11.6}",
+    "If a date needs no time, switch off With time in the property dialog. {since=0.10.0} Then + Time no longer appears for that property, also not in forms, the calendar or quick capture. Values with a time keep it and Remove time; the dialog counts them. The API and MCP refuse a new time; the CSV import, automations (\"Now\") and quick capture take the date only.",
+    "URL, email and phone properties show as links in tables, lists, boards, galleries and records: web addresses open in a new tab (shortened to host and path, the full address in the tooltip), email addresses in your mail app, phone numbers in your phone app. To change one, click the pencil next to the link (on hover on a computer) or the empty part of the cell; Enter saves, Esc discards. Anything but http(s):// addresses, email addresses and phone numbers stays plain text."
    ]
   },
   {
@@ -40672,13 +40694,14 @@
    "heading": "Column header menu",
    "anchor": "column-header-menu",
    "paragraphs": [
-    "Right-click the header of a column in a table (on touch screens hold it briefly and let go, from the keyboard ⇧ F10 or the context menu key) to open its menu:",
+    "Right-click the header of a column in a table (touch: hold briefly and let go; keyboard: ⇧ F10) to open its menu:",
     "– Edit property – like a click on the header.",
-    "– Sort ascending, Sort descending – the column becomes the view's first sort, other sorts stay after it.",
+    "– Sort ascending, Sort descending – the column becomes the view's first sort, others follow.",
     "– Add filter {since=0.17.0} – opens the filters with this column chosen.",
     "– Freeze column / Unfreeze column {since=0.15.0} – keeps it at the left (Table).",
     "– Hide column – as under Configure view; the title column always stays.",
-    "– Fit width to content – as wide as the header and the cells shown (80 to 800 px), also by double-clicking its edge. Fit all columns fits every visible one.",
+    "– Wrap cells / Do not wrap {since=0.18.0} – for this column only.",
+    "– Fit width to content – as wide as its contents (80 to 800 px), also by double-clicking its edge. Fit all columns fits every visible one.",
     "Edit property is missing in linked databases (edit it in the source database), everything else when you may not change the view."
    ]
   },
@@ -40757,11 +40780,11 @@
    "heading": "Properties in calendar events",
    "anchor": "properties-in-calendar-events",
    "paragraphs": [
-    "What events in calendar apps show besides the title – in the subscription, over CalDAV and in the calendar sync – is set under Configure view → Events in calendar apps of a calendar or timeline view:",
+    "What events show besides the title – in the subscription, over CalDAV and in the calendar sync – is set under Configure view → Events in calendar apps of a calendar or timeline view:",
     "– In the event title: pick properties, order them with the arrows or by dragging and choose a style: [POST] Title, #POST Title or Title (POST). Several values go together ([POST, Review]), empty ones are left out.",
     "– In the description: a line per property (Status: In progress), optionally the record's text (shortened; the calendar sync carries it anyway), then the link.",
-    "Everyone sees only the properties they may read. When you rename an event in the calendar, the record gets the new title without the added part; the description's lines never reach the document. When a property changes, the event is updated.",
-    "{since=0.14.2} Location and attendees apply to the calendar sync with a CalDAV calendar only: a text or URL property becomes the event's location, both ways. Add attendees is off until you switch it on; then the addresses of e-mail, person or relation properties become attendees and your calendar account the organizer – your calendar server may send them invitations. People count only if you may see members' addresses; at most 100, invalid ones skipped. Replies don't change the list; only those you remove in Flowplan leave the event."
+    "Everyone sees only the properties they may read. Renaming an event in the calendar gives the record the new title without the added part; the description's lines never reach the document. A changed property updates the event.",
+    "{since=0.14.2} Location and attendees apply to the calendar sync with a CalDAV calendar only: a text or URL property becomes the event's location, both ways. Add attendees is off until you switch it on; then the addresses of e-mail, person or relation properties become attendees and your calendar account the organizer – your calendar server may send them invitations. People count only if you may see members' addresses; at most 100, invalid ones skipped. Replies don't change the list; only removing them in Flowplan does."
    ]
   },
   {
@@ -40772,15 +40795,16 @@
    "paragraphs": [
     "– Add property → Relation and choose the target database.",
     "– Optionally in both directions: the target database gets a counterpart property, and changes are kept in sync on both sides.",
-    "– In the cell, search for records and link them; several links can be removed one by one or cleared together.",
-    "The list of target databases is grouped by space. When a title exists twice, the parent page (Notes · Areas) or, across spaces, the space (Notes · Family) follows it. {since=0.11.6}",
+    "– In the cell, search for records and link them; remove links one by one or together.",
+    "Target databases are grouped by space. After a title that exists twice stands the parent page (Notes · Areas) or, across spaces, the space (Notes · Family). {since=0.11.6}",
     "{since=0.16.0} To link a missing record, type its title and choose Create “Example Foundation” in Customers at the bottom (or press Enter when nothing matches). It is linked at once; your record stays open. Not in forms, offline, or without create rights there.",
-    "{since=0.17.0} Filter below the search narrows the list by the target database's properties until you close the picker; all conditions must match. Linked records that don't match stay below. Not in forms or offline.",
-    "{since=0.17.0} Filter when choosing in the relation's settings opens the picker already filtered, for example by Type: Workshop or a date in This month. You can change or remove it while choosing. Conditions on properties someone may not see don't apply. Another target database clears it.",
+    "{since=0.17.0} Filter below the search narrows the list by the target database's properties until you close the picker; all conditions must match. Other linked records stay below. Not in forms or offline.",
+    "{since=0.17.0} Filter when choosing in the relation's settings opens the picker already filtered, such as by Type: Workshop or a date in This month; changeable while choosing. Conditions on hidden properties don't apply. Another target database clears it.",
+    "The picker lists records as they were created, a cell as you linked them, regardless of views. {since=0.18.0} Order in the relation's settings sorts both by a property of the target database, such as months by number; empty values last.",
     "{since=0.17.1} In a table the list stays open until you click elsewhere. In an opened record relations are links.",
     "Database search and relation filters know linked records by name.",
-    "In both directions, every link and unlink also changes the record on the other side. This needs edit rights on the linked record and its counterpart property. {since=0.11.5}",
-    "Linked records show their icon. A click opens it over the table. Open in database switches to the record's own database."
+    "In both directions, every link and unlink also changes the other record. This needs edit rights on it and its counterpart property. {since=0.11.5}",
+    "Linked records show their icon. A click opens them over the table, Open in database in their own database."
    ]
   },
   {
@@ -40792,7 +40816,7 @@
     "– Create a relation first.",
     "– Add property → Rollup, then choose the relation and a property of the target database.",
     "– Choose a calculation – 22 are available, depending on the type: original values, unique values, count, empty/not empty (also as a percentage), sum, average, median, minimum, maximum, range, checked/unchecked, earliest and latest date, date range.",
-    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range take the property's currency and unit. {since=0.17.1} Values from databases someone may not read are not loaded for that person."
+    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range take the property's currency and unit. {since=0.17.1} Values from databases someone may not read are not loaded."
    ]
   },
   {
@@ -40801,7 +40825,7 @@
    "heading": "AI properties",
    "anchor": "ai-properties",
    "paragraphs": [
-    "When AI is switched on, a property can take its value from an instruction to the AI. See AI in databases."
+    "With AI on, an instruction can fill a property: AI in databases."
    ]
   },
   {
@@ -44375,7 +44399,7 @@
     "{since=0.12.0} Records without a value sort last, even descending.",
     "{since=0.14.3} Select and multi-select sort by the order of options, like the board columns. Older sorts stay alphabetical; switch them in the sort menu.",
     "New view: + next to the view tabs, then choose one of the 13 layouts. View and properties sets which properties show, and their order.",
-    "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records stay; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. {since=0.17.0} Settings … → Display turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
+    "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records stay; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. {since=0.17.0} A Description in its settings shows at the tab. {since=0.18.0} Settings … → Display turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
     "Default view: the view shown the first time; without it, the first one. {since=0.17.1} After that, your last one opens, on every device; a link to a view comes first. A star in the tab marks it; the view settings set it too."
    ]
   },
@@ -44401,7 +44425,7 @@
    "anchor": "table",
    "paragraphs": [
     "– Edit cells directly; open records as a page via their title.",
-    "– Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. On touch screens, hold the header briefly first. Right-click it for its menu.",
+    "– Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. Right-click (touch: hold briefly) for its menu.",
     "– Footer {since=0.15.0}: New record, below it one slim line with the count and each column's calculation under it.",
     "– Grouping: the Group chip → Group by (No grouping by default) groups the table, Sub-groups by adds a level and More levels … up to five. Groups fold and show summaries.",
     "– Freeze columns {since=0.15.0}: the title column stays in place when scrolling sideways. Freeze column in the column menu keeps more at the left, Unfreeze column lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).",
@@ -44692,7 +44716,7 @@
    "heading": "See an explanation",
    "anchor": "see-an-explanation",
    "paragraphs": [
-    "Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it, and page links open in the same window. Open record takes you to the term. On read-only pages, Tab also reaches the first place of each term: Enter goes into the card, Esc closes it."
+    "Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it, and page links open in the same window. Open record takes you to the term. A link to the record, in a relation for example, shows the same card {since=0.18.0}. On read-only pages, Tab also reaches the first place of each term: Enter goes into the card, Esc closes it."
    ]
   },
   {

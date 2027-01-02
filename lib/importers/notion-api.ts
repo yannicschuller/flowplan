@@ -35,6 +35,7 @@ import { CALLOUT_COLORS } from "../callout-types";
 import { MAX_COLUMNS, MAX_COLUMN_LEVELS, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "../columns-block";
 import { codeBlockHtml, esc, fileRef, pageRef } from "./html";
 import { colored, notionColorName, notionOptionColor } from "./notion-html";
+import { cleanSections, orderBySections } from "../option-sections";
 import { notionFormula, notionType, ROLLUP_FUNCTIONS } from "./notion-props";
 import { importReport, MAX_IMPORT_ROWS, maxImportPages, type ImportFile, type ImportPage, type ImportReport, type ImportTree, type ReportKind } from "./types";
 import type { NotionKept } from "./notion-kept";
@@ -717,6 +718,19 @@ function planDatabase(ctx: Context, key: string, database: Json): DatabasePlan {
       const colors = Object.fromEntries((list || []).flatMap((o) => (notionOptionColor(o.color) && o.name ? [[String(o.name).slice(0, 500), notionOptionColor(o.color)!]] : [])));
       return { options: [...new Set(opts)], ...(Object.keys(colors).length ? { optionColors: colors } : {}) };
     };
+    // The groups of a status (To-do, In progress, Complete) as sections (#2144).
+    const statusGroups = (status: Json | undefined) => {
+      const nameOf = new Map(((status?.options as Json[]) || []).map((o) => [String(o.id), String(o.name || "").slice(0, 500)]));
+      const sections = (Array.isArray(status?.groups) ? (status.groups as Json[]) : []).map((g, i) => ({
+        id: String(g.id || `g${i + 1}`).slice(0, 100),
+        name: String(g.name || ""),
+        options: ((Array.isArray(g.option_ids) ? g.option_ids : []) as unknown[]).flatMap((id) => nameOf.get(String(id)) || []),
+      }));
+      // Within a group Notion shows the options as the group lists them.
+      const all = [...new Set([...sections.flatMap((s) => s.options), ...options(status?.options).options])];
+      const clean = cleanSections(sections, all);
+      return clean.length ? { options: orderBySections(all, clean), optionSections: clean } : {};
+    };
     const approximate = (kind: "formula" | "rollup" | "property", detail: string) => {
       ctx.report.add(kind, detail, key);
       return plan({ type: "text" }, (v) => escapeInline(textOf(v).slice(0, 10000)) || null);
@@ -733,7 +747,7 @@ function planDatabase(ctx: Context, key: string, database: Json): DatabasePlan {
         break;
       case "select":
       case "status":
-        plans.push(plan({ type: "select", ...options(prop[prop.type]?.options) }, (v) => v[prop.type]?.name?.slice(0, 500) || null));
+        plans.push(plan({ type: "select", ...options(prop[prop.type]?.options), ...(prop.type === "status" ? statusGroups(prop.status) : {}) }, (v) => v[prop.type]?.name?.slice(0, 500) || null));
         break;
       case "multi_select":
         plans.push(plan({ type: "multiselect", ...options(prop.multi_select?.options) }, (v) => ((v.multi_select as Json[]) || []).map((o) => String(o.name).slice(0, 500))));

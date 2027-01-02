@@ -71,6 +71,7 @@ test("what closes on a press elsewhere and on Escape closes on back too", () => 
     "components/block-captions-view.ts": "the caret leaves a caption",
     "components/comment-margin.tsx": "the comment beside its text, in the page",
     "components/database-toolbar.tsx": "the search field folds",
+    "components/description-tip.ts": "a tooltip at a name; the next press closes it",
     "components/document-block-controls.tsx": "drags and chosen blocks",
     "components/document-outline.tsx": "the outline beside the text",
     "components/frame-tabs.tsx": "drags and the field of a new name",

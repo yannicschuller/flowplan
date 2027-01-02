@@ -14,6 +14,7 @@ import { isFormattedText, toPlain } from "./inline-markdown";
 import { isEmptyValue } from "./empty-value";
 import { isFormulaError } from "./formula";
 import { isTagWithin } from "./tag-paths";
+import { sectionNames, sectionOf } from "./option-sections";
 import type { Field, Filter, FilterGroup, FilterNode, View } from "./types";
 export const filterOperators = [
   "contains",
@@ -280,6 +281,18 @@ export function conditionTimeZone(
     ? f.timeZone || fallback
     : undefined;
 }
+// "Status is <section>" (#2144, lib/option-sections.ts) asks for one of the
+// section's options; also lib/database-query.ts.
+export function bySection<F extends Filter>(f: F, field: Field | undefined): F {
+  return (f.op === "eq" || f.op === "neq") && sectionOf(field, f.value) ? { ...f, op: f.op === "eq" ? "any_of" : "none_of", values: [f.value] } : f;
+}
+// What the values of any_of, none_of and all_of stand for, in lower case:
+// each its name, a section any of its options.
+export const wantedNames = (f: Filter, field: Field | undefined): string[][] =>
+  (f.values || []).map((value) => {
+    const section = sectionOf(field, value);
+    return section ? [...sectionNames(section)] : [value.toLowerCase()];
+  });
 export function matches(
   cells: Record<string, unknown>,
   f: Filter,
@@ -288,7 +301,7 @@ export function matches(
   // A formatted text property (#126): compared as plain text.
   formatted = false,
 ) {
-  f = withoutMovingDates(f, field, now);
+  f = bySection(withoutMovingDates(f, field, now), field);
   const raw = cells[f.field],
     s = (formatted ? toPlain(cellText(raw)) : cellText(raw)).toLowerCase(),
     v = f.value.toLowerCase();
@@ -302,13 +315,13 @@ export function matches(
     const items = (
       Array.isArray(raw) ? raw : isEmptyValue(raw) ? [] : [raw]
     ).map((item) => cellText(item).toLowerCase());
-    const wanted = (f.values || []).map((x) => x.toLowerCase());
+    const wanted = wantedNames(f, field);
     // A property with the tags as options (#1045, lib/tag-paths.ts): a tag
     // counts as each of its ancestors – "Health" has "Health/Skin/Eczema".
     const has =
       field?.type === "multiselect" && field.tagOptions
-        ? (x: string) => items.some((item) => isTagWithin(item, x))
-        : (x: string) => items.includes(x);
+        ? (names: string[]) => names.some((x) => items.some((item) => isTagWithin(item, x)))
+        : (names: string[]) => names.some((x) => items.includes(x));
     if (f.op === "all_of")
       return !!wanted.length && wanted.every(has);
     const any = wanted.some(has);

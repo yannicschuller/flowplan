@@ -26,6 +26,7 @@ type Module = {
   heading(c: Calendar, at: { year: number; month?: number }): string;
   format(c: Calendar, n: number): string;
   short(c: Calendar, n: number): string;
+  third(c: Calendar, n: number): string;
   brief(raw: unknown): { before: string; format: unknown[] };
   period(c: Calendar, start: number, end: number, one?: (c: Calendar, n: number) => string): string;
   parts(c: Calendar, n: number): { year: number; era: string; month: number; dayOfMonth: number; week: number; weekday: number };
@@ -195,6 +196,10 @@ test("the short date: without the year until somebody writes it their own way", 
   assert.equal(C.period(own, 14, 15, C.short), "5-ten of 2nd, M1 – 6-ten of 2nd, M1");
   const shorter = C.make(raw(10, [40, 40], { ...long, short: { before: "", format: long.format.slice(0, 2) } }))!;
   assert.equal(C.short(shorter, 14), "5-ten of 2nd,");
+  // The third one is written its own way, whatever the second does.
+  const three = C.make(raw(10, [40, 40], { ...long, short: { before: "", format: [{ p: "month" }] }, third: { before: "Year ", format: [{ p: "year" }] } }))!;
+  assert.deepEqual([C.short(three, 14), C.third(three, 14), C.third(own, 14)], ["M1", "Year 2764", "5-ten of 2nd, M1"]);
+  assert.equal(C.make(raw(7, [30], { third: { format: [] } })), null);
   assert.equal(C.short(C.make(raw(7, [30], { format: [{ p: "year" }] }))!, 0), "1", "a date of the year alone stays as it is");
   assert.equal(C.make(raw(7, [30], { short: { format: [] } })), null);
   assert.equal(C.make(raw(7, [30], { short: null })), null);

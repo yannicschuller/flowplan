@@ -431,12 +431,15 @@ Field = TypedDict("Field", {
     "id": Required[str],
     "name": Required[str],
     "type": Required[Literal["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "checklist", "person", "relation", "rollup", "formula", "created_at", "updated_at", "created_by", "updated_by", "files", "id", "progress", "time", "sprint", "aliases", "sla", "last_contact", "next_step", "button"]],
+    "description": str,
     "options": list[str],
     "tagOptions": bool,
     "optionColors": dict[str, Literal["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"]],
+    "optionSections": list[dict[str, Any]],  # Since 0.18.0 (#2144), select and multiselect with options of their own: named sections of the options, in order. An option is in one section at most; `options` stays the list of all options and decides the order within a section, and the server sorts it section by section, options without a section last. Names are unique (letter case aside): two of the same become one; options the property does not have are dropped. Left out: the stored sections stay; `[]` removes them, not the options. A filter takes a whole section with the value `@section:<id>` (`eq`, `neq`, `any_of`, `none_of`, `all_of`).
     "formula": str,
     "relationPage": str,
     "pickerFilter": dict[str, Any],  # Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.
+    "pickerSort": dict[str, Any],  # Since 0.18.0, relations: the order in which the app shows the linked database's records in the picker and in cells, by one of its properties (`field`). Display only: the value keeps the order in which the records were linked. Left out without an error where the property does not exist or is hidden from you.
     "showWithSubPages": bool,  # Since 0.18.0, relations: also list the linked records below the record's sub-pages
     "relationField": str,
     "rollupField": str,
@@ -469,6 +472,7 @@ Field = TypedDict("Field", {
 View = TypedDict("View", {
     "id": Required[str],
     "name": Required[str],
+    "description": str,
     "type": Required[Literal["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "sprint", "study", "checklist", "flowlet"]],
     "flowlet": dict[str, Any],
     "flowletInRecords": bool,
@@ -502,6 +506,7 @@ View = TypedDict("View", {
     "recordOpen": Literal["center", "side", "full"],
     "sidePanel": Literal["beside", "over"],
     "wrapCells": bool,
+    "wrapFields": dict[str, bool],
     "zebra": bool,
     "tableStyle": Literal["classic", "minimal"],
     "frozenFields": list[str],
@@ -5246,6 +5251,7 @@ NotebookRecordingsQuery = TypedDict("NotebookRecordingsQuery", {
 
 PagePreviewQuery = TypedDict("PagePreviewQuery", {
     "full": Literal["1"],  # 1: the whole document as HTML
+    "row": str,  # Since 0.18.0: a record of this database; answers with its title and the beginning of its text
 }, total=False)
 
 SnapshotChangesQuery = TypedDict("SnapshotChangesQuery", {

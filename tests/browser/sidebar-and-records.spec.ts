@@ -150,7 +150,8 @@ test("the page filter in the sidebar finds nested pages and keeps their parents"
     await sidebar.getByRole("button", { name: "Mehr", exact: true }).click();
   }
   for (const name of ["Vorlagen", "Medien", "Papierkorb", "Einstellungen"])
-    await expect(places.getByRole("button", { name, exact: true })).toBeVisible();
+    // Not a page of that name in the tree, left there by another spec.
+    await expect(places.locator("button:not(.page-nav-title)").and(places.getByRole("button", { name, exact: true }))).toBeVisible();
 });
 
 test("on phones a long press opens the page menu", async ({ page }, info) => {

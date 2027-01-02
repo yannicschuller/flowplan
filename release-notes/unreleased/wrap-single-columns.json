@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Tabellen: Zellen für einzelne Spalten umbrechen, im Menü der Spaltenüberschrift.",
+  "en": "Tables: wrap the cells of single columns, in the menu of the column header.",
+  "fr": "Tableaux : renvoi à la ligne pour certaines colonnes, dans le menu de l’en-tête.",
+  "zh": "表格：可在列标题菜单中为单独的列设置自动换行。",
+  "issues": [
+    2136
+  ]
+}

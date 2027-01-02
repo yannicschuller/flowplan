@@ -21,11 +21,13 @@ Eine neue Eigenschaft legst du in jeder Ansicht über **⋯ → Eigenschaft hinz
 
 Im Eintrag: **⋯ → Mehr → Layout anpassen → + Eigenschaft**; zum Ändern auf den Griff (`⋮⋮`) klicken, dann **Eigenschaft bearbeiten …**. {since=0.18.0}
 
+Eine **Beschreibung** sagt, wofür die Eigenschaft ist: beim Zeigen auf ihren Namen, am Handy im Eintrag mit einem Tipp darauf. {since=0.18.0}
+
 Eine Zahl kann eine eigene **Einheit** haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}
 
-Brauchst du bei einem Datum keine Uhrzeit – etwa in einem Formular, das andere ausfüllen –, schalte im Eigenschaftsdialog **Mit Uhrzeit** aus. {since=0.10.0} Dann gibt es **+ Uhrzeit** für diese Eigenschaft nirgends mehr: nicht in der Tabelle, im Eintrag, in Formularen und Umfragen, im Kalender und bei der Schnellerfassung. Werte, die schon eine Uhrzeit haben, bleiben so und zeigen sie weiter; **Uhrzeit entfernen** steht bei ihnen bereit, eine neue Uhrzeit lässt sich aber nicht mehr hinzufügen. Der Dialog zeigt, wie viele Einträge noch eine Uhrzeit haben. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum. Eingeschaltet (Standard) ist alles wie bisher.
+Brauchst du bei einem Datum keine Uhrzeit, schalte im Eigenschaftsdialog **Mit Uhrzeit** aus. {since=0.10.0} Dann gibt es **+ Uhrzeit** für diese Eigenschaft nirgends mehr, auch nicht in Formularen, im Kalender und bei der Schnellerfassung. Werte mit Uhrzeit behalten und zeigen sie, **Uhrzeit entfernen** bleibt bei ihnen; der Dialog zählt sie. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum.
 
-**URL, E-Mail und Telefon** erscheinen in Tabelle, Liste, Board, Galerie und im Eintrag als Link: Webadressen öffnen sich in einem neuen Tab (gekürzt auf Host und Pfad, die volle Adresse steht im Tooltip), E-Mail-Adressen im Mailprogramm, Telefonnummern in der Telefon-App. Zum Ändern klickst du auf den Stift neben dem Link (am Computer beim Überfahren oder mit der Tab-Taste, am Handy immer sichtbar) oder auf die freie Fläche der Zelle; <kbd>Enter</kbd> speichert, <kbd>Esc</kbd> verwirft. Nur `http://`- und `https://`-Adressen, E-Mail-Adressen und Telefonnummern werden zu Links – alles andere bleibt einfacher Text.
+**URL, E-Mail und Telefon** erscheinen in Tabelle, Liste, Board, Galerie und im Eintrag als Link: Webadressen öffnen sich in einem neuen Tab (gekürzt auf Host und Pfad, die volle Adresse steht im Tooltip), E-Mail-Adressen im Mailprogramm, Telefonnummern in der Telefon-App. Zum Ändern klickst du auf den Stift neben dem Link (am Computer beim Überfahren) oder auf die freie Fläche der Zelle; <kbd>Enter</kbd> speichert, <kbd>Esc</kbd> verwirft. Nur `http://`- und `https://`-Adressen, E-Mail-Adressen und Telefonnummern werden zu Links – alles andere bleibt einfacher Text.
 
 ### Menü der Spaltenüberschrift {since=0.12.4}
 
@@ -36,6 +38,7 @@ Ein Rechtsklick auf die Überschrift einer Spalte in der Tabelle (auf Touchscree
 - **Filter hinzufügen** {since=0.17.0} – öffnet die Filter mit dieser Spalte.
 - **Spalte fixieren** / **Fixierung lösen** {since=0.15.0} – hält sie links fest ([Tabelle](/views#tabelle)).
 - **Spalte ausblenden** – wie unter **Ansicht konfigurieren**; die Titelspalte bleibt immer.
+- **Zellen umbrechen** / **Nicht umbrechen** {since=0.18.0} – nur für diese Spalte.
 - **Breite an Inhalt anpassen** – so breit wie Überschrift und angezeigte Zellen (80 bis 800 px), auch per Doppelklick auf den Spaltenrand. **Alle Spalten anpassen** gilt für alle sichtbaren.
 
 **Eigenschaft bearbeiten** fehlt in verknüpften Datenbanken (das geht in der Quelldatenbank), alles andere, wenn du die Ansicht nicht ändern darfst.
@@ -121,21 +124,23 @@ Jede Person sieht nur Eigenschaften, die sie lesen darf. Benennst du einen Termi
 
 :::
 
-Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (**Notizen · Bereiche**). Über Bereiche hinweg folgt der Bereich (**Notizen · Familie**). Andere Datenbankauswahlen ebenso. {since=0.11.6}
+Die Zieldatenbanken sind nach Bereichen gruppiert. Bei gleichem Titel steht die übergeordnete Seite dahinter (**Notizen · Bereiche**), über Bereiche hinweg der Bereich (**Notizen · Familie**). Andere Datenbankauswahlen ebenso. {since=0.11.6}
 
 {since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten **„Beispiel-Stiftung“ in Kunden erstellen**, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank; dein Eintrag bleibt offen. Nicht in Formularen, offline oder ohne Recht, dort Einträge zu erstellen.
 
-{since=0.17.0} **Filtern** unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa **Status: Aktiv**, mit denselben Bedingungen wie die [Filter einer Ansicht](/databases#filtern-sortieren-gruppieren). Mehrere Bedingungen gelten zusammen. Schon verknüpfte Einträge, die nicht passen, stehen darunter. Der Filter gilt, bis du die Auswahl schließt; nicht in Formularen und offline.
+{since=0.17.0} **Filtern** unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa **Status: Aktiv**, wie die [Filter einer Ansicht](/databases#filtern-sortieren-gruppieren), bis du die Auswahl schließt. Alle Bedingungen müssen passen; andere schon verknüpfte Einträge stehen darunter. Nicht in Formularen und offline.
 
-{since=0.17.0} Soll die Auswahl schon gefiltert aufgehen, setze in den Einstellungen der Relation **Filter beim Auswählen**, etwa **Typ: Workshop** oder ein Datum in **Dieser Monat**. Beim Auswählen lässt er sich ändern oder entfernen. Bedingungen auf Eigenschaften, die jemand nicht sehen darf, wirken für diese Person nicht. Eine andere Zieldatenbank löscht den Filter.
+{since=0.17.0} **Filter beim Auswählen** in den Einstellungen der Relation öffnet die Auswahl schon gefiltert, etwa nach **Typ: Workshop** oder einem Datum in **Dieser Monat**; beim Auswählen änderbar. Bedingungen auf verborgene Eigenschaften wirken für die betroffene Person nicht. Eine andere Zieldatenbank löscht ihn.
+
+Die Auswahl zeigt Einträge, wie sie erstellt wurden, die Zelle, wie du sie verknüpft hast, unabhängig von Ansichten. {since=0.18.0} **Reihenfolge** in den Einstellungen der Relation sortiert beides nach einer Eigenschaft der Zieldatenbank, etwa Monate nach Nummer; leere Werte zuletzt.
 
 {since=0.17.1} In der Tabelle bleibt die Liste offen, bis du daneben klickst. Im geöffneten Eintrag sind Relationen Links.
 
 Datenbanksuche und Relationsfilter kennen die Namen verknüpfter Einträge.
 
-In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst. {since=0.11.5}
+In beide Richtungen ändert jedes Verknüpfen und Lösen auch den anderen Eintrag. Dafür musst du ihn und seine Gegen-Eigenschaft bearbeiten dürfen. {since=0.11.5}
 
-Verknüpfte Einträge zeigen ihr Symbol. Ein Klick öffnet ihn als Fenster über der Tabelle. **In Datenbank öffnen** wechselt in die Datenbank des Eintrags.
+Verknüpfte Einträge zeigen ihr Symbol. Ein Klick öffnet sie als Fenster über der Tabelle, **In Datenbank öffnen** wechselt in ihre Datenbank.
 
 ## Rollups
 
@@ -151,11 +156,11 @@ Frühestes und spätestes Datum über **Erstellt am** oder **Bearbeitet am** erg
 
 ## KI-Eigenschaften
 
-Ist die [KI](/ai) eingeschaltet, kann eine Eigenschaft ihren Wert aus einem Auftrag an die KI beziehen – etwa eine Zusammenfassung oder eine Kategorie aus anderen Eigenschaften. Alles dazu unter [KI in Datenbanken](/ai-actions#ki-in-datenbanken).
+Mit eingeschalteter [KI](/ai) kann eine Eigenschaft ihren Wert aus einem Auftrag an die KI beziehen, etwa eine Zusammenfassung anderer Eigenschaften: [KI in Datenbanken](/ai-actions#ki-in-datenbanken).
 
 ## Formeln
 
-Im Eigenschaftsdialog den Typ **Formel** wählen. Der Editor bietet 58 Funktionen mit Suche und Beispielen, Vorschläge beim Tippen und eine Live-Vorschau an einem Eintrag.
+Im Eigenschaftsdialog den Typ **Formel** wählen. Der Editor bietet 58 Funktionen mit Suche und Beispielen, Vorschläge beim Tippen und eine Live-Vorschau.
 
 ```
 round(prop("Aufwand") * prop("Stundensatz"), 2)

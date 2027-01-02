@@ -14,7 +14,7 @@ A database can have any number of views. Each shows the same records with its ow
 
 New view: **+** next to the view tabs, then choose one of the {{facts.views|word}} layouts. **View and properties** sets which properties show, and their order.
 
-A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records stay; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} **Settings … → Display** turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
+A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records stay; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} A **Description** in its settings shows at the tab. {since=0.18.0} **Settings … → Display** turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
 
 **Default view:** the view shown the first time; without it, the first one. {since=0.17.1} After that, your last one opens, on every device; a link to a view comes first. A star in the tab marks it; the view settings set it too.
 
@@ -32,7 +32,7 @@ In tables, lists, feeds, boards and galleries, records can be dragged by their *
 ## Table
 
 - Edit cells directly; open records as a page via their title.
-- Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. On touch screens, hold the header briefly first. Right-click it for [its menu](/properties-and-formulas#column-header-menu).
+- Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. Right-click (touch: hold briefly) for [its menu](/properties-and-formulas#column-header-menu).
 - **Footer** {since=0.15.0}: **New record**, below it one slim line with the count and each column's calculation under it.
 - **Grouping:** the **Group** chip → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
 - **Freeze columns** {since=0.15.0}: the title column stays in place when scrolling sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).

@@ -12,6 +12,7 @@ import { linkTargetInfo } from "./page-link-icons-store";
 import { foreignPageLink, parsePageLocation, pageLocationHash, inAppPageHash, inAppSettingsHash } from "@/lib/page-location";
 import { knownPage } from "./page-link-icons-store";
 import { stepOf } from "@/lib/history-nav";
+import { linkedTerm } from "./vocabulary-store";
 import { revealSpoiler } from "./reveal-spoiler";
 import { openFromCard, openModeOf, requestOpen, type OpenMode } from "@/lib/open-place";
 import type { ContactCardData } from "@/lib/contacts-io";
@@ -23,10 +24,11 @@ type Preview = {
   id: string;
   title: string;
   icon: string;
-  kind: "document" | "database";
+  kind: "document" | "database" | "record";
   space: string;
   excerpt: string;
   rows: number;
+  rowId?: string;
   updatedAt: string;
 };
 type Card =
@@ -133,6 +135,8 @@ export function LinkPreview({
           if (current.current === target) setCard({ kind: "issue", rect, result: result ?? { url: href, error: "unavailable" } });
           return;
         }
+        // A vocabulary's record shows its explanation (components/vocabulary-host.tsx).
+        if (linkedTerm(target)) return;
         const location = parsePageLocation(href.slice(href.indexOf("#")));
         if (!location) return;
         if (location.rowId) {
@@ -164,7 +168,9 @@ export function LinkPreview({
           if (!block) return preview;
           return { ...preview, excerpt: block.found ? block.text : t("Dieser Block existiert nicht mehr.", "This block no longer exists.") };
         };
-        const cached = cache.current.get(location.pageId);
+        // A link to a record shows the record, not its database (#2146).
+        const place = location.rowId ? `${location.pageId}:${location.rowId}` : location.pageId;
+        const cached = cache.current.get(place);
         if (cached && typeof cached !== "string") {
           const shown = await withBlock(cached);
           if (current.current === target) setCard({ kind: "page", rect, preview: shown });
@@ -174,16 +180,16 @@ export function LinkPreview({
         try {
           const preview =
             cached === undefined
-              ? await api<Preview>(`/api/pages/${location.pageId}/preview`)
+              ? await api<Preview>(`/api/pages/${location.pageId}/preview${location.rowId ? `?row=${location.rowId}` : ""}`)
               : null;
           if (!preview) throw new Error(String(cached));
-          cache.current.set(location.pageId, preview);
+          cache.current.set(place, preview);
           const shown = await withBlock(preview);
           if (current.current === target)
             setCard({ kind: "page", rect, preview: shown });
         } catch (e) {
           const message = (e as Error).message || t("Nicht verfügbar", "Not available");
-          cache.current.set(location.pageId, message);
+          cache.current.set(place, message);
           if (current.current === target)
             setCard({ kind: "page", rect, preview: null, error: message });
         }
@@ -395,10 +401,10 @@ export function LinkPreview({
           <strong>
             {/* The page's own icon, as it is now (#96). */}
             <PageIcon
-              name={shownPageIcon(linkTargetInfo({ pageId: card.preview.id })?.icon ?? card.preview.icon, card.preview.kind)}
+              name={shownPageIcon(linkTargetInfo({ pageId: card.preview.id, rowId: card.preview.rowId })?.icon ?? card.preview.icon, card.preview.kind)}
               size={16}
             />
-            {card.preview.title}
+            {card.preview.title || t("Ohne Titel", "Untitled")}
           </strong>
           <small>
             {card.preview.space}

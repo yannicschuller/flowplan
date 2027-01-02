@@ -14,6 +14,8 @@
 //     relation takes one value only),
 //   - checkbox "is checked" / "is not checked" → true / false,
 //   - text, URL, e-mail, phone "is X" → X; number "= X" → X.
+//   - a section of the options (#2144) like the list of its options: a value
+//     only when it has exactly one,
 // Everything else is left alone: dates (the event or the person sets
 // them), relative and range conditions, negations, "is empty", computed,
 // AI and read-only or hidden properties (`skip`), and a property asked for
@@ -24,6 +26,7 @@ import { effectiveFilterGroup, filterCount } from "./database-filters";
 import { THIS_RECORD } from "./this-record";
 import { ME_FILTER } from "./me-filter";
 import { isMultiPerson } from "./person-values";
+import { isSectionValue, sectionOf } from "./option-sections";
 import type { Field, Filter, FilterGroup, View } from "./types";
 
 const SINGLE_TYPES = new Set<Field["type"]>(["select", "text", "url", "email", "phone", "number", "checkbox"]);
@@ -43,6 +46,10 @@ function andConditions(group: FilterGroup, out: Filter[] = []): Filter[] {
 // A select or multi-select option as the property spells it (filters
 // compare without case); undefined when the property has no such option.
 function option(field: Field, value: string): string | undefined {
+  if (isSectionValue(value)) {
+    const own = sectionOf(field, value)?.options;
+    return own?.length === 1 ? own[0] : undefined;
+  }
   if (!field.options) return value;
   return field.options.find((o) => o === value) ?? field.options.find((o) => o.toLowerCase() === value.toLowerCase());
 }

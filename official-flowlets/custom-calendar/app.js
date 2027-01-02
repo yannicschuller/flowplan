@@ -154,7 +154,7 @@
       return answer;
     }
   }
-  const values = (start, end) => ({ day: start, ...Object.fromEntries(linked().map((k) => [k, part(k, start)])), ...(end !== null && mapped("end") ? { end } : {}), ...(mapped("dateText") ? { dateText: kit.clip(C.period(cal, start, end ?? start), 480) } : {}), ...(mapped("shortText") ? { shortText: kit.clip(C.period(cal, start, end ?? start, C.short), 480) } : {}) });
+  const values = (start, end) => ({ day: start, ...Object.fromEntries(linked().map((k) => [k, part(k, start)])), ...(end !== null && mapped("end") ? { end } : {}), ...(mapped("dateText") ? { dateText: kit.clip(C.period(cal, start, end ?? start), 480) } : {}), ...(mapped("shortText") ? { shortText: kit.clip(C.period(cal, start, end ?? start, C.short), 480) } : {}), ...(mapped("thirdText") ? { thirdText: kit.clip(C.period(cal, start, end ?? start, C.third), 480) } : {}) });
   const mapped = (property) => !!kit.info.bindings[SOURCE]?.properties.includes(property);
 
   // Shown at once, taken back when Flowplan refuses it.
@@ -706,8 +706,8 @@
   // taken from a pasted one.
   function pasted(value) {
     try {
-      const { week, start, months, first, era, before, format, years, eras, zero, short, show, wrap } = JSON.parse(value);
-      const next = { week, start, months, first, era, before, format, ...(years ? { years } : {}), ...(eras ? { eras, zero } : {}), ...(short ? { short } : {}), ...(show ? { show } : {}), ...(wrap ? { wrap } : {}) };
+      const { week, start, months, first, era, before, format, years, eras, zero, short, third, show, wrap } = JSON.parse(value);
+      const next = { week, start, months, first, era, before, format, ...(years ? { years } : {}), ...(eras ? { eras, zero } : {}), ...(short ? { short } : {}), ...(third ? { third } : {}), ...(show ? { show } : {}), ...(wrap ? { wrap } : {}) };
       return C.make(next) ? next : null;
     } catch {
       return null;
@@ -864,14 +864,14 @@
       ),
     );
   }
-  // How a date is written, piece by piece; "short": the second date as text.
-  // Until somebody changes it, the short one follows the other.
+  // How a date is written, piece by piece; "short" and "third": more
+  // dates as text. Until somebody changes them, they follow the first.
   function wording(key, next) {
-    const short = key === "short";
-    const way = short ? (draft.short ?? C.brief(draft)) : draft;
-    const change = (what) => edit((d) => what(short ? (d.short ??= C.brief(d)) : d));
+    const own = { short: [t("So steht das kurze Datum da", "How the short date is written"), t("Für die Eigenschaft „Short date as text“.", "For the property “Short date as text”."), t(" des kurzen Datums", " of the short date"), t("Text vor dem kurzen Datum", "Text before the short date"), t("Stück zum kurzen Datum hinzufügen", "Add a piece to the short date")], third: [t("So steht das dritte Datum da", "How the third date is written"), t("Für die Eigenschaft „Third date as text“.", "For the property “Third date as text”."), t(" des dritten Datums", " of the third date"), t("Text vor dem dritten Datum", "Text before the third date"), t("Stück zum dritten Datum hinzufügen", "Add a piece to the third date")] }[key];
+    const way = own ? (draft[key] ?? C.brief(draft)) : draft;
+    const change = (what) => edit((d) => what(own ? (d[key] ??= C.brief(d)) : d));
     const names = pieces();
-    const piece = (i) => t(`Stück ${i + 1}`, `piece ${i + 1}`) + (short ? t(" des kurzen Datums", " of the short date") : "");
+    const piece = (i) => t(`Stück ${i + 1}`, `piece ${i + 1}`) + (own ? own[2] : "");
     const line = (label, value, onchange, more) => h("input", { class: "fp-input", "aria-label": label, value, autocomplete: "off", maxlength: 40, oninput: (e) => change((w) => onchange(w, e.target.value)), ...more });
     const last = way.format.length - 1;
     const move = (by, i) => () => {
@@ -882,9 +882,9 @@
     return h(
       "fieldset",
       { key },
-      h("legend", null, short ? t("So steht das kurze Datum da", "How the short date is written") : t("So steht ein Datum da", "How a date is written"), h("small", { class: "fp-muted" }, short ? t("Für die Eigenschaft „Short date as text“.", "For the property “Short date as text”.") : t("Stück für Stück, mit deinem Text danach. Leerzeichen zählen mit.", "Piece by piece, with your text after each. Spaces count."))),
-      h("p", { class: "result", role: "status" }, next ? (short ? C.short : C.format)(next, storyToday() ?? 0) : "…"),
-      h("label", { class: "piece" }, h("span", { class: "fp-muted kit-small" }, t("Text davor", "Text before")), line(short ? t("Text vor dem kurzen Datum", "Text before the short date") : t("Text vor dem Datum", "Text before the date"), way.before || "", (w, v) => (w.before = v))),
+      h("legend", null, own ? own[0] : t("So steht ein Datum da", "How a date is written"), h("small", { class: "fp-muted" }, own ? own[1] : t("Stück für Stück, mit deinem Text danach. Leerzeichen zählen mit.", "Piece by piece, with your text after each. Spaces count."))),
+      h("p", { class: "result", role: "status" }, next ? C[key](next, storyToday() ?? 0) : "…"),
+      h("label", { class: "piece" }, h("span", { class: "fp-muted kit-small" }, t("Text davor", "Text before")), line(own ? own[3] : t("Text vor dem Datum", "Text before the date"), way.before || "", (w, v) => (w.before = v))),
       h(
         "ol",
         { class: "pieces" },
@@ -901,7 +901,7 @@
           ),
         ),
       ),
-      button(t("Stück hinzufügen", "Add a piece"), () => (kit.focus(`${key}-piece-${way.format.length}`), change((w) => w.format.push({ p: "day", a: " " }))), { disabled: way.format.length >= C.LIMITS.format, ...(short ? { "aria-label": t("Stück zum kurzen Datum hinzufügen", "Add a piece to the short date") } : {}) }),
+      button(t("Stück hinzufügen", "Add a piece"), () => (kit.focus(`${key}-piece-${way.format.length}`), change((w) => w.format.push({ p: "day", a: " " }))), { disabled: way.format.length >= C.LIMITS.format, ...(own ? { "aria-label": own[4] } : {}) }),
     );
   }
   const monthView = () =>
@@ -986,6 +986,7 @@
       ),
       wording("format", next),
       mapped("shortText") && wording("short", next),
+      mapped("thirdText") && wording("third", next),
       list && monthView(),
       h(
         "footer",
@@ -1046,6 +1047,7 @@
     ["Kind", t("freiwillig: Auswahl für die Farbe", "optional: a select for the colour")],
     ["Date as text", t("freiwillig: Text, bekommt das fertige Datum für deine Tabellen", "optional: a text that gets the written date, for your tables")],
     ["Short date as text", t("freiwillig: noch ein Text, für eine kürzere Schreibweise", "optional: another text, for a shorter way of writing it")],
+    ["Third date as text", t("freiwillig: und einer mehr, wieder anders geschrieben", "optional: and one more, written another way again")],
     ["Year, Month, Day of month", t("freiwillig: Zahlen, um das Datum im Eintrag oder in der Tabelle zu ändern", "optional: numbers, to change the date in the record or the table")],
     ["Week, Weekday", t("freiwillig: Zahlen, statt „Day of month“", "optional: numbers, instead of “Day of month”")],
     ["Era", t("freiwillig: Auswahl mit den Namen deiner Zeitalter", "optional: a select with the names of your eras")],

@@ -54,8 +54,8 @@ for (let i = 0; i < 6; i++) {
 const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
   { id: "notes", name: "Notizen", type: "text" },
-  { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt", "Ärger"] },
-  { id: "tags", name: "Tags", type: "multiselect", options: ["Design", "Technik", "Größe"] },
+  { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt", "Ärger"], optionSections: [{ id: "open", name: "Offen", options: ["Offen", "Ärger"] }, { id: "none", name: "Leer", options: [] }] },
+  { id: "tags", name: "Tags", type: "multiselect", options: ["Design", "Technik", "Größe"], optionSections: [{ id: "open", name: "Erste", options: ["Design", "Größe"] }, { id: "none", name: "Leer", options: [] }] },
   { id: "estimate", name: "Aufwand", type: "number" },
   { id: "due", name: "Fällig", type: "date" },
   { id: "done", name: "Erledigt", type: "checkbox" },
@@ -123,7 +123,9 @@ const labels = { members: [{ id: ana.id, name: "Ana" }, { id: ben.id, name: "Ben
 
 // Values to compare with, per kind.
 const values = ["", "a", "alpha", "ALPHA", "Ä", "äpfel", "k", "**", "x*y", "5", "5.5", "-3", "abc", "2026-01-05", "2026-01-05T10:00", "erledigt", "Offen", "ärger", " "];
-const multiValues = [["design"], ["Design", "Technik"], ["größe"], [""], ["offen", "erledigt"], ["5"]];
+// A section of the options (#2144), one without options and one that is gone.
+const sections = ["@section:open", "@section:none", "@section:gone"];
+const multiValues = [...sections.map((s) => [s]), ["@section:open", "Technik"], ["@section:open", "design"], ["design"], ["Design", "Technik"], ["größe"], [""], ["offen", "erledigt"], ["5"]];
 function conditions(field: Field): Filter[] {
   const out: Filter[] = [];
   const ops = new Set<Filter["op"]>([...operatorsFor(field), "contains", "eq", "gt", "lte", "before", "empty", "notempty"]);
@@ -134,6 +136,7 @@ function conditions(field: Field): Filter[] {
       out.push({ field: field.id, op, value: "2026-01-01", to: "2026-01-05" }, { field: field.id, op, value: "6", to: "1" }, { field: field.id, op, value: "x", to: "5" });
     else if (op === "in_relative" || op === "not_in_relative") out.push({ field: field.id, op, value: "this_week", timeZone: "Europe/Berlin" });
     // Moving dates (#1863): SQL and JavaScript take the same day.
+    if (["eq", "neq"].includes(op)) for (const value of sections) out.push({ field: field.id, op, value });
     if (["eq", "neq", "before", "on_or_after"].includes(op)) for (const value of ["@today", "@today-5", "@week_end"]) out.push({ field: field.id, op, value, timeZone: "Pacific/Kiritimati" });
     if (op === "between") out.push({ field: field.id, op, value: "@year_start", to: "@today", timeZone: "UTC" });
     // A deterministic sample of the values (all of them would take minutes on PostgreSQL).

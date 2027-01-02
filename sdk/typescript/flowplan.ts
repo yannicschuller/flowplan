@@ -637,9 +637,16 @@ export type Field = {
   id: string;
   name: string;
   type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla" | "last_contact" | "next_step" | "button";
+  description?: string;
   options?: string[];
   tagOptions?: boolean;
   optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
+  /** Since 0.18.0 (#2144), select and multiselect with options of their own: named sections of the options, in order. An option is in one section at most; `options` stays the list of all options and decides the order within a section, and the server sorts it section by section, options without a section last. Names are unique (letter case aside): two of the same become one; options the property does not have are dropped. Left out: the stored sections stay; `[]` removes them, not the options. A filter takes a whole section with the value `@section:<id>` (`eq`, `neq`, `any_of`, `none_of`, `all_of`). */
+  optionSections?: {
+    id: string;
+    name: string;
+    options: string[];
+  }[];
   formula?: string;
   relationPage?: string;
   /** Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before. */
@@ -659,6 +666,11 @@ export type Field = {
       /** The property's type when the condition was set; written by the server. */
       type?: string;
     })[];
+  };
+  /** Since 0.18.0, relations: the order in which the app shows the linked database's records in the picker and in cells, by one of its properties (`field`). Display only: the value keeps the order in which the records were linked. Left out without an error where the property does not exist or is hidden from you. */
+  pickerSort?: {
+    field: string;
+    direction: "asc" | "desc";
   };
   /** Since 0.18.0, relations: also list the linked records below the record's sub-pages */
   showWithSubPages?: boolean;
@@ -729,6 +741,7 @@ export type Field = {
 export type View = {
   id: string;
   name: string;
+  description?: string;
   type: "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "form" | "chart" | "feed" | "sprint" | "study" | "checklist" | "flowlet";
   flowlet?: {
     pluginId: string;
@@ -871,6 +884,7 @@ export type View = {
   recordOpen?: "center" | "side" | "full";
   sidePanel?: "beside" | "over";
   wrapCells?: boolean;
+  wrapFields?: Record<string, boolean>;
   zebra?: boolean;
   tableStyle?: "classic" | "minimal";
   frozenFields?: string[];
@@ -5389,9 +5403,16 @@ export type CommandDatabaseUpdate = {
     id: string;
     name: string;
     type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla" | "last_contact" | "next_step" | "button";
+    description?: string;
     options?: string[];
     tagOptions?: boolean;
     optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
+    /** Since 0.18.0 (#2144), select and multiselect with options of their own: named sections of the options, in order. An option is in one section at most; `options` stays the list of all options and decides the order within a section, and the server sorts it section by section, options without a section last. Names are unique (letter case aside): two of the same become one; options the property does not have are dropped. Left out: the stored sections stay; `[]` removes them, not the options. A filter takes a whole section with the value `@section:<id>` (`eq`, `neq`, `any_of`, `none_of`, `all_of`). */
+    optionSections?: {
+      id: string;
+      name: string;
+      options: string[];
+    }[];
     formula?: string;
     relationPage?: string;
     /** Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before. */
@@ -5411,6 +5432,11 @@ export type CommandDatabaseUpdate = {
         /** The property's type when the condition was set; written by the server. */
         type?: string;
       })[];
+    };
+    /** Since 0.18.0, relations: the order in which the app shows the linked database's records in the picker and in cells, by one of its properties (`field`). Display only: the value keeps the order in which the records were linked. Left out without an error where the property does not exist or is hidden from you. */
+    pickerSort?: {
+      field: string;
+      direction: "asc" | "desc";
     };
     /** Since 0.18.0, relations: also list the linked records below the record's sub-pages */
     showWithSubPages?: boolean;
@@ -5479,6 +5505,7 @@ export type CommandDatabaseUpdate = {
   views?: ({
     id: string;
     name: string;
+    description?: string;
     type: "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "form" | "chart" | "feed" | "sprint" | "study" | "checklist" | "flowlet";
     flowlet?: {
       pluginId: string;
@@ -5621,6 +5648,7 @@ export type CommandDatabaseUpdate = {
     recordOpen?: "center" | "side" | "full";
     sidePanel?: "beside" | "over";
     wrapCells?: boolean;
+    wrapFields?: Record<string, boolean>;
     zebra?: boolean;
     tableStyle?: "classic" | "minimal";
     frozenFields?: string[];
@@ -9217,7 +9245,7 @@ export class FlowplanClient {
   }
 
   /** Short preview of a page — With `full=1`, documents also carry their whole content as sanitized read-only `html` (empty with `encrypted` for end-to-end encrypted spaces, `locked` behind a journal PIN), with an ETag (304 while unchanged). Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/preview) */
-  async pagePreview(pageId: string, query?: { full?: "1" }, options?: RequestOptions): Promise<Record<string, unknown>> {
+  async pagePreview(pageId: string, query?: { full?: "1"; row?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/pages/${encodeURIComponent(pageId)}/preview`, { query }, options);
   }
 

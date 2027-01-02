@@ -381,7 +381,11 @@ async function indexBatch(limit: number, ms: number): Promise<{ done: number; mo
     // One of them failed and took the others with it: each by itself.
     done = await upTo(indexAlone);
   }
-  return { done, more: done < dirty.length || dirty.length === limit };
+  const more = done < dirty.length || dirty.length === limit;
+  // The last batch of a rebuild counts as well: until the next change the
+  // search would rank by the average of the entries before it.
+  if (!more) await refreshSearchStats();
+  return { done, more };
 }
 // Returns the number of processed entries; call repeatedly until 0.
 export async function processSearchIndex(limit = BATCH) {

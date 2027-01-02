@@ -10,6 +10,7 @@
 // whose colour was removed ("{}") shows the earlier look (the fixed words,
 // otherwise grey). Client-safe.
 import { isTagField, PAGE_TAG_COLORS, type PageTagColor } from "./page-properties";
+import { sectionOptions } from "./option-sections";
 import type { Field } from "./types";
 
 export const OPTION_COLORS = PAGE_TAG_COLORS;
@@ -130,7 +131,8 @@ export function carryColors(
   return next;
 }
 
-// Prepares the colours of the properties as they are stored, in place:
+// Prepares the colours (and the sections, lib/option-sections.ts) of the
+// properties as they are stored, in place:
 // - a property without `optionColors` keeps the stored colours (an API
 //   client that does not know them leaves them alone; `{}` clears them);
 // - renamed options (`renames`, as database.update's optionRenames) take
@@ -147,10 +149,13 @@ export function colorOptions(
   for (const f of fields) {
     if (!hasOwnOptions(f)) {
       delete f.optionColors;
+      delete f.optionSections;
       continue;
     }
     const old = before?.find((o) => o.id === f.id);
     const stored = hasOwnOptions(old) ? old : undefined;
+    // Their sections first: they decide the options' order.
+    sectionOptions(f, stored, renames.filter((r) => r.field === f.id));
     const known = new Set(stored?.options || []);
     const given = f.optionColors === undefined ? stored?.optionColors : f.optionColors;
     const colors = carryColors(given || {}, []) || {};

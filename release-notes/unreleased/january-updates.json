@@ -1,0 +1,7 @@
+{
+  "section": "improvements",
+  "de": "Mehrere Bausteine sind aktualisiert: Metallische 3D-Modelle sind in der Vorschau nicht mehr schwarz, und sehr lange Absätze beim Markdown-Import sind schneller gelesen.",
+  "en": "Several building blocks are up to date: metallic 3D models are no longer black in the preview, and very long paragraphs are read faster when importing Markdown.",
+  "fr": "Plusieurs composants ont été mis à jour : les modèles 3D métalliques ne sont plus noirs dans l’aperçu et les très longs paragraphes sont lus plus vite lors de l’import Markdown.",
+  "zh": "更新了多个组件：金属质感的 3D 模型在预览中不再显示为黑色，导入 Markdown 时读取超长段落也更快。"
+}

@@ -38,7 +38,7 @@ async function call(user: Identity, name: string, args: Record<string, unknown>)
   };
   return { error: !!answer.result.isError, text: answer.result.content[0].text, parts: answer.result.content.map((c) => c.text) };
 }
-type FieldInfo = { id: string; name: string; type: string; options?: string[]; formula?: string; format?: string; decimals?: number; unit?: string; relationDatabaseId?: string; showWithSubPages?: boolean; noTime?: boolean; multiple?: boolean; prefix?: string; aggregate?: string };
+type FieldInfo = { id: string; name: string; type: string; options?: string[]; optionSections?: { id: string; name: string; options: string[] }[]; formula?: string; format?: string; decimals?: number; unit?: string; relationDatabaseId?: string; showWithSubPages?: boolean; noTime?: boolean; multiple?: boolean; prefix?: string; aggregate?: string };
 const ok = async (user: Identity, name: string, args: Record<string, unknown>) => {
   const answer = await call(user, name, args);
   assert.equal(answer.error, false, answer.text);
@@ -257,6 +257,18 @@ test("update_property renames, moves, changes the type and the options", async (
   const multi = await ok(benWrite, "update_property", { databaseId: db, property: "Stand", type: "multiselect" });
   assert.equal(multi.property!.type, "multiselect");
   assert.deepEqual(multi.property!.options, ["In Arbeit", "Zu", "Storniert"]);
+  // Sections of the options (#2144): by name, the options follow them; one
+  // that stays keeps its id, a renamed option its section.
+  const sectioned = await ok(benWrite, "update_property", { databaseId: db, property: "Stand", optionSections: [{ name: "Fertig", options: ["Storniert", "Zu"] }] });
+  assert.deepEqual(sectioned.property!.options, ["Storniert", "Zu", "In Arbeit"]);
+  const again = await ok(benWrite, "update_property", { databaseId: db, property: "Stand", optionSections: [{ name: "Offen", options: [] }, { name: "fertig", options: ["Zu"] }] });
+  assert.equal(again.property!.optionSections![1].id, sectioned.property!.optionSections![0].id);
+  const kept = await ok(benWrite, "update_property", { databaseId: db, property: "Stand", renameOptions: [{ from: "Zu", to: "Geschlossen" }] });
+  assert.deepEqual(kept.property!.optionSections!.map((s) => s.options), [[], ["Geschlossen"]]);
+  assert.match((await call(benWrite, "update_property", { databaseId: db, property: "Stand", optionSections: [{ name: "X", options: ["Fehlt"] }] })).text, /„Stand“|“Stand” has no option “Fehlt”/);
+  const bare = await ok(benWrite, "update_property", { databaseId: db, property: "Stand", optionSections: [] });
+  assert.equal(bare.property!.optionSections, undefined);
+  assert.equal(bare.property!.options!.length, 3);
   // Moved to the place after the title.
   await ok(benWrite, "update_property", { databaseId: db, property: "Stand", position: 1 });
   assert.equal((await fields(db))[1].id, status!.id);

@@ -1,0 +1,9 @@
+{
+  "section": "improvements",
+  "de": "Gruppierte Tabellen und Listen zeigen die Option in der Gruppenüberschrift mit ihrer Farbe, auch in Untergruppen",
+  "en": "Grouped tables and lists show the option in the group heading with its colour, in sub-groups as well",
+  "issues": [
+    2145,
+    1953
+  ]
+}
