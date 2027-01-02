@@ -8,7 +8,7 @@ import { importInBatches } from "../lib/import-batches";
 import { chooseTarget, importIdentity, proposeMapping, type TicketImportChoice } from "../lib/import-mapping";
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from "../lib/idempotency-key";
 import { deletedAmong, forgetImport, importBegun, recordsDeleted, rowsImport } from "../lib/unfinished-imports";
-import { RETRIES, importRun, postOnce, sendOnce } from "../lib/upload-retry";
+import { RETRIES, brokeOff, importRun, postOnce, sendOnce } from "../lib/upload-retry";
 import type { Field } from "../lib/types";
 
 const lost = () => new TypeError("Failed to fetch");
@@ -229,6 +229,11 @@ test("a page that is gone is made anew, also when only the answer to its import 
   await assert.rejects(upload(), TypeError);
   answer = () => Response.json({ id: "p2" });
   assert.equal((await (await upload()).json()).id, "p9");
+});
+
+test("worth importing again: no answer, a failing server or a refusal for now, not a refused file", () => {
+  for (const error of [lost(), offline(), { status: 500 }, { status: 502, transient: true }, { status: 401 }, { status: 429 }]) assert.equal(brokeOff(error), true);
+  for (const error of [{ status: 400 }, { status: 413 }, new Error("unreadable")]) assert.equal(brokeOff(error), false);
 });
 
 test("the same content twice in one import is meant twice", async () => {

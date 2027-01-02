@@ -9,6 +9,7 @@ import { act, mount, pass, until, win } from "./helpers/react-page";
 const { createElement: h } = await import("react");
 const { ConfirmHost } = await import("../components/confirm-dialog");
 const { default: ImportMapping } = await import("../components/import-mapping");
+const { ImportWizard } = await import("../components/import-wizard");
 const { StudyImport } = await import("../components/study/import");
 const { importRun } = await import("../lib/upload-retry");
 const { recordsDeleted, rowsImport } = await import("../lib/unfinished-imports");
@@ -69,6 +70,60 @@ test("the same file after an import that broke off: cancelled nothing starts, on
   await press("Alles noch einmal", question()!);
   assert.deepEqual(starts, ["sent", "known", "sent"]);
   assert.equal(stays, 3);
+  await end();
+});
+
+test("files as pages: one that is too large leaves nothing to go on with, and what was there already is no new page", async () => {
+  const { draw, end } = mount();
+  const pages: { id: string; title: string; space_id: string; parent_id: null }[] = [];
+  let failing = "";
+  const show = () =>
+    draw(
+      h(ImportWizard, {
+        workspace: { id: "w1", name: "Arbeit" },
+        spaces: [{ id: "s1", name: "Bereich" }],
+        pages: [...pages],
+        canWrite: true,
+        importLimit: null,
+        mutate: async (body) => {
+          if (body.title === failing) throw Object.assign(new Error("Serverfehler"), { status: 500 });
+          pages.push({ id: `p${pages.length + 1}`, title: String(body.title), space_id: "s1", parent_id: null });
+          return { id: pages.at(-1)!.id };
+        },
+        onRefresh: () => {},
+        onClose: () => {},
+        onAnki: () => {},
+        onSlack: () => {},
+      }),
+    );
+  await show();
+  const wizard = () => document.querySelector<HTMLElement>(".step-dialog")!;
+  const file = (name: string, size = 10) => new win.File(["x".repeat(size)], name, { type: "text/markdown" });
+  async function importing(...files: ReturnType<typeof file>[]) {
+    const input = wizard().querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { configurable: true, value: files });
+    await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+    await until(() => assert.equal(named("Jetzt importieren", wizard())?.disabled, false));
+    await press("Jetzt importieren", wizard());
+    await until(() => assert.match(wizard().textContent!, /Import abgeschlossen/));
+    const said = wizard().textContent!;
+    await show();
+    await press("Weiteren Import", wizard());
+    return said;
+  }
+  assert.match(await importing(file("Protokoll.md"), file("Gross.md", 2_100_000)), /1 Seite erstellt\..*Gross\.md: Datei zu groß/);
+  assert.equal(pages.length, 1);
+  // Imported again on purpose: a second page.
+  assert.match(await importing(file("Protokoll.md")), /1 Seite erstellt\./);
+  assert.equal(pages.length, 2);
+
+  // The server failed on one of them: the other is not doubled, and said so.
+  failing = "Zwei";
+  await importing(file("Eins.md"), file("Zwei.md"));
+  failing = "";
+  const said = await importing(file("Eins.md"), file("Zwei.md"));
+  assert.match(said, /1 Seite erstellt\..*1 Seite war schon da\./);
+  assert.deepEqual(pages.map((p) => p.title), ["Protokoll", "Protokoll", "Eins", "Zwei"]);
   await end();
 });
 

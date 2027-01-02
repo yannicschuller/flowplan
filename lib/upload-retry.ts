@@ -105,6 +105,12 @@ const unanswered = (error: unknown) => {
   const e = error as { transient?: boolean; data?: { code?: string } | null } | null;
   return noConnection(error) || offline(error) || !!e?.transient || e?.data?.code === IDEMPOTENCY_CODES.processing;
 };
+// Worth importing again as it is: no answer, the server failed, or it refused
+// for now (signed out, too many requests). Anything else is refused again.
+export const brokeOff = (error: unknown) => {
+  const status = (error as { status?: number } | null)?.status ?? 0;
+  return unanswered(error) || status >= 500 || status === 401 || status === 408 || status === 429;
+};
 type SendOptions<T> = {
   // Cancel: ends every wait. Only with it the import waits for the device to
   // be online again; without, nobody could end that.
