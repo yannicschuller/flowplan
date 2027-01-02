@@ -2,6 +2,7 @@
 // for a webhook event from the database: record and page titles, property
 // names and readable values of what changed, the address in Flowplan, and
 // the due records of a workspace for the daily digest.
+import { PAGE_FILE } from "./page-file";
 import { linkedTitles, recordTitle } from "./record-title";
 import { all, one } from "./db";
 import { cellText } from "./cell-text";
@@ -54,7 +55,7 @@ async function display(field: Field, value: unknown, reader: Identity | null | u
   if (field.type === "checklist") return cellLabel(field, value);
   if (field.type === "files") {
     const files = fileUrls(value).slice(0, 20);
-    return (await mapAsync(files, async (url) => { const fid = fileIdOf(url); return fid ? ((await one<{ name: string }>("SELECT name FROM files WHERE id=? AND page_id=?", fid, page.id))?.name ?? "") : url; })).filter(Boolean).join(", ");
+    return (await mapAsync(files, async (url) => { const fid = fileIdOf(url); return fid ? ((await one<{ name: string }>(`SELECT name FROM files WHERE id=? AND ${PAGE_FILE}`, fid, page.id, page.id))?.name ?? "") : url; })).filter(Boolean).join(", ");
   }
   if (field.type === "sprint") return (await databaseSettings(page.id)).sprints?.find((s) => s.id === value)?.name ?? "";
   if (isFormattedText(field, page.fields)) return toPlain(cellText(value));
