@@ -1663,11 +1663,6 @@ polyline.occlusion-draft {
     gap: 0;
   }
 }
-/* The browser leaves 3 px above a radio button only, which put the circle
-   below the middle of its text. */
-.occlusion-mode input {
-  margin-block: 0;
-}
 .occlusion-mode legend {
   padding: 0 4px;
   font-size: var(--text-md);
