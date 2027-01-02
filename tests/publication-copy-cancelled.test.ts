@@ -1,5 +1,5 @@
 // "Cancel" while a publication is copied ends the request: nothing of the
-// copy stays (lib/publication-copy.ts undoneIfLeft, components/publication-copy.tsx, #2081).
+// copy stays (lib/publication-copy.ts unlessLeft, components/publication-copy.tsx, #2081).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -23,27 +23,30 @@ const workspaceId = await createWorkspace(uid, "Kopien");
 const spaceId = (await bootstrap(user, workspaceId)).spaces[0].id;
 const { token } = await createSession(uid, [], undefined, {}, new Headers());
 
-async function command(body: Record<string, unknown>, signal?: AbortSignal, key: string = id()) {
+async function command(body: Record<string, unknown>, signal?: AbortSignal, key: string | null = id()) {
   const req = new Request(`${APP}/api/command`, {
     method: "POST",
     body: JSON.stringify(body),
     signal,
-    headers: { origin: APP, cookie: `${cookieName}=${token}`, "content-type": "application/json", "idempotency-key": key },
+    headers: { origin: APP, cookie: `${cookieName}=${token}`, "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) },
   });
   return (await inRequestScope(req, () => general.POST(req as never, { params: Promise.resolve({ path: ["command"] }) }))).value;
+}
+const pages = async () => (await all<{ id: string }>("SELECT id FROM pages WHERE workspace_id=?", workspaceId)).map((p) => p.id);
+async function published(title: string) {
+  const page = (await (await command({ action: "page.create", workspaceId, spaceId, title })).json()).id as string;
+  await command({ action: "page.publish", pageId: page, enabled: true });
+  const { public_token } = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", page))!;
+  return { page, copy: { action: "publication.copy", token: public_token, workspaceId, spaceId } };
 }
 const copies = async () => (await one<{ n: number }>("SELECT count(*) n FROM pages WHERE title LIKE 'Anleitung (%'"))!.n;
 
 test("a copy that is cancelled leaves nothing", async () => {
-  const page = (await (await command({ action: "page.create", workspaceId, spaceId, title: "Anleitung" })).json()).id;
-  await command({ action: "page.publish", pageId: page, enabled: true });
-  const { public_token } = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", page))!;
+  const { page, copy } = await published("Anleitung");
   const below = (await (await command({ action: "page.create", workspaceId, spaceId, title: "Kapitel", parentId: page })).json()).id;
   await command({ action: "page.publish", pageId: page, enabled: true, includeChildren: true });
-  const pages = async () => (await all<{ id: string }>("SELECT id FROM pages WHERE workspace_id=?", workspaceId)).map((p) => p.id);
   const before = await pages();
   assert.ok(before.includes(below));
-  const copy = { action: "publication.copy", token: public_token, workspaceId, spaceId };
 
   const left = new AbortController();
   setTimeout(() => left.abort());
@@ -58,4 +61,24 @@ test("a copy that is cancelled leaves nothing", async () => {
   assert.equal(stays.headers.get("idempotent-replayed"), null);
   assert.equal(await copies(), 1);
   assert.ok((await pages()).includes((await stays.json()).id));
+});
+
+test("sent again while the cancelled copy is still being made, it is copied", async () => {
+  const { copy } = await published("Ablauf");
+  const before = (await pages()).length;
+  const left = new AbortController();
+  const key = id();
+  const first = command(copy, left.signal, key);
+  setTimeout(() => left.abort());
+  const second = command(copy, new AbortController().signal, key);
+  assert.equal((await first).status, 499);
+  const stays = await second;
+  assert.equal(stays.status, 200);
+  assert.ok((await pages()).includes((await stays.json()).id));
+  assert.equal((await pages()).length, before + 1);
+  // Without a key as well, nothing stays.
+  const gone = new AbortController();
+  setTimeout(() => gone.abort());
+  assert.equal((await command(copy, gone.signal, null)).status, 499);
+  assert.equal((await pages()).length, before + 1);
 });

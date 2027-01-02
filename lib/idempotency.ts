@@ -350,12 +350,6 @@ export function idempotencyHook(): TransactionHook | undefined {
     },
   };
 }
-// What the request did was taken back: its key goes with it, so the same
-// request does it anew instead of getting the answer stored before.
-export async function forgetIdempotencyKey() {
-  const ctx = context.getStore();
-  if (ctx) await run("DELETE FROM idempotency_keys WHERE scope=? AND key=?", ctx.principal.scope, ctx.key);
-}
 
 type Options<A extends unknown[]> = {
   // Requests the handler only reads with (POST for a long body): no key.

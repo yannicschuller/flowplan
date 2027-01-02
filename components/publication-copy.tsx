@@ -60,7 +60,7 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
   }
   const title = t("In meinen Arbeitsbereich kopieren", "Copy to my workspace");
   // The copy being made: closed, it ends, and nothing of it stays
-  // (undoneIfLeft(), lib/publication-copy.ts).
+  // (unlessLeft(), lib/publication-copy.ts).
   const copying = useRef<AbortController | null>(null);
   const close = () => {
     copying.current?.abort();
