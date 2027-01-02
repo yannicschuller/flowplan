@@ -126,8 +126,9 @@ export type CopyPlan = {
   files: Map<string, { key: string; path: string }>;
 };
 // By the root page of a tree, or by the space whose pages are copied;
-// `spaces`: the ids of the copied spaces.
-export type CopyPlans = { trees: Map<string, CopyPlan>; spaces: Map<string, string> };
+// `spaces`: the ids of the copied spaces; `written`: called for every page
+// the transaction writes.
+export type CopyPlans = { trees: Map<string, CopyPlan>; spaces: Map<string, string>; written?: () => Promise<void> };
 export const copyPlans = new AsyncLocalStorage<CopyPlans>();
 export const plannedId = (ids: Map<string, string>, from: string) => {
   if (!ids.has(from)) ids.set(from, id());
@@ -308,6 +309,7 @@ export async function duplicatePages(
   });
   try {
     for (const p of tree) {
+      await copyPlans.getStore()?.written?.();
       const target = pageIds.get(p.id)!;
       await run(
         "UPDATE pages SET parent_id=?,parent_row_id=?,icon=?,cover=?,cover_position=?,position=?,full_width=?,full_width_below=?,caption_numbers=?,font=?,icon_size=? WHERE id=?",

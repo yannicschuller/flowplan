@@ -170,8 +170,9 @@ function spinnerIcon() {
 
 // One placeholder at `pos` (the current selection); `progress` updates it in
 // place (no transaction), `working` shows a spinner instead of the bar while
-// nobody can say how far it is, `remove` takes it out (also inside a
-// transaction that inserts the file).
+// nobody can say how far it is, `failed` says why it did not work, with a
+// button for another try (the ✕ then only closes the line), `remove` takes it
+// out (also inside a transaction that inserts the file).
 export function addPlaceholder(view: EditorView, name: string, size: number, texts: PlaceholderTexts, onCancel: () => void, pos = view.state.selection.from) {
   const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const element = make("span", "upload-placeholder");
@@ -198,7 +199,40 @@ export function addPlaceholder(view: EditorView, name: string, size: number, tex
   });
   element.append(title, bar, status, cancel);
   let spinner: SVGElement | null = null;
+  let over: (() => void) | null = null;
+  const failed = (text: string, why: string, again: { label: string; close: string; run: () => void }) => {
+    over?.();
+    spinner?.remove();
+    spinner = null;
+    bar.remove();
+    element.classList.remove("is-working");
+    element.classList.add("is-failed");
+    title.textContent = text;
+    title.title = text;
+    status.textContent = why;
+    const retry = make("button", "button upload-placeholder-retry", again.label);
+    retry.type = "button";
+    retry.addEventListener("mousedown", (e) => e.preventDefault());
+    retry.addEventListener("click", (e) => {
+      e.preventDefault();
+      again.run();
+    });
+    cancel.before(retry);
+    const named = cancel.title;
+    cancel.title = again.close;
+    cancel.setAttribute("aria-label", again.close);
+    over = () => {
+      over = null;
+      retry.remove();
+      element.classList.remove("is-failed");
+      title.textContent = name;
+      title.title = name;
+      cancel.title = named;
+      cancel.setAttribute("aria-label", named);
+    };
+  };
   const working = () => {
+    over?.();
     if (spinner) return;
     spinner = spinnerIcon();
     spinner.setAttribute("role", "progressbar");
@@ -239,6 +273,7 @@ export function addPlaceholder(view: EditorView, name: string, size: number, tex
     id,
     progress,
     working,
+    failed,
     remove() {
       if (!view.isDestroyed && placeholderPosition(view.state, id) !== null) view.dispatch(removePlaceholder(view.state.tr, id).setMeta("addToHistory", false));
     },

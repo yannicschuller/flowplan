@@ -6,7 +6,7 @@
 // The same for "Back up now" (POST /api/admin/backup-run).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../lib/types";
@@ -130,6 +130,52 @@ test("the archive as the body: without background=1 the result itself, with it a
   read();
   assert.equal((await ended(owner, cancelled))?.error.status, 499);
   assert.equal(await named("Aus dem Archiv"), before * 2);
+});
+
+test("a restore says how far it is from reading the archive to putting its files in place", async () => {
+  mkdirSync(join(dir, "uploads"), { recursive: true });
+  for (let i = 0; i < 4; i++) {
+    const pid = await createPage(wid, space, owner.user.id, `Seite ${i}`);
+    const fid = id();
+    writeFileSync(join(dir, "uploads", fid), `FILE ${i}`);
+    await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, pid, "a.txt", "text/plain", 6, owner.user.id);
+  }
+  const bytes = await exportArchive(owner.user, wid);
+  const zip = join(dir, "with-files.zip");
+  writeFileSync(zip, bytes);
+  const { importArchive } = await import("../lib/archive");
+  // What the window that waits would see; from disk the files are only moved,
+  // at once, from memory they are written.
+  const followed = async (source: string | Buffer) => {
+    const states: { progress: number | null; step?: { phase: string; done: number; total: number }; cancellable?: true }[] = [];
+    // The clock in leaps, so everything is reported that could be.
+    const now = Date.now;
+    let ahead = 0;
+    Date.now = () => now() + (ahead += 600);
+    try {
+      const restored = await launchJob(owner.user, "archive", "Flowplan", () => importArchive(owner.user, wid, source), undefined, { cancellable: true });
+      for (;;) {
+        const state = await jobOutcome(owner.user, restored);
+        if (state?.status !== "running") {
+          assert.equal(state?.status, "done", JSON.stringify(state));
+          break;
+        }
+        states.push(state);
+        await new Promise((r) => setImmediate(r));
+      }
+    } finally {
+      Date.now = now;
+    }
+    // The pages PostgreSQL counts in the transaction are written beside it:
+    // with this clock they may overtake each other.
+    const shares = states.flatMap((s) => (s.progress === null || (s.step?.phase === "write" && s.step.done) ? [] : [s.progress]));
+    assert.deepEqual(shares, [...shares].sort((a, b) => a - b), "the share only grows");
+    return states;
+  };
+  assert.ok((await followed(zip)).some((s) => s.progress && !s.step && s.progress <= 0.1 && s.cancellable), "the archive is read");
+  const files = (await followed(bytes)).filter((s) => s.step?.phase === "files");
+  assert.deepEqual([...new Set(files.map((s) => s.step!.total))], [4]);
+  assert.ok(files.some((s) => s.step!.done > 0) && files.every((s) => !s.cancellable));
 });
 
 test("the parts of a restore keep to its rights and limits, and its upload is no way around the import limit", async () => {

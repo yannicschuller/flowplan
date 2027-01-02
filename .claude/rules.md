@@ -116,7 +116,10 @@ follows them; existing interface is changed only where he picked it.
 - The next server release is **0.18.0** (Yannic's decision of 2026-12-31: everything since 0.17.1, there is no 0.17.2;
   0.17.1, desktop 1.6.3 and app 1.6.3 came out that day): new sections carry `{since=0.18.0}`, the release
   runs `release.yml` with `bump: minor`. Its contents are listed in #2000, among them the features he approved that
-  day (#1972, #1980, #1981, #1985, #1992 to #1997, #2001, #2003, #2004, #2006); no further features without his yes.
+  day (#1972, #1980, #1981, #1985, #1992 to #1997, #2001, #2003, #2004, #2006); on 2027-01-01 he added: a voice
+  note tried again when it was not turned into text, captures in the app that still wait to be sent can be discarded,
+  progress for duplicating a space and restoring an archive, a timeline that draws visible rows only, PDFs loaded in
+  pieces; no further features without his yes.
   `scripts/bring-main.mjs` reads the first sentence.
 - With 0.18.0 comes what he picked on 2026-12-31 from the audit of speed, stability and loading states: all of it
   except exit motion for dialogs, menus, sheets and messages (they keep closing at once).

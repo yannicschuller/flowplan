@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Eine offene Seite, Tabelle oder ein Dashboard lädt nur noch nach, was sich geändert hat. Das spart Daten unterwegs und entlastet den Server.",
+  "en": "An open page, table or dashboard now only loads what has changed. That saves mobile data and takes load off the server.",
+  "fr": "Une page, un tableau ou un tableau de bord ouvert ne recharge plus que ce qui a changé. Cela économise des données mobiles et soulage le serveur.",
+  "zh": "打开的页面、表格或仪表板现在只加载有变化的内容，既节省移动流量，也减轻服务器负担。",
+  "issues": []
+}

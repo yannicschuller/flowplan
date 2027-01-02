@@ -1162,6 +1162,7 @@ const exact: Record<string, string> = {
   "Der Schlüssel muss 32 Bytes lang sein (base64 oder 64 Hex-Zeichen).": "The key must be 32 bytes long (base64 or 64 hex characters).",
   "Das ist keine Flowplan-Sicherung (weder Datenbank noch Instanzsicherung).": "This is not a Flowplan backup (neither a database nor an instance backup).",
   "Es läuft schon eine Wiederherstellung.": "A restore is already running.",
+  "Im Hintergrund läuft nur das Duplizieren von Seiten und Bereichen.": "Only duplicating pages and spaces runs in the background.",
   "Wiederherstellung fehlgeschlagen.": "Restore failed.",
   "Bitte Adresse, Bucket und Zugangsschlüssel des S3-Speichers angeben.": "Please enter the address, bucket and access keys of the S3 storage.",
   "Die Adresse des S3-Speichers muss mit https:// oder http:// beginnen.": "The address of the S3 storage must start with https:// or http://.",
@@ -2291,6 +2292,7 @@ const exact: Record<string, string> = {
   "E-Mails wurden verworfen, weil diese Adresse einen Tag lang ihr Stunden- oder Tageslimit erreicht hatte.": "E-mails were dropped because this address had reached its hourly or daily limit for a whole day.",
   "Das Ziel dieses E-Mail-Eingangs ist nicht mehr beschreibbar.": "The target of this inbound address can no longer be written to.",
   "E-Mail zu groß.": "E-mail too large.",
+  "E-Mail nicht angenommen: größer als 40 MB.": "E-mail not accepted: larger than 40 MB.",
   "Die E-Mail konnte nicht verarbeitet werden.": "The e-mail could not be processed.",
   // Replies to requesters by e-mail (#1093, lib/requester-mail.ts)
   "Antworten an Anfragende sind für diesen Eintrag nicht eingeschaltet.": "Replies to requesters are not switched on for this record.",
@@ -3177,6 +3179,7 @@ const patterns: [RegExp, string][] = [
   ],
   [/^„(.+)“ ist nur für bestimmte Personen bearbeitbar\.$/, "“$1” can only be edited by certain people."],
   [/^Absender abgelehnt: (.+)$/, "Sender rejected: $1"],
+  [/^E-Mail von (.+) nicht angenommen: größer als 40 MB\.$/, "E-mail from $1 not accepted: larger than 40 MB."],
   [/^Der Git-Anbieter antwortet mit HTTP (\d+)\.$/, "The Git provider answers with HTTP $1."],
   [/^Das Manifest ist ungültig: (.+)$/, "The manifest is invalid: $1"],
   // Import previews (lib/importers).

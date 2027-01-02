@@ -8,7 +8,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PDFPageProxy } from "pdfjs-dist";
 import { scrollParent } from "./block-autoscroll";
-import { loadPdf, renderPage, stopDrawing } from "./pdf-document";
+import { PiecesError } from "@/lib/pdf-pieces";
+import { hasParts, loadPdf, partsAgain, renderPage, stopDrawing, withParts } from "./pdf-document";
 import { type PdfDocument } from "./pdf-viewer";
 
 // A page only scrolled past is not drawn at all; one shown already waits
@@ -16,6 +17,8 @@ import { type PdfDocument } from "./pdf-viewer";
 // dragged) and is stretched meanwhile.
 const PASSING_MS = 60;
 const RESIZE_MS = 150;
+// A page whose part of the file is still on its way says so after this.
+const SLOW_MS = 600;
 
 // What scrolls `el`: a margin of the observer counts from there, not from
 // the window (null).
@@ -57,11 +60,12 @@ export function useNear(ref: RefObject<Element | null>, margin: string, first = 
 
 // Draws page `page` of `source` (a file's address, or the document already
 // open) onto `canvas`, `width` CSS pixels wide, while `near`. `atOnce`: the
-// first drawing does not wait.
+// first drawing does not wait. True while nothing shows yet of a page that
+// takes a while to arrive.
 export function usePageCanvas(
   canvas: RefObject<HTMLCanvasElement | null>,
-  { source, page, width, near, atOnce = false, onFail }: { source: string | PdfDocument; page: number; width: number; near: boolean; atOnce?: boolean; onFail?: () => void },
-) {
+  { source, page, width, near, atOnce = false, onFail }: { source: string | PdfDocument; page: number; width: number; near: boolean; atOnce?: boolean; onFail?: (failed: boolean) => void },
+): boolean {
   const shown = useRef<number | null>(null);
   // The page pdf.js keeps pictures and drawing steps of, also when its
   // drawing was stopped.
@@ -69,6 +73,7 @@ export function usePageCanvas(
   const failed = useRef(onFail);
   failed.current = onFail;
   const waits = useRef(!atOnce);
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (!near || width <= 0) return;
     let alive = true;
@@ -77,10 +82,13 @@ export function usePageCanvas(
     const aside = document.createElement("canvas");
     const draw = async () => {
       waits.current = true;
+      let doc: PdfDocument | undefined;
+      let late: ReturnType<typeof setTimeout> | undefined;
       try {
-        const doc = typeof source === "string" ? await loadPdf(source) : source;
+        doc = typeof source === "string" ? await loadPdf(source) : source;
         if (!alive) return;
-        const opened = await doc.getPage(page);
+        if (shown.current === null && hasParts(doc)) late = setTimeout(() => alive && setSlow(true), SLOW_MS);
+        const opened = await withParts(doc, doc.getPage(page));
         // Scrolled past while it was fetched: stopDrawing had nothing to stop yet.
         if (!alive) return;
         if (held.current !== opened) held.current?.cleanup();
@@ -92,9 +100,18 @@ export function usePageCanvas(
         el.height = aside.height;
         el.getContext("2d")?.drawImage(aside, 0, 0);
         shown.current = page;
-      } catch {
-        if (alive) failed.current?.();
+      } catch (error) {
+        if (!alive) return;
+        failed.current?.(true);
+        // A part of the file that could not be had: once it is asked for again.
+        if (doc && error instanceof PiecesError) void partsAgain(doc).then(() => {
+            if (!alive) return;
+            failed.current?.(false);
+            void draw();
+          });
       } finally {
+        clearTimeout(late);
+        if (alive) setSlow(false);
         aside.width = aside.height = 0;
       }
     };
@@ -117,4 +134,5 @@ export function usePageCanvas(
       held.current = null;
     };
   }, [canvas, near]);
+  return slow;
 }

@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Exporte, Importe, Archive und Sicherungen laufen im Hintergrund und zeigen, wie weit sie sind. Du kannst währenddessen weiterarbeiten.",
+  "en": "Exports, imports, archives and backups run in the background and show how far they are. You can keep working in the meantime.",
+  "fr": "Les exportations, importations, archives et sauvegardes s’exécutent en arrière-plan et indiquent leur progression. Vous pouvez continuer à travailler.",
+  "zh": "导出、导入、归档和备份现在在后台运行，并显示进度。你可以继续工作。",
+  "issues": []
+}

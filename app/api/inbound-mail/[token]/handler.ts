@@ -10,6 +10,7 @@ import { z } from "zod";
 import { HttpError, refuseWhileReadOnly } from "@/lib/auth";
 import {
   INBOUND_REQUEST_BYTES,
+  noteTooLarge,
   inboundAddressByToken,
   parseInboundPayload,
   receiveInboundMail,
@@ -46,7 +47,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     const { token } = await params;
     const address = await inboundAddressByToken(token);
     if (!address) throw new HttpError(404, "E-Mail-Eingang nicht gefunden.");
-    const body = await limitedBody(req);
+    const body = await limitedBody(req).catch(async (error) => {
+      if (error instanceof HttpError && error.status === 413) await noteTooLarge(address.id);
+      throw error;
+    });
     const payload = await parseInboundPayload(req.headers.get("content-type") || "", body);
     await verifyInboundSignature(address, body, req.headers.get("x-flowplan-signature"), payload.signature);
     const result = await receiveInboundMail(token, payload.mail);

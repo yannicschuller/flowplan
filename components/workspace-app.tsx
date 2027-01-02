@@ -204,7 +204,7 @@ import { localToday } from "@/lib/task-due";
 import { dueTasksLabel } from "@/lib/task-badge-label";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
 import { pageOpening } from "./page-opening";
-import { duplicatePage } from "./duplicate-page";
+import { duplicatePage, resumeCopies } from "./duplicate-page";
 import { bootstrapRequests, type PageListBase } from "./bootstrap-request";
 import { configurePrefetch, installPrefetch, pendingPrefetch, prefetchAllowed } from "./prefetch";
 import { ListSkeleton, SkeletonBusyScope, viewShapeOf } from "./skeleton";
@@ -2348,8 +2348,10 @@ export default function WorkspaceApp({
   const undoRef = useRef<(plan: UndoPlan) => Promise<void>>(async () => {});
   // `refresh: false`: the caller reloads once itself when it is done – the
   // batches of a large import (lib/import-batches.ts).
+  // `send`: another way to the server than the plain command (a copy that
+  // says how far it is, components/copy-run.ts).
   const mutate = useCallback(
-    async (b: Record<string, unknown>, options?: { refresh?: boolean }) => {
+    async (b: Record<string, unknown>, options?: { refresh?: boolean; send?: (b: Record<string, unknown>) => Promise<Record<string, unknown>> }) => {
       const rows = () =>
         applyQueue(
           dataRef.current?.rows || [],
@@ -2400,7 +2402,7 @@ export default function WorkspaceApp({
       try {
         let result;
         try {
-          result = await api("/api/command", b);
+          result = await (options?.send ? options.send(b) : api("/api/command", b));
         } catch (e) {
           // A failed request without a response means the network is gone.
           if (isQueueable(b) && isTransient(e))
@@ -2679,6 +2681,8 @@ export default function WorkspaceApp({
       window.removeEventListener("focus", check);
     };
   }, [hasJournal, rollJournal]);
+  // Copies this tab was waiting for before a reload.
+  useEffect(() => resumeCopies(() => void refresh().catch(() => {})), [refresh]);
   // "Arbeitsbereich erstellen" from elsewhere (Settings → Arbeitsbereich →
   // Allgemein): the configurator opens over it.
   useEffect(() => {
@@ -2687,7 +2691,7 @@ export default function WorkspaceApp({
     return () => window.removeEventListener("flowplan:create-workspace", open);
   }, []);
   const act = useCallback(
-    async (b: Record<string, unknown>, retry?: () => void, options?: { refresh?: boolean }) => {
+    async (b: Record<string, unknown>, retry?: () => void, options?: Parameters<typeof mutate>[1]) => {
       try {
         return await mutate(b, options);
       } catch (e) {
@@ -5532,7 +5536,7 @@ export default function WorkspaceApp({
     setBulkBusy(true);
     const since = toastSerial();
     try {
-      const result = await act({
+      const command = {
         action: "pages.bulk",
         workspaceId: boot.workspace.id,
         operation,
@@ -5547,7 +5551,12 @@ export default function WorkspaceApp({
             : destination?.startsWith("space:")
             ? { spaceId: destination.slice(6) }
             : {}),
-      });
+      };
+      const result =
+        operation === "duplicate"
+          ? await import("./copy-run").then((m) => m.copyWithToast(command, act)).catch((error) => void notifyError(error))
+          : await act(command);
+      if ((result as { cancelled?: true } | null)?.cancelled) return;
       if (result && operation === "archive") {
         // Archived pages leave the tree (#806): the selection goes with them.
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };

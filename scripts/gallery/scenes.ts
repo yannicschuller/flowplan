@@ -2650,6 +2650,18 @@ async function recordValueFixture(ctx: SceneContext) {
     html: `<p>The bridge is ${value("status")} and opens on ${value("due")}. It costs ${value("cost")}, built by ${value("lead")}, checked by ${value("gone")}.</p>`,
   };
 }
+// A copy that takes longer: its job, somewhere in the middle.
+async function copyRunning(page: Page, action: string) {
+  await page.route(
+    (url) => url.pathname === "/api/command",
+    async (route) => {
+      if (route.request().postDataJSON()?.action !== action) return await route.fallback();
+      await route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } });
+    },
+  );
+  await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.21, step: { phase: "prepare", done: 312, total: 1240 }, cancellable: true } }));
+}
+
 async function editorWith(page: Page, ctx: SceneContext, html: string, title = "Draft") {
   const id = await ctx.fixture({ html, title });
   await ctx.open(`#page=${id}`);
@@ -5678,38 +5690,47 @@ const editorScenes: Scene[] = [
       },
     }),
   ),
-  {
-    id: "voice-note-to-text",
-    group: "Documents & editor",
-    // The recorder counts by the clock.
-    realTime: true,
-    title: "Voice note: being turned into text",
-    covers: ["lib/voice-text.ts", "lib/upload-placeholders.ts"],
-    steps: async (page, ctx) => {
-      // A microphone with a tone instead of a voice; the words never come.
-      await page.addInitScript(`navigator.mediaDevices.getUserMedia = async () => {
-        const audio = new AudioContext(), out = audio.createMediaStreamDestination(), tone = audio.createOscillator();
-        tone.connect(out);
-        tone.start();
-        return out.stream;
-      };`);
-      await page.route("**/api/transcribe", () => {});
-      const id = await ctx.fixture({ title: "Call with the printer", html: "<p>What we talked about:</p><p>The proofs arrive on Thursday.</p>" });
-      await withBootstrap(page, ctx, id, (boot) => ({ instance: { ...(boot.instance as object), transcription: true } }));
-      await caretAfter(page, "What we talked about:");
-      await page.keyboard.press("Enter");
-      await page.keyboard.type("/voice note");
-      await page.locator(".slash-menu").getByRole("option").first().waitFor();
-      await page.keyboard.press("Enter");
-      const recorder = page.getByRole("dialog", { name: "Voice note", exact: true });
-      await recorder.getByRole("button", { name: "Start recording" }).click();
-      await recorder.getByRole("timer").filter({ hasText: "00:02" }).waitFor();
-      await recorder.getByRole("button", { name: "Stop recording" }).click();
-      await recorder.getByRole("button", { name: "Insert", exact: true }).click();
-      await editor(page).getByRole("progressbar", { name: "Turning the voice note into text …" }).waitFor();
-      await ctx.settle();
-    },
-  },
+  ...(
+    [
+      ["voice-note-to-text", "Voice note: being turned into text"],
+      ["voice-note-failed", "Voice note: not turned into text"],
+    ] as const
+  ).map(
+    ([id, title]): Scene => ({
+      id,
+      group: "Documents & editor",
+      // The recorder counts by the clock.
+      realTime: true,
+      title,
+      covers: ["lib/voice-text.ts", "lib/upload-placeholders.ts"],
+      steps: async (page, ctx) => {
+        const fails = id === "voice-note-failed";
+        // A microphone with a tone instead of a voice; the words never come.
+        await page.addInitScript(`navigator.mediaDevices.getUserMedia = async () => {
+          const audio = new AudioContext(), out = audio.createMediaStreamDestination(), tone = audio.createOscillator();
+          tone.connect(out);
+          tone.start();
+          return out.stream;
+        };`);
+        await page.route("**/api/transcribe", (route) => (fails ? route.fulfill({ status: 503, json: { error: "Der Transkriptionsdienst ist gerade ausgelastet. Bitte versuche es später noch einmal." } }) : undefined));
+        const target = await ctx.fixture({ title: "Call with the printer", html: "<p>What we talked about:</p><p>The proofs arrive on Thursday.</p>" });
+        await withBootstrap(page, ctx, target, (boot) => ({ instance: { ...(boot.instance as object), transcription: true } }));
+        await caretAfter(page, "What we talked about:");
+        await page.keyboard.press("Enter");
+        await page.keyboard.type("/voice note");
+        await page.locator(".slash-menu").getByRole("option").first().waitFor();
+        await page.keyboard.press("Enter");
+        const recorder = page.getByRole("dialog", { name: "Voice note", exact: true });
+        await recorder.getByRole("button", { name: "Start recording" }).click();
+        await recorder.getByRole("timer").filter({ hasText: "00:02" }).waitFor();
+        await recorder.getByRole("button", { name: "Stop recording" }).click();
+        await recorder.getByRole("button", { name: "Insert", exact: true }).click();
+        if (fails) await editor(page).getByRole("button", { name: "Try again" }).waitFor();
+        else await editor(page).getByRole("progressbar", { name: "Turning the voice note into text …" }).waitFor();
+        await ctx.settle();
+      },
+    }),
+  ),
   // A query block just inserted: its settings open, a heading typed in
   // the one-line field (#1344).
   {
@@ -11264,18 +11285,19 @@ const dialogScenes: Scene[] = [
       await wizard.getByRole("button", { name: "Cancel import" }).waitFor();
     },
   },
-  // An archive being restored: the server's step with its bar and Cancel.
+  // An archive being restored: the files it is saving, with the share of the
+  // whole. Cancel is there until it starts to write.
   {
     id: "archive-restore-running",
     group: "Pages",
     title: "Import & export: an archive being restored",
     path: "#settings/data",
-    covers: ["components/restore-progress.tsx", "components/settings/user/data.tsx"],
+    covers: ["components/restore-progress.tsx", "components/import-running.tsx", "components/settings/user/data.tsx"],
     steps: async (page) => {
       await page.route("**/api/backup?*", (route) => route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } }));
-      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.42, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } }));
+      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.77, step: { phase: "files", done: 146, total: 312 }, cancellable: false } }));
       await page.locator('input[type=file][accept=".zip"]').last().setInputFiles({ name: "flowplan-archive.zip", mimeType: "application/zip", buffer: Buffer.from("PK") });
-      await button(page, "Cancel").scrollIntoViewIfNeeded();
+      await page.getByText("Saving file 146 of 312 … 77 %").first().scrollIntoViewIfNeeded();
     },
   },
   {
@@ -11759,23 +11781,35 @@ const dialogScenes: Scene[] = [
       await page.getByRole("status").filter({ hasText: "moved to the trash" }).waitFor();
     },
   },
-  // While a page is copied: the message with a spinner. The command is held
-  // here, no copy is made.
+  // While a page with many sub-pages is copied: the message with how far it
+  // is and Cancel. Both are answered here, no copy is made.
   {
     id: "duplicate-busy-toast",
     group: "Dialogs",
     title: "Toast: a page is being duplicated",
-    covers: ["components/toast.tsx", "components/busy-toast.ts", "components/duplicate-page.ts"],
+    covers: ["components/toast.tsx", "components/busy-toast.ts", "components/duplicate-page.ts", "components/copy-run.ts"],
     steps: async (page, ctx) => {
-      await page.route(
-        (url) => url.pathname === "/api/command",
-        async (route) => {
-          if (route.request().postDataJSON()?.action !== "page.duplicate") return await route.fallback();
-        },
-      );
+      await copyRunning(page, "page.duplicate");
       await editorWith(page, ctx, RICH_HTML, "Team handbook");
       await pageAction(page, "Duplicate");
-      await page.getByRole("status").filter({ hasText: "Duplicating …" }).waitFor();
+      await page.getByRole("status").filter({ hasText: "312 of 1,240 pages" }).waitFor();
+    },
+  },
+  {
+    id: "space-duplicate-running",
+    group: "Dialogs",
+    title: "Duplicate a space: how far it is",
+    path: "#home",
+    covers: ["components/copy-progress.tsx", "components/copy-run.ts", "components/space-manager.tsx"],
+    steps: async (page, ctx) => {
+      await copyRunning(page, "space.duplicate");
+      if (ctx.phone) await openDrawer(page);
+      await button(page, "Manage space Teamspace").click();
+      await page.getByRole("menuitem", { name: "Space settings …" }).click();
+      await waitDialog(page, "Space settings");
+      await button(page, "Duplicate space").click();
+      await button(page, "Create copy").click();
+      await page.getByText("312 of 1,240 pages").waitFor();
     },
   },
   // A record restored meanwhile: the others come back, the toast names why

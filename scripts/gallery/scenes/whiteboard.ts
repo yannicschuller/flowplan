@@ -594,7 +594,7 @@ export const whiteboardToolScenes: Scene[] = [
     id: "database-timeline-plan",
     group: "Databases",
     title: "Timeline with phases, links and a milestone",
-    covers: ["components/timeline-frame.tsx", "app/timeline.css"],
+    covers: ["components/timeline-frame.tsx", "components/timeline-hover.tsx", "app/timeline.css"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "database", title: "Shop relaunch" });
