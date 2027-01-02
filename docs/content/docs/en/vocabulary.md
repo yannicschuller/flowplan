@@ -50,7 +50,7 @@ The choice only changes where terms are marked. Who may read them is still up to
 
 ## See an explanation {since=0.17.0}
 
-Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it, and page links open in the same window. **Open record** takes you to the term. On read-only pages, <kbd>Tab</kbd> also reaches the first place of each term: <kbd>Enter</kbd> goes into the card, <kbd>Esc</kbd> closes it.
+Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it, and page links open in the same window. **Open record** takes you to the term. A link to the record, in a relation for example, shows the same card {since=0.18.0}. On read-only pages, <kbd>Tab</kbd> also reaches the first place of each term: <kbd>Enter</kbd> goes into the card, <kbd>Esc</kbd> closes it.
 
 ## Add a term from a text {since=0.17.0}
 

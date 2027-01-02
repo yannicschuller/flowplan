@@ -2708,7 +2708,8 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
   await page.route("**/api/bootstrap?*", async (route) => {
     const headers = { ...route.request().headers() };
     delete headers["if-none-match"];
-    const response = await route.fetch({ headers });
+    // The whole page list, not what changed in it (lib/page-list.ts).
+    const response = await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
     if (!response.ok()) return route.fulfill({ response });
     const boot = (await response.json()) as Boot;
     await route.fulfill({ response, json: { ...boot, ...(typeof patch === "function" ? patch(boot) : patch) } });
@@ -5990,6 +5991,57 @@ const editorScenes: Scene[] = [
       await editorWith(page, ctx, `<p>Everything else is in the <a href="/#page=${ctx.ids.documentId}">Project brief</a>.</p><p>End</p>`);
       await editor(page).getByText("Project brief").hover();
       await page.locator(".link-preview").waitFor();
+    },
+  },
+  {
+    // #2145: the option's chip in the headings of groups and sub-groups.
+    id: "database-group-chips",
+    group: "Databases",
+    title: "Grouped table: the option's colour in the headings",
+    covers: ["components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Town plan" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Place", type: "text" },
+          { id: "area", name: "Area", type: "select", options: ["Harbour", "Old town"], optionColors: { Harbour: "blue", "Old town": "orange" } },
+          { id: "state", name: "State", type: "select", options: ["Open", "Closed"], optionColors: { Open: "green", Closed: "red" } },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true, groupBy: "area", subGroupBy: "state" }],
+      });
+      for (const cells of [
+        { title: "Lighthouse", area: "Harbour", state: "Open" },
+        { title: "Fish market", area: "Harbour", state: "Closed" },
+        { title: "Clock tower", area: "Old town", state: "Open" },
+        { title: "Bridge" },
+      ])
+        await ctx.command({ action: "row.create", pageId: db, cells });
+      await ctx.open(`#page=${db}`);
+      // Phones show the records as cards, below the first level's headings.
+      await page.locator(".database-subgroup-header .tag, .phone-group-head .tag").first().waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    // #2146: a link to a term's record explains it, not its database.
+    id: "vocabulary-record-link",
+    group: "Documents & editor",
+    title: "A link to a vocabulary's record, with the explanation",
+    covers: ["components/vocabulary-host.tsx", "components/link-preview.tsx"],
+    devices: ["desktop"],
+    steps: async (page, ctx) => {
+      const db = await glossary(ctx);
+      const { rows } = (await (await ctx.api.get(`/api/pages/${db}`)).json()) as { rows: { id: string; cells: Record<string, unknown> }[] };
+      const term = rows.find((r) => r.cells.title === "SLA")!;
+      await editorWith(page, ctx, `<p>Read this first: <a href="/#page=${db}&row=${term.id}">SLA</a></p><p>End</p>`);
+      // The terms are there once the plain word is marked.
+      await editor(page).locator(`a[href*="${term.id}"]`).hover();
+      await page.locator(".vocabulary-preview").getByText("What we promise customers").waitFor();
+      await ctx.settle();
     },
   },
   {

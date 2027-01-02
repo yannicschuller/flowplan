@@ -5192,6 +5192,17 @@ function DatabaseViewBody({
       path.map((g, i) => [levels[i]!.id, groupCellValue(levels[i]!, g.value)]),
     );
   }
+  // A group's name in its header: of a select or multi-select the option's
+  // chip, as a board's columns have it (#2145), else plain text.
+  function groupName(field: Field | undefined, group: DatabaseGroup) {
+    const chip = !group.missing && group.value !== null && (field?.type === "select" || field?.type === "multiselect");
+    return (
+      <span className={group.missing ? "group-missing" : chip ? chipClass(field, group.label) : undefined} {...(chip ? optionData(field, group.label) : {})}>
+        {chip && isTagField(field) && <TagSymbol icon={tagByName(tagOptions.tags, group.label).icon} />}
+        {group.label}
+      </span>
+    );
+  }
   function deepHeader(path: DatabaseGroup[], closed: boolean) {
     const g = path.at(-1)!,
       where = path
@@ -5226,9 +5237,9 @@ function DatabaseViewBody({
             size={13}
             style={{ transform: closed ? undefined : "rotate(90deg)" }}
           />
-          <span className={g.missing ? "group-missing" : undefined}>{g.label}</span>
-          <span className="muted">{g.rows.length}</span>
+          {groupName(deeperFields[level - 3], g)}
         </button>
+        <span className="muted group-count">{g.rows.length}</span>
         <span className="group-summary">{summaries(g.rows)}</span>
         {canCreate && (
           <button
@@ -5338,9 +5349,9 @@ function DatabaseViewBody({
             size={14}
             style={{ transform: closed ? undefined : "rotate(90deg)" }}
           />
-          <span className={sub.missing ? "group-missing" : undefined}>{sub.label}</span>
-          <span className="muted">{sub.rows.length}</span>
+          {groupName(subField, sub)}
         </button>
+        <span className="muted group-count">{sub.rows.length}</span>
         <span className="group-summary">{summaries(sub.rows)}</span>
         {canSubEdit && (
           <button
@@ -5360,8 +5371,6 @@ function DatabaseViewBody({
     );
   }
   function groupHeader(group: DatabaseGroup) {
-    // A gallery's groups carry their option's chip, as a board's columns do.
-    const chip = view.type === "gallery" && !group.missing && group.value !== null && (groupField?.type === "select" || groupField?.type === "multiselect");
     return (
       <div
         className="database-group-header"
@@ -5412,19 +5421,7 @@ function DatabaseViewBody({
               transform: collapsed(group.key) ? undefined : "rotate(90deg)",
             }}
           />
-          <span
-            className={
-              group.missing
-                ? "group-missing"
-                : chip
-                  ? chipClass(groupField, group.label)
-                  : undefined
-            }
-            {...(chip ? optionData(groupField, group.label) : {})}
-          >
-            {chip && isTagField(groupField!) && <TagSymbol icon={tagByName(tagOptions.tags, group.label).icon} />}
-            {group.label}
-          </span>
+          {groupName(groupField, group)}
         </button>
         <span className="muted group-count">{group.rows.length}</span>
         <span className="group-summary">{summaries(group.rows)}</span>

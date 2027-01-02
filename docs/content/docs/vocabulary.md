@@ -50,7 +50,7 @@ Die Wahl ändert nur, wo markiert wird. Wer die Begriffe lesen darf, regeln weit
 
 ## Erklärung ansehen {since=0.17.0}
 
-Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken, Seitenlinks öffnen im selben Fenster. **Eintrag öffnen** führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit <kbd>Tab</kbd>: <kbd>Enter</kbd> springt in die Karte, <kbd>Esc</kbd> schließt sie.
+Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken, Seitenlinks öffnen im selben Fenster. **Eintrag öffnen** führt zum Begriff. Ein Link auf den Eintrag, etwa in einer Verknüpfung, zeigt dieselbe Karte {since=0.18.0}. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit <kbd>Tab</kbd>: <kbd>Enter</kbd> springt in die Karte, <kbd>Esc</kbd> schließt sie.
 
 ## Begriff aus einem Text aufnehmen {since=0.17.0}
 
