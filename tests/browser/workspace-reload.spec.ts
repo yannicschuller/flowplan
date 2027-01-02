@@ -52,7 +52,8 @@ test("a place opened before the app is ready stays open", async ({ page }) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const target = boot.pages.find((p: { kind: string }) => p.kind === "document") as { id: string; title: string };
+  // The list holds the trash as well: what other specs deleted.
+  const target = boot.pages.find((p: { kind: string; deleted_at: string | null }) => p.kind === "document" && !p.deleted_at) as { id: string; title: string };
   await page.addInitScript((id) => {
     const replace = history.replaceState;
     history.replaceState = function (state, title, url) {
