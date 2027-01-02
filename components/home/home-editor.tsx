@@ -1022,7 +1022,7 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, properties, onClos
       break;
   }
   return (
-    <Modal sheet open title={t(`${defaultName} einstellen`, `${defaultName} settings`)} onClose={onClose} className="home-settings">
+    <Modal sheet open title={t(`„${defaultName}“ einstellen`, `“${defaultName}” settings`)} onClose={onClose} className="home-settings">
       <form
         onSubmit={(e) => {
           e.preventDefault();

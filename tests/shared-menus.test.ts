@@ -110,7 +110,7 @@ test("a notebook's sheet has about eight entries, the rarer ones under “Mehr�
   const member: SheetActions = { ...guest, bookmark: run, rename: run, chapter: run, link: run, pdfBefore: run, pdfAfter: run, paper: run, transfer: run };
   const menu = sheetMenuItems(de, member);
   assert.deepEqual(labels(menu), ["Als Lesezeichen", "Umbenennen …", "Neues Blatt danach", "Duplizieren", "Nach oben", "Nach unten", "Mehr", "Löschen"]);
-  assert.deepEqual(level(menu, "Mehr"), ["Seite als Kapitel markieren …", "Link einfügen …", "PDF davor einfügen …", "PDF danach einfügen …", "Papier ändern …", "In anderes Notizbuch …"]);
+  assert.deepEqual(level(menu, "Mehr"), ["Blatt als Kapitel markieren …", "Link einfügen …", "PDF davor einfügen …", "PDF danach einfügen …", "Papier ändern …", "In anderes Notizbuch …"]);
   binLast(menu, "member");
   assert.equal(labels(sheetMenuItems(en, { ...member, bookmarked: true }))[0], "Remove bookmark");
   // A page of a PDF has no paper of its own, a guest nothing rarer at all.

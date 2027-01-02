@@ -52,7 +52,7 @@ test("customize the start page and tick off a task from it", async ({ page }, in
 
   // Configure it: the open records of a database view.
   await page.getByRole("button", { name: "Meine Aufgaben einstellen" }).click();
-  const settings = page.getByRole("dialog", { name: "Meine Aufgaben einstellen" });
+  const settings = page.getByRole("dialog", { name: "„Meine Aufgaben“ einstellen" });
   await settings.getByRole("radio", { name: "Ansicht einer Datenbank" }).check();
   await settings.getByRole("combobox", { name: "Datenbank" }).selectOption(database.id);
   await expect(settings.getByRole("combobox", { name: "Ansicht" })).toBeVisible();

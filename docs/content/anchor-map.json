@@ -124,7 +124,8 @@
 ["auswaehlen-mit-dem-lasso","selecting-with-the-lasso","notebook-tools","auswaehlen-mit-dem-lasso","selecting-with-the-lasso"],
 ["handschrift-in-text-umwandeln","converting-handwriting-to-text","notebook-tools","handschrift-in-text-umwandeln","converting-handwriting-to-text"],
 ["bilder-sticker-und-eigene-papiervorlagen","pictures-stickers-and-own-paper-templates","notebook-tools","bilder-sticker-und-eigene-papiervorlagen","pictures-stickers-and-own-paper-templates"],
-["audio-aufnehmen","recording-audio","notebook-tools","audio-aufnehmen","recording-audio"]],"offline-and-apps":[
+["audio-aufnehmen","recording-audio","notebook-tools","audio-aufnehmen","recording-audio"],
+["seitenuebersicht","page-overview","notebooks","blattuebersicht","sheet-overview"]],"offline-and-apps":[
 ["desktop-app-fuer-macos-windows-und-linux","desktop-app-for-macos-windows-and-linux","desktop-app","",""],
 ["mehrere-instanzen-profile","several-instances-profiles","desktop-app","mehrere-instanzen-profile","several-instances-profiles"],
 ["mitteilungen-in-der-desktop-app","notifications-in-the-desktop-app","desktop-app","benachrichtigungen-in-der-desktop-app","notifications-in-the-desktop-app"],

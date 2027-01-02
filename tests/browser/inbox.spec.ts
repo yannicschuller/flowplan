@@ -174,8 +174,15 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   await inbox.getByRole("button", { name: "Ältere laden" }).click();
   await expect(inbox.getByText(`Alt 119 ${tag}`)).toBeVisible();
   await expect(inbox.getByRole("button", { name: "Ältere laden" })).toHaveCount(0);
-  // The badge counts every unread one, also beyond the first page.
-  if (testInfo.project.name === "desktop") await expect(page.locator(".main-nav .inbox-unread")).toHaveText("120");
+  // The badge counts every unread one, also beyond the first page. (The 120
+  // older ones, and what the shared account got meanwhile, such as a sign-in.)
+  if (testInfo.project.name === "desktop") {
+    const now = database();
+    const unread = () => (now.prepare("SELECT count(*) AS n FROM notifications WHERE user_id=? AND read_at IS NULL").get(boot.user.id) as { n: number }).n;
+    expect(unread()).toBeGreaterThanOrEqual(120);
+    await expect.poll(async () => (await page.locator(".main-nav .inbox-unread").textContent()) === String(unread())).toBe(true);
+    now.close();
+  }
   expect(errors).toEqual([]);
 });
 

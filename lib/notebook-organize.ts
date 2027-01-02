@@ -262,7 +262,7 @@ export async function organizeCommand(user: Identity, page: Page, action: string
     }
     case "notebook.outline.add": {
       // A heading (lasso "Als Überschrift ins Inhaltsverzeichnis") or a
-      // chapter ("Seite als Kapitel markieren"), placed in sheet order.
+      // chapter ("Blatt als Kapitel markieren"), placed in sheet order.
       const [sid] = await requireSheets(page.id, [sheetId.parse(b.sheetId)]);
       const title = cleanTitle(z.string().max(5000).parse(b.title), OUTLINE_TITLE_MAX);
       if (!title) throw new HttpError(400, "Bitte einen Titel angeben.");

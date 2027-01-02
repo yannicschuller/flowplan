@@ -60,15 +60,15 @@ test("a click on a sheet's picture opens or selects the sheet", async ({ page },
   expect(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)).toBe(true);
 
   const controls = page.getByRole("toolbar", { name: "Notizbuch" });
-  const strip = page.getByRole("navigation", { name: "Seitenübersicht" });
-  if (!(await strip.isVisible())) await controls.getByRole("button", { name: "Seitenübersicht" }).click();
+  const strip = page.getByRole("navigation", { name: "Blattübersicht" });
+  if (!(await strip.isVisible())) await controls.getByRole("button", { name: "Blattübersicht" }).click();
   // Held a moment, as a hand does.
   const picture = { position: { x: 50, y: 50 }, delay: 80 };
   await strip.locator(".notebook-thumb").nth(1).click(picture);
   await expect(controls.getByText("Blatt 2 von 5")).toBeVisible();
 
   await page.getByRole("button", { name: "Alle Blätter und Inhalt" }).click();
-  const overview = page.getByRole("dialog", { name: "Seitenübersicht" });
+  const overview = page.getByRole("dialog", { name: "Blattübersicht" });
   await overview.locator('.notebook-cell[data-index="3"]').click(picture);
   await expect(overview).toHaveCount(0);
   await expect(controls.getByText("Blatt 4 von 5")).toBeVisible();

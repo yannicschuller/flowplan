@@ -311,7 +311,7 @@ test("notebook: the arrow keys go along a bar that has the focus, and move what 
 
   // The overview's bar for chosen sheets.
   await page.getByRole("button", { name: "Alle Blätter und Inhalt" }).press("Enter");
-  const overview = page.getByRole("dialog", { name: "Seitenübersicht" });
+  const overview = page.getByRole("dialog", { name: "Blattübersicht" });
   await overview.getByRole("button", { name: "Auswählen" }).press("Enter");
   const chosen = overview.getByRole("toolbar", { name: "Auswahl" });
   await chosen.getByRole("button", { name: "Alle", exact: true }).press("Enter");
@@ -339,7 +339,7 @@ test("notebook: the overview's tools are in the Tab order, the menu key opens a 
   await page.goto(`/#page=${id}`);
   await expect(page.locator(".notebook-sheet")).toHaveCount(2, { timeout: 30_000 });
   await page.getByRole("button", { name: "Alle Blätter und Inhalt" }).click();
-  const overview = page.getByRole("dialog", { name: "Seitenübersicht" });
+  const overview = page.getByRole("dialog", { name: "Blattübersicht" });
   const first = overview.locator('.notebook-cell[data-index="0"]');
   await first.locator(".notebook-cell-open").focus();
   await expect(first.locator(".notebook-cell-mark")).toHaveAttribute("tabindex", "0");

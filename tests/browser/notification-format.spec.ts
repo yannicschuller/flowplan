@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { reachOf } from "./hit-reach";
 import { menuLevel } from "./page-top-bar";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -69,8 +70,9 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA busy_timeout=5000;");
   const mia = randomUUID();
-  // The projects share the demo workspace: a name of its own each.
-  const name = info.project.name === "mobile" ? "Mia Moll" : "Mia Dahl";
+  // The demo workspace is shared, with other specs (they have a Mia as well)
+  // and with other runs of this one: a name of its own each time.
+  const name = `Mia ${info.project.name === "mobile" ? "Moll" : "Dahl"}${String(Date.now()).slice(-6)}`;
   db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(mia, `mia:${mia}`, name, `${mia}@example.test`, Date.now());
   db.prepare("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')").run(boot.workspace.id, mia);
   db.close();
@@ -90,8 +92,8 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
   const message = dialog.getByRole("textbox", { name: "Nachricht", exact: true });
   await message.click();
   await page.keyboard.type("Bitte Handbuch lesen, ");
-  // "@Mia D" opens the list of members; Enter takes Mia.
-  await page.keyboard.type(`@${name.slice(0, 5)}`);
+  // "@Mia Dahl12345" opens the list of members; Enter takes her.
+  await page.keyboard.type(`@${name.slice(0, -1)}`);
   const list = dialog.getByRole("listbox", { name: "Mitglieder" });
   await expect(list.getByRole("option", { name: new RegExp(name) }).first()).toBeVisible();
   await press(page, "Enter");
@@ -139,8 +141,13 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
   // No style attributes from the text (KaTeX's own markup sizes itself, as in documents).
   expect(await entry.locator("[style]:not(.katex, .katex *)").count()).toBe(0);
   await shots(page, page.locator(".notification-item").first(), "inbox", info.project.name);
-  // The arrow opens the record.
-  await entry.getByRole("button", { name: /^Öffnen:/ }).click();
+  // The arrow opens the record; on the phone a finger hits it in 44 × 44 px.
+  const arrow = entry.getByRole("button", { name: /^Öffnen:/ });
+  if (info.project.name === "mobile") {
+    const { width, height } = await arrow.evaluate(reachOf);
+    expect(Math.min(width, height), `the arrow is hit in ${width} × ${height} px`).toBeGreaterThanOrEqual(44);
+  }
+  await arrow.click();
   await expect(page).toHaveURL(new RegExp(`page=${base.id}`));
 
   expect(errors).toEqual([]);
