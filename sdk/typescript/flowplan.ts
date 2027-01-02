@@ -641,6 +641,12 @@ export type Field = {
   options?: string[];
   tagOptions?: boolean;
   optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
+  /** Since 0.18.0 (#2144), select and multiselect with options of their own: named sections of the options, in order. An option is in one section at most; `options` stays the list of all options and decides the order within a section, and the server sorts it section by section, options without a section last. Names are unique (letter case aside): two of the same become one; options the property does not have are dropped. Left out: the stored sections stay; `[]` removes them, not the options. A filter takes a whole section with the value `@section:<id>` (`eq`, `neq`, `any_of`, `none_of`, `all_of`). */
+  optionSections?: {
+    id: string;
+    name: string;
+    options: string[];
+  }[];
   formula?: string;
   relationPage?: string;
   /** Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before. */
@@ -5396,6 +5402,12 @@ export type CommandDatabaseUpdate = {
     options?: string[];
     tagOptions?: boolean;
     optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
+    /** Since 0.18.0 (#2144), select and multiselect with options of their own: named sections of the options, in order. An option is in one section at most; `options` stays the list of all options and decides the order within a section, and the server sorts it section by section, options without a section last. Names are unique (letter case aside): two of the same become one; options the property does not have are dropped. Left out: the stored sections stay; `[]` removes them, not the options. A filter takes a whole section with the value `@section:<id>` (`eq`, `neq`, `any_of`, `none_of`, `all_of`). */
+    optionSections?: {
+      id: string;
+      name: string;
+      options: string[];
+    }[];
     formula?: string;
     relationPage?: string;
     /** Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before. */

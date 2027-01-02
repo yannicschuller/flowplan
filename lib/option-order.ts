@@ -91,22 +91,3 @@ export function compareOptionValues(
   const n = compareOptionKeys(ka, kb);
   return direction === "asc" ? n : -n;
 }
-
-// The options with the one at `from` moved to `to` (an index of the
-// result); null when nothing moves. For the property editor (#1105):
-// dragging an option or Alt + arrow key.
-export function moveOption(options: readonly string[], from: number, to: number): string[] | null {
-  if (from < 0 || from >= options.length) return null;
-  const target = Math.max(0, Math.min(options.length - 1, to));
-  if (target === from) return null;
-  const next = options.filter((_, i) => i !== from);
-  next.splice(target, 0, options[from]);
-  return next;
-}
-
-// Where a drop before or after the option at `over` puts the option at
-// `from` (an index of the result of moveOption).
-export function dropIndex(from: number, over: number, place: "before" | "after"): number {
-  const at = over + (place === "after" ? 1 : 0);
-  return at > from ? at - 1 : at;
-}

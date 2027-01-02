@@ -10,6 +10,7 @@ import { studyViewSchema } from "./study-schema";
 import { filterSchema, filterGroupSchema } from "./database-filters";
 import { z } from "zod";
 import { OPTION_COLORS } from "./option-colors";
+import { MAX_OPTION_SECTIONS, MAX_SECTION_NAME } from "./option-sections";
 import { LINK_DISPLAYS } from "./cell-links";
 import { MAX_ORDERED_ROWS } from "./row-order";
 import { LIST_TITLE_MAX, LIST_TITLE_MIN } from "./list-title-width";
@@ -73,6 +74,14 @@ export const field = z.object({
     .record(z.string().max(100), z.enum(OPTION_COLORS))
     .refine((colors) => Object.keys(colors).length <= 1000)
     .optional(),
+  // Named sections of the options (#2144, lib/option-sections.ts).
+  optionSections: z
+    .array(z.object({ id: z.string().min(1).max(100), name: z.string().max(MAX_SECTION_NAME), options: z.array(z.string().max(100)).max(1000) }))
+    .max(MAX_OPTION_SECTIONS)
+    .optional()
+    .describe(
+      "Since 0.18.0 (#2144), select and multiselect with options of their own: named sections of the options, in order. An option is in one section at most; `options` stays the list of all options and decides the order within a section, and the server sorts it section by section, options without a section last. Names are unique (letter case aside): two of the same become one; options the property does not have are dropped. Left out: the stored sections stay; `[]` removes them, not the options. A filter takes a whole section with the value `@section:<id>` (`eq`, `neq`, `any_of`, `none_of`, `all_of`).",
+    ),
   formula: z.string().max(2000).optional(),
   relationPage: z.string().optional(),
   // "Filter beim Auswählen" (#1709, lib/relation-default-filter.ts).

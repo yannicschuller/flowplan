@@ -401,6 +401,8 @@ const fieldInfo = (f: Field, _: number, fields: Field[]) => ({
   ...(f.options?.length ? { options: f.options } : {}),
   // Colours of the options (#242).
   ...(f.optionColors && Object.keys(f.optionColors).length ? { optionColors: f.optionColors } : {}),
+  // Their sections (#2144); a filter takes one as "@section:<id>".
+  ...(f.optionSections?.length ? { optionSections: f.optionSections } : {}),
   // The workspace's tags are the options; a new name creates a tag (#79).
   ...(f.tagOptions ? { tagOptions: true } : {}),
   // A date without time (#327): only YYYY-MM-DD; a time is refused.

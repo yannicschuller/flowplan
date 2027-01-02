@@ -1,5 +1,6 @@
 "use client";
 import { singleKeyOff } from "@/lib/keymap";
+import { OptionChecks, OptionItems } from "./option-groups";
 import { choiceChipClass, optionColor } from "@/lib/option-colors";
 import { useT } from "./i18n";
 import { focusKeys, tabStop } from "./choice-keys";
@@ -418,10 +419,6 @@ function CellInputBody({
       />
     );
   if (["select", "person"].includes(f.type)) {
-    const options =
-      f.type === "person"
-        ? members.map((u) => ({ id: u.id, name: u.name }))
-        : (f.options || []).map((s) => ({ id: s, name: s }));
     return (
       <Select
         aria-label={f.name}
@@ -431,11 +428,15 @@ function CellInputBody({
         onChange={(e) => onChange(e.target.value)}
       >
         {!keep && <option value="">{t("Auswählen …", "Select …")}</option>}
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
+        {f.type === "person" ? (
+          members.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name}
+            </option>
+          ))
+        ) : (
+          <OptionItems field={f} />
+        )}
       </Select>
     );
   }
@@ -445,26 +446,29 @@ function CellInputBody({
   if (f.type === "multiselect")
     return (
       <div className="multi-options">
-        {(f.options || []).map((o) => (
-          <label className="checkbox-label" key={o}>
-            <input
-              type="checkbox"
-              disabled={disabled}
-              checked={Array.isArray(value) && value.includes(o)}
-              onChange={(e) =>
-                onChange(
-                  e.target.checked
-                    ? [...(Array.isArray(value) ? value : []), o]
-                    : (Array.isArray(value) ? value : []).filter(
-                        (s) => s !== o,
-                      ),
-                )
-              }
-            />
-            {/* A coloured option as its chip (#242). */}
-            {optionColor(f, o) ? <span className={choiceChipClass(f, o)}>{o}</span> : o}
-          </label>
-        ))}
+        <OptionChecks
+          field={f}
+          item={(o) => (
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                disabled={disabled}
+                checked={Array.isArray(value) && value.includes(o)}
+                onChange={(e) =>
+                  onChange(
+                    e.target.checked
+                      ? [...(Array.isArray(value) ? value : []), o]
+                      : (Array.isArray(value) ? value : []).filter(
+                          (s) => s !== o,
+                        ),
+                  )
+                }
+              />
+              {/* A coloured option as its chip (#242). */}
+              {optionColor(f, o) ? <span className={choiceChipClass(f, o)}>{o}</span> : o}
+            </label>
+          )}
+        />
       </div>
     );
   // Aliases: other names, separated by commas.

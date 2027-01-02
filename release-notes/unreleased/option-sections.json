@@ -1,0 +1,11 @@
+{
+  "section": "features",
+  "de": "Optionen einer Auswahl oder Mehrfachauswahl lassen sich in benannte Abschnitte gliedern, etwa „Offen“, „In Arbeit“, „Fertig“. Ein Filter nimmt einen ganzen Abschnitt, auch mit später ergänzten Optionen.",
+  "en": "Options of a select or multi-select can be sorted into named sections, such as “To-do”, “In progress” and “Complete”. A filter takes a whole section, including options added later.",
+  "fr": "Les options d’une sélection simple ou multiple peuvent être classées en sections nommées, par exemple « À faire », « En cours » et « Terminé ». Un filtre accepte une section entière, y compris les options ajoutées plus tard.",
+  "zh": "单选或多选属性的选项可以归入有名称的分区，例如“待办”、“进行中”和“完成”。筛选可以直接选择整个分区，之后添加的选项也会包含在内。",
+  "issues": [
+    2144,
+    1953
+  ]
+}

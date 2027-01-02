@@ -80,25 +80,29 @@ In a property's settings, switch on **Required – Cannot be empty**. It's avail
 Click a select or multi-select cell in the table – or the value in a record or the feed – and the list of options opens with a search field.
 
 - **Typing filters:** case and accents do not matter (“cafe” finds “Café”); options starting with what you typed come first. Arrow keys move, <kbd>Enter</kbd> picks, <kbd>Esc</kbd> closes without a change.
-- **New option:** if what you typed does not exist yet, the list shows **Create “…”** – <kbd>Enter</kbd> or a tap adds the option to the property and sets it on the record right away.
-- **Multi-select:** the list stays open after each pick so you can look for the next option. <kbd>Esc</kbd> closes.
-- **Deselecting:** what is chosen shows as chips above the search field. ✕ on a chip removes the value. With the keyboard, <kbd>Backspace</kbd> in the empty search field removes the last one; <kbd>←</kbd> and <kbd>→</kbd> move between the chips, <kbd>Delete</kbd> removes the one you are on. It can be undone.
-- **Who can create:** only people who may change the database's properties. Everyone else who edits records (for example in a [linked database](/views#linked-databases)) only finds existing options; readers change nothing.
-- An option that exists in another spelling (“done” next to “Done”) is not created twice. Options are at most 100 characters long.
+- **New option:** if what you typed does not exist yet, the list shows **Create “…”** – <kbd>Enter</kbd> or a tap adds the option and sets it on the record.
+- **Multi-select:** the list stays open after each pick. <kbd>Esc</kbd> closes.
+- **Deselecting:** what is chosen shows as chips above the search field. ✕ on a chip removes the value. <kbd>Backspace</kbd> in the empty search field removes the last one; <kbd>←</kbd> and <kbd>→</kbd> move between the chips, <kbd>Delete</kbd> removes the one you are on. It can be undone.
+- **Who can create:** only people who may change the database's properties. Others who edit records (for example in a [linked database](/views#linked-databases)) only find existing options; readers change nothing.
+- An option in another spelling (“done”, “Done”) is not created twice. Options have at most 100 characters.
 - **From text:** {since=0.16.0} a text property turned into a select brings its values as options.
 
 ### Option colours
 
-Every option of a select or multi-select can have its own colour, the same nine as [tags](/page-tags). The colour shows wherever the value appears: table, board columns, list, gallery, feed, groups, filters, in the record, in forms (multi-selects) and on published pages.
+Every option can have its own colour, the same nine as [tags](/page-tags). It shows wherever the value appears: table, board, list, gallery, feed, groups, filters, record, forms (multi-selects) and published pages.
 
-- **Changing it:** in the property's settings (click the column header), every option is listed as a chip below the options – click one to pick its colour. Faster, on the value itself: right-click a chip in the table or the header of a board column and choose a colour. **Undo** in the notice brings the old colour back.
-- **New options** get the next free colour in turn by themselves – whether you type them in the settings, add a board column, [create them while picking](#finding-and-creating-options) or they come in through an import, the API, a template or AI; “Done”, “In progress”, “High” and “Medium” stay green, blue, red and yellow. {since=0.13.2} A renamed option keeps its colour.
+- **Changing it:** in the property's settings (click the column header), every option is a chip – click one to pick its colour. Faster: right-click a chip in the table or the header of a board column. **Undo** in the notice brings the old colour back.
+- **New options** get the next free colour – whether you type them in the settings, add a board column, [create them while picking](#finding-and-creating-options) or they come in through an import, the API, a template or AI; “Done”, “In progress”, “High” and “Medium” stay green, blue, red and yellow. {since=0.13.2} A renamed option keeps its colour.
 - **Order:** {since=0.14.3} drag an option's handle or press <kbd>Alt</kbd>+arrows; board columns and sorting follow.
-- **Assign colours automatically** colours all options of the property in turn at once (replacing the colours set so far). **Undo** next to it or closing without saving discards it, **Save** keeps it.
+- **Assign colours automatically** colours all options in turn, replacing the colours set so far. **Undo** or closing without saving discards it.
 - **Existing databases:** options without a colour got one once – their [timeline](/timeline) colour if still free. {since=0.13.2}
-- **Import:** Notion's HTML export brings the options' colours along (Notion's brown becomes orange, “default” grey), as does AFFiNE; CSV, Markdown, Jira and Trello get colours in turn. When records are moved or copied to another database, new options take their colour along. The CSV export has no colours.
+- **Import:** Notion's HTML export brings the options' colours along (Notion's brown becomes orange, “default” grey), as does AFFiNE; CSV, Markdown, Jira and Trello get colours in turn. Records moved or copied to another database take their options' colours along. The CSV export has no colours.
 - **API and MCP:** `database.update` accepts and returns `optionColors`, e.g. `{"Open": "blue"}`. Without `optionColors` the stored colours stay; `{}` removes them.
 - A multi-select with the workspace's tags ([below](#multi-select-with-the-workspace-tags)) shows the tags' colours.
+
+### Sections {since=0.18.0}
+
+**Add section** below the options sorts them, e.g. into “To-do” and “Complete”. Drag options in or choose **Section** in their menu; removing one keeps its options. Pickers show the names as headings, and a [filter](/databases#filter-sort-group) takes a whole section, including options added later. A Notion status brings its groups along (connection). API: `optionSections`, in filters `@section:<id>`.
 
 ### Formatted text
 

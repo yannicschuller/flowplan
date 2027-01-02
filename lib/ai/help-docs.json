@@ -4978,11 +4978,11 @@
    "paragraphs": [
     "Klickst du in der Tabelle auf eine Zelle einer Auswahl oder Mehrfachauswahl – oder im Eintrag und im Feed auf den Wert –, öffnet sich die Liste der Optionen mit einem Suchfeld.",
     "– Tippen filtert: Groß- und Kleinschreibung und Akzente zählen nicht („cafe“ findet „Café“); Optionen, die mit dem Getippten beginnen, stehen oben. Mit den Pfeiltasten wählst du aus, Enter übernimmt, Esc schließt ohne Änderung.",
-    "– Neue Option: Gibt es das Getippte noch nicht, steht in der Liste „…“ erstellen – Enter oder ein Tipp darauf legt die Option in der Eigenschaft an (mit der nächsten Farbe der Reihe, wie in den Einstellungen) und setzt sie gleich im Eintrag. Den Umweg über die Spaltenüberschrift brauchst du dafür nicht mehr.",
-    "– Mehrfachauswahl: Die Liste bleibt nach jeder Wahl offen, damit du gleich die nächste Option suchen kannst. Esc schließt.",
+    "– Neue Option: Gibt es das Getippte noch nicht, steht in der Liste „…“ erstellen – Enter oder ein Tipp darauf legt die Option an (mit der nächsten Farbe der Reihe) und setzt sie gleich im Eintrag.",
+    "– Mehrfachauswahl: Die Liste bleibt nach jeder Wahl offen. Esc schließt.",
     "– Abwählen: Was gewählt ist, steht als Chips über dem Suchfeld. ✕ am Chip entfernt den Wert. Mit der Tastatur entfernt Rückschritt im leeren Suchfeld den letzten; ← und → wechseln zwischen den Chips, Entf entfernt den, auf dem du stehst. Das lässt sich rückgängig machen.",
-    "– Wer darf erstellen: Nur wer die Eigenschaften der Datenbank ändern darf. Alle anderen, die Einträge bearbeiten (etwa in einer verknüpften Datenbank), finden nur vorhandene Optionen; Leser ändern nichts.",
-    "– Eine Option, die es in anderer Schreibweise schon gibt („erledigt“ neben „Erledigt“), wird nicht doppelt angelegt – die vorhandene wird gewählt. Optionen sind höchstens 100 Zeichen lang.",
+    "– Wer darf erstellen: Nur wer die Eigenschaften der Datenbank ändern darf. Wer sonst Einträge bearbeitet (etwa in einer verknüpften Datenbank), findet nur vorhandene Optionen; Leser ändern nichts.",
+    "– Eine Option, die es in anderer Schreibweise schon gibt („erledigt“ neben „Erledigt“), wird nicht doppelt angelegt. Optionen sind höchstens 100 Zeichen lang.",
     "– Aus Text: {since=0.16.0} Wird eine Text-Eigenschaft zur Auswahl oder Mehrfachauswahl, werden ihre Werte zu Optionen – schon vor dem Speichern im Feld Optionen sichtbar, höchstens 1000 (die häufigsten); eine Mehrfachauswahl teilt an Kommas."
    ]
   },
@@ -4993,14 +4993,23 @@
    "anchor": "farben-der-optionen",
    "paragraphs": [
     "Jede Option einer Auswahl oder Mehrfachauswahl kann ihre eigene Farbe haben, dieselben neun wie bei den Tags. Die Farbe zeigt sich überall, wo der Wert steht: Tabelle, Board-Spalten, Liste, Galerie, Feed, Gruppen, Filter, im Eintrag, bei Mehrfachauswahlen in Formularen und auf veröffentlichten Seiten.",
-    "– Ändern: In den Einstellungen der Eigenschaft (Klick auf die Spaltenüberschrift) steht unter den Optionen jede Option als Chip – ein Klick darauf öffnet die Farben. Schneller geht es am Wert selbst: Rechtsklick auf einen Chip in der Tabelle oder auf die Überschrift einer Board-Spalte, Farbe wählen. Das wird sofort gespeichert; Rückgängig im Hinweis stellt die alte Farbe wieder her.",
-    "– Neue Optionen bekommen von selbst die nächste Farbe der Reihe, die in der Eigenschaft noch frei ist – ob du sie in den Einstellungen tippst, auf dem Board eine Spalte anlegst, beim Auswählen anlegst oder sie per Import, API, Vorlage oder KI dazukommen; „Erledigt“, „In Arbeit“, „Hoch“ und „Mittel“ bleiben grün, blau, rot und gelb. {since=0.13.2} Eine umbenannte Option behält ihre Farbe.",
-    "– Reihenfolge: {since=0.14.3} Zieh eine Option in den Einstellungen am Griff an eine andere Stelle (Touchscreen: lange drücken) oder nutze Alt+Pfeiltaste bzw. Nach vorn/Nach hinten im Menü der Option. Board-Spalten und Sortierung folgen ihr.",
-    "– Farben automatisch vergeben färbt alle Optionen der Eigenschaft auf einmal der Reihe nach (vorhandene Farben werden ersetzt). Rückgängig daneben oder Schließen ohne Speichern verwirft das, Speichern übernimmt es.",
-    "– Bestehende Datenbanken: Optionen ohne Farbe haben einmalig eine bekommen – die aus der Zeitleiste, wenn sie in der Eigenschaft noch frei war. {since=0.13.2}",
+    "– Ändern: In den Einstellungen der Eigenschaft (Klick auf die Spaltenüberschrift) steht jede Option als Chip – ein Klick öffnet die Farben. Schneller: Rechtsklick auf einen Chip in der Tabelle oder die Überschrift einer Board-Spalte. Das wird sofort gespeichert; Rückgängig im Hinweis stellt die alte Farbe wieder her.",
+    "– Neue Optionen bekommen von selbst die nächste freie Farbe der Reihe – ob du sie in den Einstellungen tippst, auf dem Board eine Spalte anlegst, beim Auswählen anlegst oder sie per Import, API, Vorlage oder KI dazukommen; „Erledigt“, „In Arbeit“, „Hoch“ und „Mittel“ bleiben grün, blau, rot und gelb. {since=0.13.2} Eine umbenannte Option behält ihre Farbe.",
+    "– Reihenfolge: {since=0.14.3} Zieh eine Option am Griff (Touchscreen: lange drücken) oder nutze Alt+Pfeiltaste oder ihr Menü. Board-Spalten und Sortierung folgen ihr.",
+    "– Farben automatisch vergeben färbt alle Optionen der Reihe nach und ersetzt vorhandene Farben. Rückgängig oder Schließen ohne Speichern verwirft das.",
+    "– Bestehende Datenbanken: Optionen ohne Farbe haben einmalig eine bekommen – die der Zeitleiste, wenn sie frei war. {since=0.13.2}",
     "– Import: Der HTML-Export von Notion bringt die Farben der Optionen mit (Notions Braun wird Orange, „Standard“ Grau), ebenso AFFiNE; CSV, Markdown, Jira und Trello bekommen Farben der Reihe nach. Beim Verschieben oder Kopieren von Einträgen in eine andere Datenbank nehmen neue Optionen ihre Farbe mit. Der CSV-Export enthält keine Farben.",
     "– API und MCP: database.update nimmt und liefert optionColors, z. B. {\"Offen\": \"blue\"}. Ohne optionColors bleiben die gespeicherten Farben, {} entfernt sie.",
     "– Eine Mehrfachauswahl mit den Tags des Arbeitsbereichs (unten) zeigt die Farben der Tags."
+   ]
+  },
+  {
+   "slug": "database-properties",
+   "page": "Eigenschaften von Datenbanken",
+   "heading": "Abschnitte",
+   "anchor": "abschnitte",
+   "paragraphs": [
+    "Abschnitt hinzufügen unter den Optionen gliedert sie, etwa in „Offen“, „In Arbeit“ und „Fertig“. Optionen ziehst du hinein oder wählst Abschnitt in ihrem Menü; entfernst du einen Abschnitt, bleiben sie. Die Auswahl zeigt die Namen als Überschriften, und ein Filter nimmt einen ganzen Abschnitt samt später ergänzten Optionen. Aus Notion (Verbindung) kommen die Gruppen eines Status mit. API: optionSections, im Filter @section:."
    ]
   },
   {
@@ -28101,11 +28110,11 @@
    "paragraphs": [
     "Click a select or multi-select cell in the table – or the value in a record or the feed – and the list of options opens with a search field.",
     "– Typing filters: case and accents do not matter (“cafe” finds “Café”); options starting with what you typed come first. Arrow keys move, Enter picks, Esc closes without a change.",
-    "– New option: if what you typed does not exist yet, the list shows Create “…” – Enter or a tap adds the option to the property and sets it on the record right away.",
-    "– Multi-select: the list stays open after each pick so you can look for the next option. Esc closes.",
-    "– Deselecting: what is chosen shows as chips above the search field. ✕ on a chip removes the value. With the keyboard, Backspace in the empty search field removes the last one; ← and → move between the chips, Delete removes the one you are on. It can be undone.",
-    "– Who can create: only people who may change the database's properties. Everyone else who edits records (for example in a linked database) only finds existing options; readers change nothing.",
-    "– An option that exists in another spelling (“done” next to “Done”) is not created twice. Options are at most 100 characters long.",
+    "– New option: if what you typed does not exist yet, the list shows Create “…” – Enter or a tap adds the option and sets it on the record.",
+    "– Multi-select: the list stays open after each pick. Esc closes.",
+    "– Deselecting: what is chosen shows as chips above the search field. ✕ on a chip removes the value. Backspace in the empty search field removes the last one; ← and → move between the chips, Delete removes the one you are on. It can be undone.",
+    "– Who can create: only people who may change the database's properties. Others who edit records (for example in a linked database) only find existing options; readers change nothing.",
+    "– An option in another spelling (“done”, “Done”) is not created twice. Options have at most 100 characters.",
     "– From text: {since=0.16.0} a text property turned into a select brings its values as options."
    ]
   },
@@ -28115,15 +28124,24 @@
    "heading": "Option colours",
    "anchor": "option-colours",
    "paragraphs": [
-    "Every option of a select or multi-select can have its own colour, the same nine as tags. The colour shows wherever the value appears: table, board columns, list, gallery, feed, groups, filters, in the record, in forms (multi-selects) and on published pages.",
-    "– Changing it: in the property's settings (click the column header), every option is listed as a chip below the options – click one to pick its colour. Faster, on the value itself: right-click a chip in the table or the header of a board column and choose a colour. Undo in the notice brings the old colour back.",
-    "– New options get the next free colour in turn by themselves – whether you type them in the settings, add a board column, create them while picking or they come in through an import, the API, a template or AI; “Done”, “In progress”, “High” and “Medium” stay green, blue, red and yellow. {since=0.13.2} A renamed option keeps its colour.",
+    "Every option can have its own colour, the same nine as tags. It shows wherever the value appears: table, board, list, gallery, feed, groups, filters, record, forms (multi-selects) and published pages.",
+    "– Changing it: in the property's settings (click the column header), every option is a chip – click one to pick its colour. Faster: right-click a chip in the table or the header of a board column. Undo in the notice brings the old colour back.",
+    "– New options get the next free colour – whether you type them in the settings, add a board column, create them while picking or they come in through an import, the API, a template or AI; “Done”, “In progress”, “High” and “Medium” stay green, blue, red and yellow. {since=0.13.2} A renamed option keeps its colour.",
     "– Order: {since=0.14.3} drag an option's handle or press Alt+arrows; board columns and sorting follow.",
-    "– Assign colours automatically colours all options of the property in turn at once (replacing the colours set so far). Undo next to it or closing without saving discards it, Save keeps it.",
+    "– Assign colours automatically colours all options in turn, replacing the colours set so far. Undo or closing without saving discards it.",
     "– Existing databases: options without a colour got one once – their timeline colour if still free. {since=0.13.2}",
-    "– Import: Notion's HTML export brings the options' colours along (Notion's brown becomes orange, “default” grey), as does AFFiNE; CSV, Markdown, Jira and Trello get colours in turn. When records are moved or copied to another database, new options take their colour along. The CSV export has no colours.",
+    "– Import: Notion's HTML export brings the options' colours along (Notion's brown becomes orange, “default” grey), as does AFFiNE; CSV, Markdown, Jira and Trello get colours in turn. Records moved or copied to another database take their options' colours along. The CSV export has no colours.",
     "– API and MCP: database.update accepts and returns optionColors, e.g. {\"Open\": \"blue\"}. Without optionColors the stored colours stay; {} removes them.",
     "– A multi-select with the workspace's tags (below) shows the tags' colours."
+   ]
+  },
+  {
+   "slug": "database-properties",
+   "page": "Database properties",
+   "heading": "Sections",
+   "anchor": "sections",
+   "paragraphs": [
+    "Add section below the options sorts them, e.g. into “To-do” and “Complete”. Drag options in or choose Section in their menu; removing one keeps its options. Pickers show the names as headings, and a filter takes a whole section, including options added later. A Notion status brings its groups along (connection). API: optionSections, in filters @section:."
    ]
   },
   {

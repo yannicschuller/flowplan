@@ -6,6 +6,8 @@
 // something in the workspace get the matching picker (database, property,
 // page, space, person, record template), conditions their own editor.
 import { withoutButtons } from "@/lib/record-button";
+import { hasOwnOptions } from "@/lib/option-colors";
+import { sectionValue } from "@/lib/option-sections";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useKept } from "./use-kept";
 import { formatDateTime } from "@/lib/clock";
@@ -774,7 +776,11 @@ function ComparedWith<C extends Comparison>({ label, value: c, field, ctx, onCha
 function ComparedValues({ label, value, field, ctx, onChange, t }: { label: string; value: string[]; field?: Field; ctx: FormContext; onChange: (v: string[]) => void; t: T }) {
   const choices: [string, string][] =
     field?.type === "select" || field?.type === "multiselect"
-      ? (field.options || []).map((o) => [o, o])
+      ? [
+          // A whole section of the options (#2144).
+          ...(hasOwnOptions(field) ? field.optionSections || [] : []).map((s): [string, string] => [sectionValue(s.id), t(`${s.name} (ganzer Abschnitt)`, `${s.name} (whole section)`)]),
+          ...(field.options || []).map((o): [string, string] => [o, o]),
+        ]
       : field && ["person", "created_by", "updated_by"].includes(field.type)
         ? ctx.ws.members.map((m) => [m.id, m.name])
         : field?.type === "sla"
