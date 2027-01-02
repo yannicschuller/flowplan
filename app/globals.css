@@ -16481,6 +16481,9 @@ details[data-heading] > summary {
   width: 20px;
   height: 20px;
 }
+.block-menu-sheet .block-menu-emoji {
+  width: 20px;
+}
 /* The selection mode: circles in place of the handles, the chosen blocks
    tinted, a bar of actions at the bottom. */
 .document-block-pick {
@@ -52338,6 +52341,13 @@ p[data-segment][data-edited]::before {
   color: var(--muted);
   font: 600 var(--badge-text) var(--font-ui);
   text-align: center;
+}
+/* As wide as the symbols of a phone's sheet (20 px). */
+.block-menu-sheet .meeting-menu-dot {
+  margin-inline: 5px;
+}
+.block-menu-sheet .meeting-menu-code {
+  width: 20px;
 }
 .block-menu-content {
   display: grid;

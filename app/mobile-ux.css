@@ -2032,7 +2032,8 @@ label.hit-check {
 /* "Mehr" of that bar: headings, rows of icons for what is a choice (styles,
    lists, alignment), the rest in two columns. */
 .toolbar-more-label {
-  padding: var(--space-3) var(--space-2) var(--space-1);
+  /* In line with the labels of the colours (.color-menu-label). */
+  padding: var(--space-3) 2px var(--space-1);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--secondary);
