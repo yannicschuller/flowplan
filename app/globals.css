@@ -31101,15 +31101,17 @@ h3 .block-reactions {
   box-shadow: 0 0 0 1px var(--shade-40), 0 2px 6px var(--shade-35);
 }
 /* For a finger, wherever the picker opens: drawn 24 px high as before, and the
-   10 px to its neighbours belong to it. */
+   10 px to its neighbours belong to it. The corners are that much higher, so
+   the painted ones inside the border are the same as with a mouse. */
 @media (max-width: 600px), (pointer: coarse) {
   .color-picker-hue {
+    --hue-reach: 10px;
     box-sizing: border-box;
     height: var(--control-touch);
-    margin-block: -10px;
+    margin-block: calc(-1 * var(--hue-reach));
     border: solid transparent;
-    border-width: 10px 0;
-    border-radius: var(--radius-full);
+    border-width: var(--hue-reach) 0;
+    border-radius: var(--radius-lg) / calc(var(--radius-lg) + var(--hue-reach));
     background-clip: padding-box;
   }
 }
