@@ -34,6 +34,10 @@ export function importBegun(scope: string) {
   return !!known?.parts.size && (!!known.deleted || [...known.parts.values()].some((part) => part.answer));
 }
 
+// Whether a page, which an import had made, is known to be deleted (`gone` in
+// lib/upload-retry.ts).
+export const deletedAmong = (pages: readonly { id: string; deleted_at?: string | null }[]) => (pageId: unknown) => pages.some((page) => page.id === pageId && !!page.deleted_at);
+
 // A short name for a long content, for telling two of them apart (cyrb53, as
 // in lib/shared-text.ts).
 export function fingerprint(text: string) {

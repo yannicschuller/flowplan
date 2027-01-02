@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { importInBatches } from "../lib/import-batches";
 import { chooseTarget, importIdentity, proposeMapping, type TicketImportChoice } from "../lib/import-mapping";
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from "../lib/idempotency-key";
-import { forgetImport, importBegun, recordsDeleted, rowsImport } from "../lib/unfinished-imports";
+import { deletedAmong, forgetImport, importBegun, recordsDeleted, rowsImport } from "../lib/unfinished-imports";
 import { RETRIES, importRun, postOnce, sendOnce } from "../lib/upload-retry";
 import type { Field } from "../lib/types";
 
@@ -185,12 +185,50 @@ test("nothing is forgotten when records are deleted: the person is asked how the
   assert.deepEqual(lostFirst.rows, records);
 });
 
-test("a page that is gone is made anew", async () => {
+test("a page that is gone is made anew, also when only the answer to its import got lost", async () => {
   let made = 0;
   const send = async () => ({ id: ++made });
   const answers = [];
   for (const still of [() => true, () => true, () => false]) answers.push((await importRun("page").send({ action: "page.import" }, send, { still })).id);
   assert.deepEqual(answers, [1, 1, 2]);
+
+  // The server repeats its answer to a key, whatever became of the page.
+  const pages: { id: string; deleted_at?: string }[] = [];
+  const stored = new Map<string, { id: string }>();
+  let away = true;
+  const create = async (body: object) => {
+    const key = idempotencyKeyOf(body)!;
+    if (!stored.has(key)) {
+      pages.push({ id: `p${pages.length + 1}` });
+      stored.set(key, { id: pages.at(-1)!.id });
+    }
+    if (away) throw lost();
+    return stored.get(key)!;
+  };
+  const deleted = (page: { id: string }) => deletedAmong(pages)(page.id);
+  const again = () => importRun("lost page").send({ action: "page.import" }, create, { wait, still: () => false, gone: deleted });
+  await assert.rejects(again(), TypeError);
+  away = false;
+  // Not loaded yet is not deleted: no second one.
+  assert.equal((await again()).id, "p1");
+  const once = () => sendOnce("lost database", { action: "page.create" }, create, { wait, gone: deleted });
+  away = true;
+  await assert.rejects(once(), TypeError);
+  away = false;
+  pages[1].deleted_at = "2026-12-01";
+  assert.equal((await once()).id, "p3");
+
+  const keys: string[] = [];
+  let answer: (() => Response) | null = null;
+  const post = (async (_url: string, init: RequestInit) => {
+    keys.push((init.headers as Record<string, string>)[IDEMPOTENCY_HEADER]);
+    if (!answer) throw lost();
+    return keys.at(-1) === keys[0] ? answer() : Response.json({ id: "p9" });
+  }) as unknown as typeof fetch;
+  const upload = () => postOnce("/b", "{}", { post, wait, gone: (page) => deletedAmong(pages)(page.id) });
+  await assert.rejects(upload(), TypeError);
+  answer = () => Response.json({ id: "p2" });
+  assert.equal((await (await upload()).json()).id, "p9");
 });
 
 test("the same content twice in one import is meant twice", async () => {

@@ -114,6 +114,11 @@ type SendOptions<T> = {
   onWait?: () => void;
   // Whether what an earlier try added is still there.
   still?: (answer: T) => boolean;
+  // Whether the answer names something known to be deleted. To an earlier
+  // try's key the server repeats its answer, whatever happened since: then
+  // the part goes once more, under a new key. Not `!still`: what came in
+  // without an answer may not be loaded yet.
+  gone?: (answer: T) => boolean;
   // In since an earlier try: nothing is sent.
   onKnown?: () => void;
 };
@@ -149,7 +154,7 @@ export function importRun(scope: string) {
   return {
     prepared: <T>() => known.prepared as T | undefined,
     prepare: (value: unknown) => void (known.prepared = value),
-    async send<B extends object, T>(body: B, send: (body: B) => Promise<T>, { signal, wait, onWait, still, onKnown }: SendOptions<T> = {}): Promise<T> {
+    async send<B extends object, T>(body: B, send: (body: B) => Promise<T>, { signal, wait, onWait, still, gone, onKnown }: SendOptions<T> = {}): Promise<T> {
       const content = fingerprint(JSON.stringify(body));
       const nth = (sent.get(content) ?? 0) + 1;
       sent.set(content, nth);
@@ -161,15 +166,18 @@ export function importRun(scope: string) {
         return before.answer.value as T;
       }
       signal?.throwIfAborted();
-      const part: ImportPart = before && !before.answer ? before : { key: newIdempotencyKey() };
-      parts.set(id, part);
-      keyed(body, part.key);
       const next = wait ?? (signal ? (ms: number) => online(signal).then(() => pause(ms, signal)) : waitFor);
-      const work = repeated(() => send(body), {
-        signal,
-        again: (error) => unanswered(error) && (!!signal || !offline(error)),
-        wait: (ms) => (onWait?.(), next(ms)),
-      }).then((value) => ((part.answer = { value }), value));
+      const under = (part: ImportPart) => {
+        parts.set(id, part);
+        keyed(body, part.key);
+        return repeated(() => send(body), {
+          signal,
+          again: (error) => unanswered(error) && (!!signal || !offline(error)),
+          wait: (ms) => (onWait?.(), next(ms)),
+        }).then((value) => ((part.answer = { value }), value));
+      };
+      const anew = () => under({ key: newIdempotencyKey() });
+      const work = before && !before.answer ? under(before).then((value) => (!signal?.aborted && gone?.(value) ? anew() : value)) : anew();
       try {
         return await (signal ? untilCancelled(work, signal) : work);
       } catch (error) {
@@ -198,20 +206,25 @@ export async function sendOnce<B extends object, T>(what: string, body: B, send:
   }
 }
 // A request with a form or JSON (`post` is fetch). `signal`: cancelled, it is
-// not sent again; the one under way comes to its end.
+// not sent again; the one under way comes to its end. `gone` as above, asked
+// with the answer's JSON.
 const gatewayError = (status: number) => status === 502 || status === 503 || status === 504;
 export function postScope(url: string, body: FormData | string) {
   const content = typeof body === "string" ? body : JSON.stringify([...body].map(([name, value]) => [name, typeof value === "string" ? value : [value.name, value.size, value.lastModified]]));
   return `${url}:${fingerprint(content)}`;
 }
-type PostOptions = { post?: typeof fetch; signal?: AbortSignal; wait?: (ms: number) => Promise<void> };
-export async function postOnce(url: string, body: FormData | string, { post = fetch, signal, wait = (ms) => pause(ms, signal) }: PostOptions = {}): Promise<Response> {
+type PostOptions = { post?: typeof fetch; signal?: AbortSignal; wait?: (ms: number) => Promise<void>; gone?: (answer: Record<string, unknown>) => boolean };
+export async function postOnce(url: string, body: FormData | string, options: PostOptions = {}): Promise<Response> {
+  const { post = fetch, signal, wait = (ms) => pause(ms, signal), gone } = options;
   const scope = postScope(url, body);
   const { parts } = unfinishedImport(scope);
-  const part = parts.get("") ?? { key: newIdempotencyKey() };
+  const before = parts.get("");
+  const part = before ?? { key: newIdempotencyKey() };
   parts.set("", part);
   const headers = { ...idempotencyHeaders(part.key), ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}) };
   const response = await sendAgain(() => post(url, { method: "POST", headers, body }), { again: gatewayError, wait, stopped: () => !!signal?.aborted });
-  if (response.ok) forgetImport(scope);
-  return response;
+  if (!response.ok) return response;
+  forgetImport(scope);
+  const answer = before && gone && !signal?.aborted ? await response.clone().json().catch(() => null) : null;
+  return answer && gone!(answer) ? postOnce(url, body, options) : response;
 }

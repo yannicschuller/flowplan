@@ -61,7 +61,7 @@ import { OfflineFailedUploads, OfflineMark, OfflinePageNotice } from "./offline-
 import { chatUnsentFlag } from "@/lib/chat-unsent-flag";
 import { STUDY_PENDING, studyPendingFlag } from "@/lib/study-pending-flag";
 import { draftKey, draftSent, keyed, newIdempotencyKey } from "@/lib/idempotency-key";
-import { recordsDeleted } from "@/lib/unfinished-imports";
+import { deletedAmong, recordsDeleted } from "@/lib/unfinished-imports";
 import {
   parsePageLocation,
   pageLocationHash,
@@ -11136,7 +11136,7 @@ export default function WorkspaceApp({
         <ImportWizard
           workspace={{ id: boot.workspace.id, name: boot.workspace.name }}
           spaces={liveSpaces.filter((sp) => writesIn(sp.id) && !(sp as { encrypted?: number }).encrypted && !(sp as { encrypt_titles?: number }).encrypt_titles)}
-          pages={activePages}
+          pages={titledPages}
           spaceId={newPlaceId}
           canWrite={canCreate}
           importLimit={importLimitOf(boot.myLimits)}
@@ -11947,6 +11947,7 @@ export default function WorkspaceApp({
       {sheetDatabases && (
         <SheetDatabaseUpload
           {...sheetDatabases}
+          deleted={deletedAmong(boot.pages)}
           onCreated={(page) => {
             filePagesCreated(page);
             void openPage(page.id);

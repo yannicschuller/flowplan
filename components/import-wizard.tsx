@@ -87,6 +87,7 @@ import {
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { packageFile } from "@/lib/marketplace-handover";
 import { counted, importedLine } from "@/lib/counted";
+import { deletedAmong } from "@/lib/unfinished-imports";
 import { importRun, postOnce, sendOnce } from "@/lib/upload-retry";
 import { useT } from "./i18n";
 import { cancelImport, ImportBusy, ImportCancelled, importEnded, importErrorText, importFailed, importGoesOn, importLimitLine, importTooLargeText, refusal, sendImport, startZipImport, waitForJob, warningText, zipOutcome, type ImportLimit, type JobState, type RunningJob } from "./import-client";
@@ -206,7 +207,8 @@ export function ImportWizard({
   workspace: { id: string; name: string };
   // The spaces imports may go to (plain ones, not end-to-end encrypted).
   spaces: SpaceInfo[];
-  // Pages of those spaces: the parent page of a new database (CSV).
+  // Pages of those spaces: the parent page of a new database (CSV). The
+  // deleted ones with them: an import that broke off may have made one.
   pages?: PageInfo[];
   spaceId?: string;
   canWrite: boolean;
@@ -511,6 +513,7 @@ export function ImportWizard({
 
   const run = async (): Promise<Outcome | null> => {
     const id = source!;
+    const deleted = deletedAmong(pages);
     switch (route) {
       case "source": {
         const file = await bundle(files, id);
@@ -550,7 +553,12 @@ export function ImportWizard({
           }
           try {
             const command = { action: "page.import", workspaceId: workspace.id, spaceId: space, title: pageTitle(file.name), content: await file.text(), format: pageFormat(file.name) };
-            const created = await attempt.send(command, (body) => mutate(body) as Promise<{ id?: string } | null>, { signal, still, onWait: () => setProgress({ ...now, waiting: true }) });
+            const created = await attempt.send(command, (body) => mutate(body) as Promise<{ id?: string } | null>, {
+              signal,
+              still,
+              gone: (page) => deleted(page?.id),
+              onWait: () => setProgress({ ...now, waiting: true }),
+            });
             if (created?.id) made.push(created.id);
           } catch (error) {
             if (signal.aborted) break;
@@ -576,7 +584,7 @@ export function ImportWizard({
           // import (mapping, batches with progress and cancel).
           setProgress({ phase: "work", share: null });
           const command = { action: "page.create", workspaceId: workspace.id, spaceId: space, ...(parent ? { parentId: parent } : {}), kind: "database", title: pageTitle(file.name) };
-          const created = (await sendOnce("page.create", command, mutate)) as { id?: string } | null;
+          const created = (await sendOnce("page.create", command, mutate, { gone: (made) => deleted((made as { id?: string } | null)?.id) })) as { id?: string } | null;
           if (!created?.id) throw new Error(t("Die Datenbank wurde nicht erstellt.", "The database was not created."));
           queueDatabaseImport(created.id, file);
           await onRefresh();
@@ -590,7 +598,7 @@ export function ImportWizard({
         if (parent) body.set("parentId", parent);
         if (sheets) body.set("sheet", String(sheet));
         body.set("file", file);
-        const response = await postOnce("/api/import/sheet-database", body);
+        const response = await postOnce("/api/import/sheet-database", body, { gone: (made) => deleted(made.id) });
         const answer = (await response.json().catch(() => ({}))) as { error?: string; id?: string; rows?: number; fields?: number; truncated?: boolean; sheets?: string[] };
         if (!response.ok) throw new Error(serverMessage(answer.error) || t("Import fehlgeschlagen.", "Import failed."));
         if (answer.sheets) {
@@ -610,7 +618,7 @@ export function ImportWizard({
         body.set("workspaceId", workspace.id);
         body.set("spaceId", space);
         body.set("file", files[0]);
-        const response = await postOnce("/api/import/tracker", body);
+        const response = await postOnce("/api/import/tracker", body, { gone: (made) => deleted(made.pageId) });
         const result = (await response.json().catch(() => ({}))) as { error?: string; rows?: number; comments?: number; pageId?: string };
         if (!response.ok) throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
         return { lines: [result.rows === 1 ? t(`1 Eintrag und ${result.comments} Kommentare importiert.`, `1 record and ${result.comments} comments imported.`) : t(`${result.rows} Einträge und ${result.comments} Kommentare importiert.`, `${result.rows} records and ${result.comments} comments imported.`)], warnings: [], open: result.pageId };
