@@ -18,7 +18,7 @@ import { planSlides } from "@/lib/slides";
 import { desktopApp } from "@/lib/native-app";
 import { applyTheme, syncThemeColor } from "@/lib/theme";
 import { useDialogFocus } from "./dialog-focus";
-import { forCard, PRESSABLE } from "./layer-host";
+import { forCard, PRESSABLE, useCardPress } from "./layer-host";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { scrollsTable } from "@/lib/wide-tables";
 
@@ -118,6 +118,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
     [count],
   );
   useDialogFocus(root);
+  const cardOpen = useCardPress(root);
   // Full screen while the browser allows it; leaving it ends the presentation.
   useEffect(() => {
     const el = root.current;
@@ -236,7 +237,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
       <div
         className="presentation-body"
         onClick={(e) => {
-          if (interactive(e.target) || window.getSelection()?.toString()) return;
+          if (cardOpen.current || interactive(e.target) || window.getSelection()?.toString()) return;
           const rect = e.currentTarget.getBoundingClientRect();
           go(e.clientX - rect.left < rect.width / 3 ? index - 1 : index + 1);
         }}
