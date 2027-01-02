@@ -1641,6 +1641,10 @@ label.hit-check {
     height: 44px;
     padding: 0;
   }
+  /* One row, one height. */
+  .my-tasks-modes-row > .toolbar-chip {
+    height: 44px;
+  }
 }
 /* On phones the opened search field takes a row of its own. */
 @media (max-width: 600px) {

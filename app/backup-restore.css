@@ -96,7 +96,7 @@
   cursor: pointer;
 }
 .setup-restore-tabs button.active {
-  background: var(--bg);
+  background: var(--raised);
   color: var(--text);
   box-shadow: 0 1px 3px var(--shade-8);
 }
@@ -301,6 +301,10 @@
 }
 .backup-table tr:last-child td {
   border-bottom: 0;
+}
+/* The buttons end where the table's lines do. */
+.backup-table :where(th, td):last-child {
+  padding-right: 0;
 }
 .backup-date {
   display: block;

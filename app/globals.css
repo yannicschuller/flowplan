@@ -9836,6 +9836,8 @@ button.record-value:focus-visible {
 }
 .record-value-text {
   min-width: 0;
+  /* The first of several lines level with the property's name. */
+  padding-block: max(0px, calc((24px - 1lh) / 2));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -10487,7 +10489,7 @@ input::-webkit-datetime-edit-fields-wrapper {
   --warn-soft: #3a2c14;
   --warn-border: #5a4720;
   --ok-soft: #18352a;
-  --raised: #3a3842;
+  --raised: color-mix(in srgb, var(--text) 9%, var(--hover));
   --avatar-tint-0: #2c3350;
   --avatar-tint-1: #362c48;
   --avatar-tint-2: #263a33;
@@ -14791,7 +14793,7 @@ tr.order-drop-after > td {
   font-size: var(--text-md);
 }
 .cover-tabs .cover-tab.active {
-  background: var(--bg);
+  background: var(--raised);
   color: var(--text);
   box-shadow: 0 1px 3px var(--shade-14);
 }
@@ -18115,7 +18117,7 @@ img.inline-comment-mark {
     background-color var(--motion-base) var(--ease-out);
 }
 @media (hover: hover) {
-  .fp-select:hover {
+  .fp-select:where(:not(.disabled)):hover {
     border-color: color-mix(in srgb, var(--border) 60%, var(--muted));
   }
 }
@@ -19520,8 +19522,8 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   }
 }
 .wb-shape-menu .wb-draw-switch button.active {
-  background: var(--bg);
-  color: var(--blue);
+  background: var(--raised);
+  color: var(--text);
   box-shadow: 0 1px 2px var(--shade-14);
 }
 .wb-plus {
@@ -33162,6 +33164,7 @@ h3 .block-reactions {
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-bottom: 0;
   font-size: var(--text-sm);
 }
 .velocity-key {
@@ -51167,7 +51170,7 @@ html.native-app body {
   font-size: var(--text-base);
 }
 .notebook-sticker-tabs button.active {
-  background: var(--bg);
+  background: var(--raised);
   color: var(--text);
   box-shadow: 0 1px 3px var(--shade-14);
 }

@@ -460,6 +460,9 @@
 .timeline-range.milestone.colored::before {
   background: var(--opt-line, color-mix(in srgb, var(--opt-fg) 70%, var(--opt-bg)));
 }
+.timeline-range.milestone.colored.critical::before {
+  box-shadow: 0 0 0 2px var(--paint-red-60-3);
+}
 
 /* ---- the hint on links other links imply ---- */
 .timeline-redundant {

@@ -490,6 +490,7 @@
   height: 13px;
   /* In the middle of the first line. */
   margin: calc((1lh - 13px) / 2) 0 0;
+  font-size: inherit;
   padding: 0;
   accent-color: var(--blue);
 }

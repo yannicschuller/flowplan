@@ -1326,6 +1326,7 @@ p.wb-frame-notes {
    the parts inside read the same as in dark mode. */
 :root:not([data-theme="dark"]) :is(.whiteboard.wb-dark-canvas, .wb-static.wb-dark-canvas, .whiteboard-embed:has(.wb-static.wb-dark-canvas)) {
   --bg: #16151b;
+  --raised: color-mix(in srgb, var(--text) 9%, var(--hover));
   --surface: #1d1c23;
   --hover: #29272f;
   --border: #2e2c35;

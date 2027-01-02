@@ -133,8 +133,8 @@
   position: fixed;
   right: var(--space-4);
   bottom: calc(var(--space-4) + var(--safe-bottom, 0px));
-  /* Under every dialog. */
-  z-index: calc(var(--z-modal-overlay) - 1);
+  /* Under every dialog and the mail that is being written. */
+  z-index: calc(var(--z-modal-overlay) - 2);
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -165,6 +165,7 @@ body:has(.call-bar) .present-bar {
   .present-bar {
     right: var(--space-2);
     left: var(--space-2);
+    max-width: none;
     bottom: calc(64px + var(--safe-bottom, 0px));
   }
   .present-bar > .button {
@@ -345,6 +346,9 @@ body:has(.modal.present-remote-code) .modal-overlay {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
+.present-remote-code p:last-child {
+  margin-bottom: 0;
+}
 @media (max-width: 760px) {
   .present-remote {
     grid-template-areas: "header" "offline" "current" "tools" "hint" "notes";
@@ -364,6 +368,12 @@ body:has(.modal.present-remote-code) .modal-overlay {
   .present-remote-notes {
     max-height: none;
     min-height: 0;
+  }
+  .present-remote-actions {
+    margin-inline-start: auto;
+  }
+  .present-remote-actions .button {
+    min-height: var(--control-touch);
   }
   /* Back and next, large enough to hit without looking. */
   .present-remote-tools {
