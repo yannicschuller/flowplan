@@ -23139,6 +23139,7 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
 .opener-area {
   position: relative;
   isolation: isolate;
+  letter-spacing: normal;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
@@ -23207,7 +23208,9 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+/* Dates have the line to themselves: no chip to be in the middle of. */
 .card-row-date .date-cell {
+  vertical-align: baseline;
   color: var(--muted);
 }
 .card-check {
