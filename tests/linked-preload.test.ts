@@ -33,7 +33,7 @@ test("loading ahead: the view's code and one answer per block, taken once while 
   assert.equal(asked.length, 2);
   const answer = takeLinked<{ ok: string }>(linkedUrl(host, a), 3000);
   assert.ok(answer);
-  assert.equal((await answer).ok, linkedUrl(host, a));
+  assert.equal((await answer)?.data.ok, linkedUrl(host, a));
   assert.equal(takeLinked(linkedUrl(host, a), 3000), null, "taken once");
   assert.equal(takeLinked(linkedUrl(host, b), 20_000), null, "too old");
   assert.equal(linkedUrl(host, a, b), `/api/pages/${host}/rows/${b}/linked/${a}`);

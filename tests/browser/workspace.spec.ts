@@ -506,7 +506,11 @@ test("content archives download and restore through settings with files intact",
   });
   const response = await responsePromise;
   expect(response.ok(), await response.text()).toBe(true);
-  const restored = await response.json();
+  // A background job.
+  const { job } = await response.json();
+  const state = async () => (await page.request.get(`/api/import/source/job?id=${job}`)).json();
+  await expect.poll(async () => (await state()).status).toBe("done");
+  const restored = (await state()).result;
   expect(restored.pages).toBe(2);
   expect(restored.files).toBe(1);
   await expect(
@@ -3574,7 +3578,7 @@ test("gallery covers use document or file properties with independent size and f
   const card = page
     .locator(".record-card-wrap")
     .filter({ has: page.getByText("Landscape", { exact: true }) });
-  await expect(card.locator(".gallery-cover img")).toHaveAttribute("src", a);
+  await expect(card.locator(".gallery-cover img")).toHaveAttribute("src", `${a}?small=960`);
   await expect(
     page.locator(".gallery-cover").filter({ hasText: "Kein Bild" }),
   ).toHaveCount(1);
@@ -3601,7 +3605,7 @@ test("gallery covers use document or file properties with independent size and f
   await settings
     .getByRole("button", { name: "Schließen", exact: true })
     .click();
-  await expect(card.locator(".gallery-cover img")).toHaveAttribute("src", b);
+  await expect(card.locator(".gallery-cover img")).toHaveAttribute("src", `${b}?small=960`);
   await expect(card.locator(".gallery-cover img")).toHaveCSS(
     "object-fit",
     "contain",
@@ -3616,7 +3620,7 @@ test("gallery covers use document or file properties with independent size and f
   await expect(page.locator(".gallery-cover")).toHaveCount(0);
   await page.getByRole("button", { name: "Galerie", exact: true }).click();
   await page.reload();
-  await expect(card.locator(".gallery-cover img")).toHaveAttribute("src", b);
+  await expect(card.locator(".gallery-cover img")).toHaveAttribute("src", `${b}?small=960`);
   await card.getByRole("button").first().click();
   await expect(
     page.getByRole("dialog", { name: /^Eintrag „/ }),

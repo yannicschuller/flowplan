@@ -14,7 +14,7 @@
 //                                           neither shows nor sees them
 // GET /api/chat/scheduled?channel=          one's own messages waiting there
 import { z } from "zod";
-import { all, id, one, run } from "./db";
+import { all, id, one, run, sql } from "./db";
 import { HttpError } from "./auth";
 import { CHAT_LIMITS, requireChannel, requireChannelRules, sendMessage, textMentions, type ChatChannel } from "./chat";
 import { chatsChanged } from "./workspace-live";
@@ -226,13 +226,21 @@ export async function setReceipts(user: Identity, input: unknown) {
 // Who of the others in a direct conversation read up to which message –
 // only for a person who shows receipts themselves, only of people who do.
 export async function readReceipts(userId: string, channel: Pick<ChatChannel, "id" | "kind">) {
-  if (channel.kind !== "direct" || !(await receiptsOn(userId))) return undefined;
-  const rows = await all<{ user_id: string; read_seq: number }>(
-    "SELECT r.user_id,r.read_seq FROM chat_reads r JOIN chat_members m ON m.channel_id=r.channel_id AND m.user_id=r.user_id JOIN users u ON u.id=r.user_id WHERE r.channel_id=? AND r.user_id<>? AND (u.chat_receipts IS NULL OR u.chat_receipts<>0)",
-    channel.id,
+  if (channel.kind !== "direct") return undefined;
+  const found = await readReceiptsIn(userId, [channel.id]);
+  return found && (found.get(channel.id) ?? []);
+}
+// The same for several direct conversations at once.
+export async function readReceiptsIn(userId: string, channelIds: string[]): Promise<Map<string, { userId: string; seq: number }[]> | undefined> {
+  if (!(await receiptsOn(userId))) return undefined;
+  const rows = await all<{ channel_id: string; user_id: string; read_seq: number }>(
+    `SELECT r.channel_id,r.user_id,r.read_seq FROM chat_reads r JOIN chat_members m ON m.channel_id=r.channel_id AND m.user_id=r.user_id JOIN users u ON u.id=r.user_id WHERE r.channel_id IN ${sql.jsonValues()} AND r.user_id<>? AND (u.chat_receipts IS NULL OR u.chat_receipts<>0)`,
+    JSON.stringify(channelIds),
     userId,
   );
-  return rows.map((r) => ({ userId: r.user_id, seq: Number(r.read_seq) }));
+  const out = new Map<string, { userId: string; seq: number }[]>();
+  for (const r of rows) out.set(r.channel_id, [...(out.get(r.channel_id) ?? []), { userId: r.user_id, seq: Number(r.read_seq) }]);
+  return out;
 }
 
 // The worker's round (lib/page-reminders.ts pageReminderRound): messages

@@ -38,7 +38,7 @@ export const releaseNoteItemSchema = z
     issues: z.array(z.number().int().positive()).max(10).optional(),
   })
   .strict();
-const section = z.array(releaseNoteItemSchema).max(60).optional();
+const section = z.array(releaseNoteItemSchema).max(200).optional();
 export const releaseNotesFileSchema = z
   .object({
     // For editors that read it; not used otherwise.

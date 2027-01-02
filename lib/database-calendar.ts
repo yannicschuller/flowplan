@@ -86,6 +86,11 @@ export type CalendarRange = {
   endMs: number;
   implicitEnd: boolean;
 };
+// The moment of a valid date value with a time, in ms. With an offset the
+// zone does not matter, so nothing is asked of the slower calendar arithmetic.
+const moment = (value: string, zone: string) => (hasOffset(value) ? Date.parse(value) : instantOf(value, zone).epochMilliseconds);
+// As Temporal writes an instant: without ".000".
+const momentText = (ms: number) => new Date(ms).toISOString().replace(/\.?0+Z$/, "Z");
 export function calendarRange(
   row: Pick<Row, "cells">,
   fields: Field[],
@@ -100,15 +105,16 @@ export function calendarRange(
   try {
     if (isTimed(a)) {
       if (b && !isTimed(b)) return null;
-      const first = instantOf(a, zone),
-        last = b ? instantOf(String(b), zone) : first.add({ hours: 1 });
-      if (Temporal.Instant.compare(first, last) >= 0) return null;
+      if (!validZone(zone)) return null;
+      const first = moment(a, zone),
+        last = b ? moment(String(b), zone) : first + 3600000;
+      if (first >= last) return null;
       return {
         timed: true,
-        start: first.toString(),
-        end: last.toString(),
-        startMs: first.epochMilliseconds,
-        endMs: last.epochMilliseconds,
+        start: momentText(first),
+        end: momentText(last),
+        startMs: first,
+        endMs: last,
         implicitEnd: !b,
       };
     }
@@ -126,6 +132,22 @@ export function calendarRange(
   } catch {
     return null;
   }
+}
+// The periods of all records by id. A record's is worked out once per state of
+// its values: a new list after a change, a search or a drag reads the others.
+const workedOut = new WeakMap<object, { by: string; range: CalendarRange | null }>();
+export function calendarRanges(rows: Pick<Row, "id" | "cells">[], fields: Field[], view: View, zone: string) {
+  const { start, end, invalidEnd } = scheduleFields(fields, view);
+  const by = JSON.stringify([start?.id, end?.id, !!invalidEnd, zone]);
+  return new Map(
+    rows.map((row) => {
+      const known = workedOut.get(row.cells);
+      if (known?.by === by) return [row.id, known.range];
+      const range = calendarRange(row, fields, view, zone);
+      workedOut.set(row.cells, { by, range });
+      return [row.id, range];
+    }),
+  );
 }
 export function calendarPatch(
   row: Pick<Row, "cells">,

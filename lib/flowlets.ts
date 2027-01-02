@@ -26,6 +26,7 @@
 // - Uploading needs the workspace's owners or the group permission
 //   "Flowlets erstellen" (flowlets.create).
 import { z } from "zod";
+import { bodyLength } from "./body-length";
 import { rmSync } from "node:fs";
 import { all, audit, id, lockFor, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
@@ -793,7 +794,7 @@ export function served(body: Buffer | string, type: string, policy: string, cach
   return new Response(head ? null : new Uint8Array(bytes), {
     headers: {
       "Content-Type": type,
-      "Content-Length": String(bytes.length),
+      ...bodyLength(bytes.length),
       "Content-Security-Policy": policy,
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",

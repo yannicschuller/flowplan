@@ -1,5 +1,5 @@
 "use client";
-import { serverFetch } from "@/lib/server-fetch";
+import { serverUpload } from "@/lib/server-fetch";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { useMemo, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { FormText } from "./inline-text";
 import { NoScriptNote } from "./no-script-note";
 import { FormFlow, FormThanks, useFormDraft } from "./form-flow";
 import { FormHoneypot, useFormProof } from "./form-proof";
+import { UploadLines, useUploadLines } from "./upload-lines";
 import { formRedirect, formSuggestionsAllowed, localizedFormTexts, type FormConfig } from "@/lib/form-settings";
 import type { Field } from "@/lib/types";
 import { takePictures } from "./form-rich-images";
@@ -63,6 +64,9 @@ export default function FormClient({
   const guarded = anonymous && !internal;
   const spam = useFormProof(token, guarded && !closed);
   const honeypot = useRef<HTMLInputElement>(null);
+  // Files on a slow line: the share above the button, and a way to stop.
+  const uploads = useUploadLines();
+  const sending = <UploadLines of={uploads} />;
   // Sends the answers (with files as multipart) and returns the reply.
   const send = async (given: Record<string, unknown>) => {
     const proof = guarded ? await spam.proof() : null;
@@ -79,7 +83,10 @@ export default function FormClient({
     body.set("payload", JSON.stringify({ cells: Object.fromEntries(Object.entries(answers).filter(([key]) => !files.some(([id]) => id === key))), ...extra }));
     for (const [key, list] of files) for (const file of list as File[]) body.append(`file:${key}`, file);
     for (const [key, list] of pictures) for (const file of list) body.append(`image:${key}`, file);
-    const response = await serverFetch(t, `/api/forms/${token}`, { method: "POST", body });
+    const sent = [...body.values()].filter((part) => part instanceof File);
+    const name = sent.length === 1 ? sent[0].name : t(`${sent.length} Dateien`, `${sent.length} files`);
+    const size = sent.reduce((sum, file) => sum + file.size, 0);
+    const response = await uploads.run(name, size, (watch) => serverUpload(t, `/api/forms/${token}`, body, watch));
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(serverMessage(data.error) || t("Antwort konnte nicht gespeichert werden. Versuche es noch einmal.", "The answer could not be saved. Try again."));
     spam.done(proof);
@@ -141,6 +148,7 @@ export default function FormClient({
                   redirect={redirect}
                   initial={initial}
                   draft={draft.enabled ? draft : undefined}
+                  sending={sending}
                   onSubmit={async (answers) => {
                     const result = await send(answers);
                     if (result?.ticket) setTicket({ url: `/ticket/${result.ticket}`, mailed: !!result.mailed });
@@ -189,6 +197,7 @@ export default function FormClient({
             initial={initial}
             draft={draft.enabled ? draft : undefined}
             suggest={suggest}
+            sending={sending}
             onSubmit={submit}
           />
         ) : (

@@ -2,7 +2,7 @@
 // limits, learn-ahead, mixing, burying siblings.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildQueue, sessionOrder, LEARN_AHEAD_MS, type QueueCard, type QueueInput } from "../lib/study-queue";
+import { buildQueue, countsAfter, sessionOrder, LEARN_AHEAD_MS, type QueueCard, type QueueInput } from "../lib/study-queue";
 import type { Memory } from "../lib/fsrs";
 
 const now = Date.parse("2026-11-18T10:00:00Z");
@@ -91,4 +91,18 @@ test("session order: learning first, new cards mixed between reviews", () => {
   assert.equal(order("before"), "L N0 N1 N2 R0 R1 R2 R3 R4 R5");
   assert.equal(order("after"), "L R0 R1 R2 R3 R4 R5 N0 N1 N2");
   assert.equal(sessionOrder({ learning: [], review: [], new: fresh }).length, 3);
+});
+
+test("the counts after a rating are what the queue says once it is through", () => {
+  const due = (id: string) => card(id, memory(2, now - 1000, "2026-11-18"));
+  const step = (id: string) => card(id, memory(1, now + 60_000));
+  const cards = [card("new"), card("other", null, "", 1), due("review"), due("more"), step("step")];
+  const before = buildQueue(input(cards)).counts;
+  const after = [memory(1, now + 60_000), memory(3, now + 600_000), memory(2, dayEnd + 1, "2026-11-20"), memory(1, dayEnd + 3_600_000)];
+  for (const rated of ["new", "review", "step"])
+    for (const then of after) {
+      const old = cards.find((c) => c.rowId === rated)!;
+      const queue = buildQueue(input(cards.map((c) => (c === old ? { ...c, memory: then } : c)), { done: { new: Number(!old.memory), review: Number(old.memory?.state === 2) }, studiedRows: new Set([rated]) }));
+      assert.deepEqual(countsAfter(before, old.memory, then, now, dayEnd), queue.counts, `${rated} → ${then.state}`);
+    }
 });

@@ -104,7 +104,7 @@ export function Onboarding({
   boot: OnboardingBoot;
   theme: ThemeChoice;
   chooseTheme: (choice: ThemeChoice) => void;
-  mutate: (b: Record<string, unknown>) => Promise<unknown>;
+  mutate: (b: Record<string, unknown>, options?: { refresh?: boolean }) => Promise<unknown>;
   // Loads the workspace again (after an import, which is no command).
   refresh: () => Promise<unknown>;
   onOpenPage: (pageId: string) => void;
@@ -287,7 +287,8 @@ export function Onboarding({
           const made: { id: string; title: string }[] = [];
           for (const kind of starters) {
             const info = starterInfo[kind];
-            const result = (await mutate(starterCommand(kind, space.id, info.title))) as { id?: string } | undefined;
+            // The new pages show with the last one, not after one reload each.
+            const result = (await mutate(starterCommand(kind, space.id, info.title), { refresh: kind === starters.at(-1) })) as { id?: string } | undefined;
             if (result?.id) made.push({ id: String(result.id), title: info.title });
           }
           setCreated((list) => [...list, ...made]);

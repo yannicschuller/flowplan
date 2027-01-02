@@ -1,5 +1,7 @@
 "use client";
 import { useT } from "./i18n";
+import { isCancelled, type Watch } from "@/lib/progress-fetch";
+import { UploadTray, useUploadLines } from "./upload-lines";
 import { useToolbarKeys } from "./toolbar-keys";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -65,6 +67,7 @@ import { BlockGaps } from "@/lib/block-gaps";
 import { TextTurnShortcut, turnIntoText } from "@/lib/block-turn";
 import { EditableCodeBlock } from "./code-block";
 import { BlockCaptions } from "./block-captions-view";
+import { editorHtml } from "@/lib/editor-html";
 import { embedOpenUrl, embedProvider } from "@/lib/embed-providers";
 import { storedNextcloudShare } from "@/lib/nextcloud-links";
 import { guestCursors } from "@/lib/guest-cursors";
@@ -82,7 +85,7 @@ export default function SharedEditor({
   html: string;
   onChange: (html: string) => void;
   disabled: boolean;
-  upload?: (file: File) => Promise<GuestUpload | null>;
+  upload?: (file: File, watch: Watch) => Promise<GuestUpload | null>;
   // Live editing: the content lives in this Yjs document.
   ydoc?: Y.Doc;
   // Live cursors with members and other guests (edit links).
@@ -106,6 +109,7 @@ export default function SharedEditor({
   const pickRef = useRef((_index: number) => {});
   const lastKey = useRef("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const uploads = useUploadLines();
   const openSlash = (from: number, mode: "inline" | "button") => {
     setSlash({ from, mode, query: "" });
     setSlashActive(0);
@@ -271,7 +275,7 @@ export default function SharedEditor({
         return false;
       },
     },
-    onUpdate: ({ editor }) => onChange(editor.getHTML()),
+    onUpdate: ({ editor }) => onChange(editorHtml(editor.state.doc)),
     onBlur: () => {
       if (slashRef.current?.mode === "inline") setSlash(null);
     },
@@ -371,8 +375,11 @@ export default function SharedEditor({
     }
   const insertFile = async (file: File) => {
     if (!upload) return;
-    const result = await upload(file);
-    if (!result || !editor) return;
+    const result = await uploads.run(file.name, file.size, (watch) => upload(file, watch)).catch((error) => {
+      if (isCancelled(error)) return null;
+      throw error;
+    });
+    if (!result || !editor || editor.isDestroyed) return;
     if (result.mime.startsWith("image/")) editor.chain().focus().setImage({ src: result.url, alt: result.name }).run();
     else
       editor
@@ -512,6 +519,9 @@ export default function SharedEditor({
       <DocumentBlockControls editor={editor} allowLinkedCopies={false}>
         <EditorContent editor={editor} className="document-editor" />
       </DocumentBlockControls>
+      <div className="upload-panels">
+        <UploadTray of={uploads} />
+      </div>
     </div>
   );
 }

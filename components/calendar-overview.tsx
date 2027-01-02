@@ -7,8 +7,7 @@
 import type { ReactNode } from "react";
 import { Plus } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { LOCALE_TAG } from "@/lib/locale-tag";
-import { Temporal } from "@/lib/date-values";
+import { dayText, LOCALE_TAG } from "@/lib/locale-tag";
 import type { CalendarDay } from "@/lib/database-calendar";
 import "@/app/calendar-overview.css";
 
@@ -37,7 +36,6 @@ export function CalendarOverview({
   return (
     <div className="calendar-overview" data-days={next ? days.length - 1 : days.length}>
       {days.map((day) => {
-        const date = Temporal.PlainDate.from(day.date);
         const plus = add(day.date);
         const list = entries(day);
         return (
@@ -45,13 +43,13 @@ export function CalendarOverview({
             key={day.date}
             data-day={day.date}
             className={`calendar-overview-day${day.date === today ? " calendar-today" : ""}${day.date === next ? " next-week" : ""}${target === day.date ? " touch-target" : ""}`}
-            aria-label={date.toLocaleString(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long" })}
+            aria-label={dayText(day.date, LOCALE_TAG, { weekday: "long", day: "numeric", month: "long" })}
             aria-current={day.date === today ? "date" : undefined}
           >
             <header className="calendar-overview-head">
-              <span className="calendar-overview-number">{date.day}</span>
+              <span className="calendar-overview-number">{Number(day.date.slice(-2))}</span>
               <span className="calendar-overview-name">
-                <span>{date.toLocaleString(LOCALE_TAG, { weekday: "short" })}</span>
+                <span>{dayText(day.date, LOCALE_TAG, { weekday: "short" })}</span>
                 {day.date === next && <small>{week === undefined ? t("Nächste Woche", "Next week") : `${t("KW", "W||calendar week")} ${week}`}</small>}
               </span>
               {plus && (

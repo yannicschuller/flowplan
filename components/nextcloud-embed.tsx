@@ -14,7 +14,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ArrowSquareOut, Cloud, File, FileDoc, FileImage, FilePdf, FileText, LockSimple, X } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "./i18n";
-import { PdfInline } from "./pdf-viewer";
+import { PdfInline } from "./pdf-document";
 import { openOffice } from "./office-viewer";
 import { api } from "./ui";
 import { sizeText } from "@/lib/size-text";

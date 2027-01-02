@@ -352,7 +352,7 @@ export function useFacilitation(o: FacilitationOptions) {
   useEffect(() => {
     if (!cardDb || fields?.db === cardDb) return;
     let alive = true;
-    void api<{ database?: { fields: CardField[] } }>(`/api/pages/${cardDb}`)
+    void api<{ database?: { fields: CardField[] } }>(`/api/pages/${cardDb}?rows=none`)
       .then((data) => {
         if (!alive) return;
         const list = (data.database?.fields || []).slice(1).filter((f) => ["number", "select", "text"].includes(f.type));

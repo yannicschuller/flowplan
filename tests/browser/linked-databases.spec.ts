@@ -373,6 +373,8 @@ test("an embed keeps what is open in it over failed refreshes, not over a refusa
   const title = record.getByRole("textbox", { name: "Titel des Eintrags" });
   await title.fill("Alpha halb");
   status = 502;
+  // Somebody else's change: the embed asks again, and until it has an answer.
+  await f.command({ action: "row.create", pageId: f.source.id, cells: { title: "Dazu" } });
   await expect.poll(() => failed, { timeout: 15_000 }).toBeGreaterThan(1);
   await expect(title).toHaveValue("Alpha halb");
   await expect(page.locator(".load-failed")).toHaveCount(0);

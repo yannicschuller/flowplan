@@ -361,6 +361,15 @@ test("single Markdown keeps live links, inline record bodies and rejects invalid
   await assert.rejects(exportPage(root), { status: 404 });
 });
 
+test("a bar in formatted text stays in its table cell, escaped already or not", async () => {
+  const table = await page("Bars", "database");
+  const schema = await database(table);
+  await command(owner, { action: "database.update", pageId: table, version: schema.version, fields: [...schema.fields, { id: "note", name: "Note", type: "text" }], views: schema.views });
+  for (const note of ["one|two", "three\\|four", "C:\\\\|D:"]) await command(owner, { action: "row.create", pageId: table, cells: { title: "Entry", note } });
+  const md = (await exportPage(table)).bytes.toString();
+  for (const cell of ["| one\\|two |", "| three\\|four |", "| C:\\\\\\|D: |"]) assert.ok(md.includes(cell), `${cell}\n${md}`);
+});
+
 test("missing referenced files abort the ZIP without silently dropping attachments", async () => {
   const root = await page("Missing attachment"),
     asset = await file(root, "missing.txt");

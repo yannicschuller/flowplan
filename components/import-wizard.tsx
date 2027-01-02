@@ -88,7 +88,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { packageFile } from "@/lib/marketplace-handover";
 import { counted, importedLine } from "@/lib/counted";
 import { useT } from "./i18n";
-import { cancelImport, ImportBusy, ImportCancelled, importEnded, importErrorText, importFailed, importGoesOn, importLimitLine, importTooLargeText, importZipFile, refusal, sendImport, waitForJob, warningText, type ImportLimit, type JobState, type RunningJob } from "./import-client";
+import { cancelImport, ImportBusy, ImportCancelled, importEnded, importErrorText, importFailed, importGoesOn, importLimitLine, importTooLargeText, refusal, sendImport, startZipImport, waitForJob, warningText, zipOutcome, type ImportLimit, type JobState, type RunningJob } from "./import-client";
 import { ImportRunning, ProgressLine, type Progress } from "./import-running";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
 import { Select } from "./select";
@@ -96,6 +96,7 @@ import { Switch } from "./settings-ui";
 import { openTemplateFile, useMarketplace } from "./marketplace";
 import { needsConnection, reportError } from "./ui";
 import { queueDatabaseImport } from "./pending-database-import";
+import "@/app/import-wizard.css";
 
 type T = (de: string, en: string) => string;
 type SpaceInfo = { id: string; name: string };
@@ -521,7 +522,7 @@ export function ImportWizard({
       }
       case "zip": {
         const file = id === "whiteboard" ? await bundle(files, id) : files[0];
-        const result = await importZipFile({ workspaceId: workspace.id, spaceId: space, file }, setProgress);
+        const result = zipOutcome(await follow(await startZipImport({ workspaceId: workspace.id, spaceId: space, file }, setProgress)));
         return {
           lines: [importedLine(t, result)],
           warnings: [],

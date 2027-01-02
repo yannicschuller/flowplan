@@ -12,6 +12,7 @@
 //     pages and forms – through the publication's or form's own address,
 //     never to anyone else.
 import { z } from "zod";
+import { bodyLength } from "./body-length";
 import { all, audit, id, one, run, sql } from "./db";
 import { ct } from "./content-locale";
 import { HttpError } from "./auth";
@@ -247,7 +248,7 @@ export function fontResponse(file: { mime: string; data: Buffer }, shared = fals
   return new Response(new Uint8Array(file.data), {
     headers: {
       "Content-Type": file.mime,
-      "Content-Length": String(file.data.length),
+      ...bodyLength(file.data.length),
       "Cache-Control": `${shared ? "public" : "private"}, max-age=31536000, immutable`,
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",

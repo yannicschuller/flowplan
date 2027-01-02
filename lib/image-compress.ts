@@ -61,3 +61,11 @@ export async function compressImage(file: File): Promise<File> {
     bitmap.close();
   }
 }
+
+// A picture with the markings drawn on it, as it is uploaded: made smaller
+// like any photo (drawn, it is a PNG of several times the photo's size) and
+// named after the picture it was made from.
+export function markedPicture(blob: Blob, name: string | null | undefined): Promise<File> {
+  const base = (name || "bild").replace(/\.[a-z0-9]+$/i, "");
+  return compressImage(new File([blob], `${base}-markiert.${blob.type === "image/png" ? "png" : "jpg"}`, { type: blob.type }));
+}

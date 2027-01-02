@@ -18,6 +18,7 @@ Alle Daten liegen in einem Verzeichnis. Mit einem S3-Speicher werden Dateien ges
 | `secrets.key` | Schlüssel für gespeicherte Geheimnisse, nur ohne `FLOWPLAN_ENCRYPTION_KEY` und `FLOWPLAN_SECRETS_KEY` ([Konfiguration](/configuration-storage#gespeicherte-geheimnisse)) |
 | `pre-restore-…`, `pre-move-…` | Vorheriger Stand nach einer Wiederherstellung bzw. einem [Umzug](/move-instance); nach ein paar Tagen löschen |
 | `ocr/` | Sprachdaten der Texterkennung, werden bei Bedarf neu angelegt |
+| `tmp/small-pictures/` | Kleine Fassungen von Bildern für Listen und Galerien (höchstens 512 MB, und höchstens ein Zehntel des freien Platzes). Werden bei Bedarf neu angelegt und gehören in keine Sicherung; löschen ist jederzeit möglich. {since=0.18.0} |
 
 ### Wie Flowplan die SQLite-Datei nutzt {since=0.11.0}
 
@@ -91,6 +92,8 @@ sqlite3 /app/data/flowplan.sqlite "VACUUM INTO '/backup/flowplan.sqlite'"
 Dazu `uploads/` und `web-push-keys.json` mitsichern.
 
 **Einstellungen → Instanz → Speicher & Sicherung → Sicherung** zeigt einen Überblick der geplanten Sicherung und listet die vorhandenen Sicherungen jedes Ziels mit **Prüfen** und **Wiederherstellen** – siehe [Aus der Liste wiederherstellen](/restore#aus-der-liste-wiederherstellen). {since=0.16.0}
+
+**Jetzt sichern** läuft auch ohne die offene Seite weiter; die Karte zeigt Schritt und Dauer. {since=0.18.0}
 
 Mit **PostgreSQL** werden die geplanten Sicherungen und **Jetzt sichern** zu `pg_dump`-Archiven (`flowplan-….dump`), Litestream entfällt; Ziele, Verschlüsselung und Aufbewahrung bleiben gleich. Siehe [Sicherungen mit pg_dump](/postgresql#sicherungen-mit-pg-dump).
 

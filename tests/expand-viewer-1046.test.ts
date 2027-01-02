@@ -160,7 +160,7 @@ test("a document's items in order; read-only images get their button", async () 
       <div data-mermaid="graph TD; A--&gt;B" data-diagram-state="ready"><img id="m" src="data:image/svg+xml,%3Csvg%3E%3C%2Fsvg%3E"><div class="diagram-tools"></div></div>
       <div data-mermaid="graph" data-diagram-state="error">Fehler</div>
       <div data-link-image="x"><a href="#"><img id="l" src="/l.png" alt=""></a></div>
-      <img id="b" src="/api/files/b" alt="">
+      <div class="database-gallery"><img id="b" src="/api/files/b?small=960" alt=""></div>
       <img id="s" src="/api/files/s" alt="klein">
     </div>`;
   // Sizes as a browser would report them.
@@ -181,6 +181,7 @@ test("a document's items in order; read-only images get their button", async () 
   assert.deepEqual(
     items.map((item) => (item.kind === "image" ? `image ${item.src} ${item.title}` : `diagram ${item.source} ${item.title}`)),
     ["image /api/files/a Überblick", "diagram graph TD; A-->B Architektur", "image /api/files/b "],
+    "a gallery's cover opens as the picture itself",
   );
 
   // Opened from the second item: all three, at position 1.

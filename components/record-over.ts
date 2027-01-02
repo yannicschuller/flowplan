@@ -8,6 +8,9 @@ import type { RelatedTarget } from "./use-related-record";
 // (components/pointer-drag.ts).
 export const RECORD_OVER = "flowplan:open-record-over";
 
+// A record changed over the start page: its widgets load again once it closes.
+export const RECORD_OVER_CHANGED = "flowplan:record-over-changed";
+
 // Whether it opens here. False: nobody took it (a phone, the record's own
 // database on screen, a database that opens records beside or as a page) –
 // the caller then goes to the record's address as before.

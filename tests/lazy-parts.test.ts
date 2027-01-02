@@ -39,10 +39,12 @@ test("every part loaded on demand goes through loadView", () => {
   assert.ok(seen > 150, `${seen} lazy parts found`);
 });
 
-test("the app's frame and a database come without the editor", () => {
-  // Every module a file loads with it (not types, not on demand).
+// Every module a file loads with it (not types, not on demand), by the one
+// that first loads it. `enter` says whether to look into a module.
+const EDITOR = /^(?:@tiptap\/|prosemirror-|yjs$|y-prosemirror)/;
+function loadedWith(files: string[], enter: (file: string) => boolean, check: (name: string, way: string) => void = () => {}) {
   const from = new Map<string, string>();
-  const queue = ["components/workspace-app.tsx", "components/database-view.tsx"];
+  const queue = [...files];
   const fileOf = (name: string, by: string) => {
     const path = name.startsWith("@/") ? name.slice(2) : name.startsWith(".") ? join(dirname(by), name) : "";
     return path && ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((end) => path + end).find((p) => /\.tsx?$/.test(p) && existsSync(p));
@@ -54,14 +56,68 @@ test("the app's frame and a database come without the editor", () => {
       if (names && names[1].split(",").every((n) => !n.trim() || n.trim().startsWith("type "))) continue;
       let way: string = `${m[2]} < ${file}`;
       for (let up: string | undefined = from.get(file); up; up = from.get(up)) way += ` < ${up}`;
-      assert.ok(!/^(?:@tiptap\/|prosemirror-|yjs$|y-prosemirror)/.test(m[2]), way);
+      check(m[2], way);
       const next = fileOf(m[2], file);
-      if (next && !from.has(next) && !next.endsWith("workspace-app.tsx")) {
+      if (next && !from.has(next)) {
         from.set(next, file);
-        queue.push(next);
+        if (enter(next)) queue.push(next);
       }
     }
-  assert.ok(from.size > 300, `${from.size} modules`);
+  return from;
+}
+
+test("the app's frame and a database come without the editor", () => {
+  const modules = loadedWith(
+    ["components/workspace-app.tsx", "components/database-view.tsx"],
+    (file) => !file.endsWith("workspace-app.tsx"),
+    (name, way) => assert.ok(!EDITOR.test(name), way),
+  );
+  assert.ok(modules.size > 300, `${modules.size} modules`);
+});
+
+const inBrowser = (file: string) => /^"use client"/m.test(readFileSync(file, "utf8").slice(0, 2000));
+test("a shared page comes without the editor; a board, a feed or the forms of an editing link load with the page that has one", () => {
+  // What the server draws stays there: the browser gets the components
+  // marked "use client" and everything they load.
+  const pages = [...loadedWith(["app/share/[token]/page.tsx"], (file) => !inBrowser(file)).keys()].filter(inBrowser);
+  assert.ok(pages.includes("components/read-only-document.tsx") && pages.includes("components/public-parts.tsx"), pages.join(", "));
+  const modules = loadedWith(pages, () => true, (name, way) => assert.ok(!EDITOR.test(name), way));
+  for (const part of ["components/whiteboard/render.tsx", "components/shared-interactions.tsx", "components/shared-live.ts", "components/cell-input.tsx", "components/feed-compact.tsx", "components/public-study.tsx"])
+    assert.ok(!modules.has(part) && !pages.includes(part), `${part} < ${modules.get(part)}`);
+});
+
+// Those pages start with their own texts of a language (lib/public-texts.ts):
+// a part drawn on the server with the page would show in English, or wait
+// for the whole catalogue, if `npm run i18n` did not count it in.
+test("a part the server draws with a page opened without the app has its texts there", () => {
+  const listed = [...readFileSync("scripts/i18n.mjs", "utf8").match(/DRAWN_WITH_PAGE = new Set\(\[(.*?)\]/)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const dirs = ["login", "register", "reset", "book", "forms", "ticket", "collect", "share"];
+  const starts = ["app/page.tsx", "app/layout.tsx", ...dirs.flatMap((dir) => walk(`app/${dir}`)).filter((file) => file.endsWith("/page.tsx"))];
+  const pages = [...loadedWith(starts, (file) => !inBrowser(file)).keys()].filter(inBrowser);
+  const drawn = [...new Set([...pages, ...loadedWith(pages, () => true).keys()])].filter((file) =>
+    [...readFileSync(file, "utf8").matchAll(/dynamic\(\(\) => loadView\(.*/g)].some((m) => !/ssr: false/.test(m[0])),
+  );
+  assert.deepEqual(drawn.sort(), listed.filter((file) => file !== "components/sign-in-entry.tsx").sort());
+  for (const file of drawn) for (const m of readFileSync(file, "utf8").matchAll(/dynamic\(\(\) => loadView\(.*/g)) assert.match(m[0], /, (?:part|\{ withPage: true \})\)\)/, `${file}: ${m[0]}`);
+});
+
+// Every page waits for the style sheets of app/layout.tsx. A feature's sheet
+// comes with its component, and only what loads that component may use it.
+test("the styles of a feature on demand come with it, and nothing else uses them", () => {
+  const classesIn = (sheet: string) => [...readFileSync(sheet, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\.([a-z][\w-]*)(?=[^{};]*\{)/g)].map((m) => m[1]);
+  const sheets = readdirSync("app").filter((name) => name.endsWith(".css")).map((name) => `app/${name}`);
+  for (const [sheet, entry, parts] of [
+    ["app/admin-monitoring.css", "components/settings/admin/monitoring.tsx", /^components\/settings\/admin\/(?:monitoring|error-issue)[\w-]*\.tsx$/],
+    ["app/import-wizard.css", "components/import-wizard.tsx", /^components\/import-(?:wizard|running)\.tsx$/],
+  ] as const) {
+    assert.doesNotMatch(readFileSync("app/layout.tsx", "utf8"), new RegExp(sheet.slice(4)));
+    assert.match(readFileSync(entry, "utf8"), new RegExp(`^import "@/${sheet}";$`, "m"));
+    const elsewhere = new Set(sheets.filter((other) => other !== sheet).flatMap(classesIn));
+    const own = [...new Set(classesIn(sheet))].filter((name) => name.includes("-") && !elsewhere.has(name));
+    assert.ok(own.length > 30, `${sheet}: ${own.length}`);
+    const used = new RegExp(`["'\\s\`](?:${own.join("|")})["'\\s\`]`);
+    for (const file of [...walk("components"), ...walk("app")]) if (!parts.test(file)) assert.doesNotMatch(readFileSync(file, "utf8").replace(/^\s*\/\/.*$/gm, ""), used, `${file} uses a class of ${sheet}`);
+  }
 });
 
 test("a part that failed offline comes once the connection is back, also when that was before it showed", async () => {

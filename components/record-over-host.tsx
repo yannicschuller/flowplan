@@ -9,7 +9,7 @@ import { parsePageLocation } from "@/lib/page-location";
 import { recordsOpenOver } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
 import { appCache, pageKey } from "@/lib/swr-cache";
-import { RECORD_OVER } from "./record-over";
+import { RECORD_OVER, RECORD_OVER_CHANGED } from "./record-over";
 import { loadView } from "./load-view";
 import type { RecordData } from "./related-record";
 import { useRelatedRecord, type RelatedTarget } from "./use-related-record";
@@ -49,6 +49,21 @@ export function RecordOverHost(props: {
     window.addEventListener(RECORD_OVER, show);
     return () => window.removeEventListener(RECORD_OVER, show);
   }, [open]);
+  // What shows the record behind it hears of changes once it is closed, or
+  // later still: the last save can come after that.
+  const touched = useRef(false);
+  const shown = useRef(target);
+  shown.current = target;
+  useEffect(() => {
+    if (target || !touched.current) return;
+    touched.current = false;
+    window.dispatchEvent(new Event(RECORD_OVER_CHANGED));
+  }, [target]);
+  const changed = () => {
+    if (shown.current) touched.current = true;
+    else window.dispatchEvent(new Event(RECORD_OVER_CHANGED));
+    return props.onChanged();
+  };
   if (!target) return null;
-  return <RelatedRecord {...props} key={target.rowId} target={target} onClose={close} onOpenInDatabase={openInDatabase} stay={over} />;
+  return <RelatedRecord {...props} onChanged={changed} key={target.rowId} target={target} onClose={close} onOpenInDatabase={openInDatabase} stay={over} />;
 }

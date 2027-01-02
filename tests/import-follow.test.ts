@@ -10,7 +10,7 @@ import { join } from "node:path";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-import-follow-"));
 const { run, one, id } = await import("../lib/db");
 const jobs = await import("../lib/background-jobs");
-const { waitForJob, refusal, ImportBusy, ImportCancelled } = await import("../components/import-client");
+const { waitForJob, refusal, importZipFile, ImportBusy, ImportCancelled } = await import("../components/import-client");
 
 const owner = { id: id() };
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", owner.id, owner.id, "follow", "follow@example.test");
@@ -132,4 +132,47 @@ test("an import that ends while its state is being read is done, not interrupted
     );
     assert.ok(seen.every(Boolean), `round ${round}: ${seen.map((s) => s?.status ?? "interrupted").join(", ")}`);
   }
+});
+
+test("a ZIP import starts once however often its upload is sent, and its job is followed", async () => {
+  const sent: { url: string; key: string | undefined; form: FormData }[] = [];
+  // The first answer is lost on the way, the second arrives.
+  class Request {
+    upload = { addEventListener() {}, onload: null as null | (() => void) };
+    status = 0;
+    responseText = "";
+    onload!: () => void;
+    onerror!: () => void;
+    headers: Record<string, string> = {};
+    url = "";
+    open(_method: string, url: string) {
+      this.url = url;
+    }
+    setRequestHeader(name: string, value: string) {
+      this.headers[name] = value;
+    }
+    addEventListener() {}
+    send(form: FormData) {
+      sent.push({ url: this.url, key: this.headers["Idempotency-Key"], form });
+      this.upload.onload?.();
+      if (sent.length === 1) return void setImmediate(() => this.onerror());
+      this.status = 202;
+      this.responseText = JSON.stringify({ job: JOB });
+      setImmediate(() => this.onload());
+    }
+  }
+  const real = { XMLHttpRequest: globalThis.XMLHttpRequest, fetch: globalThis.fetch, setTimeout: globalThis.setTimeout, window: (globalThis as { window?: unknown }).window };
+  const answers = [json({ status: "running", progress: 0.2, step: { phase: "create", done: 2, total: 9 } }), json({ status: "done", result: { rootIds: ["a"], pages: 9, databases: 2, whiteboards: 1, rows: 4, files: 3 } })];
+  Object.assign(globalThis, { XMLHttpRequest: Request, fetch: async () => answers.shift(), setTimeout: (run: () => void) => real.setTimeout(run, 0), window: { addEventListener() {}, removeEventListener() {} } });
+  const shown: unknown[] = [];
+  try {
+    const outcome = await importZipFile({ workspaceId: "w", spaceId: "s", file: new File(["zip"], "export.zip") }, (progress) => shown.push(progress));
+    assert.deepEqual(outcome, { rootIds: ["a"], pages: 6, folders: undefined, databases: 2, whiteboards: 1, rows: 4, files: 3 });
+  } finally {
+    Object.assign(globalThis, real);
+  }
+  assert.equal(sent.length, 2);
+  assert.ok(sent[0].key && sent[0].key === sent[1].key, "the same key");
+  assert.equal(sent[0].form.get("background"), "1");
+  assert.deepEqual(shown.at(-1), { phase: "work", share: 0.2 });
 });

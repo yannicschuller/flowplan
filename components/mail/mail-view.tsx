@@ -25,10 +25,11 @@ import { clockOptions, formatDateTime } from "@/lib/clock";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useClockVersion } from "@/lib/use-clock";
 import { useLocale, useT } from "../i18n";
-import { showToast } from "../toast";
+import { dismissToast, showToast } from "../toast";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { AccountDialog } from "./account-dialog";
 import { devicePrefs, installMailBackground } from "./background";
+import { SendingRows } from "./sending";
 import { folderName } from "./folder-icon";
 import { blankDraft, editDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-compose";
 import { isEditableDraft } from "@/lib/mail-app/draft";
@@ -50,6 +51,7 @@ import type { Organiser } from "./organise";
 import { labelsOf } from "@/lib/mail-app/organise";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
 import { ScreenHeading } from "../screen-heading";
+import { ListSkeleton } from "../skeleton";
 import { MailLoadFailed, MailSetup, MailUnlock } from "./vault-screens";
 import { PasskeyOffer } from "./passkey-offer";
 import { TeamBadge, TeamViews, teamItemOf, useConversationKeys } from "./team-views";
@@ -82,15 +84,18 @@ const TeamPanel = lazy(() => loadView(() => import("./team-inbox")));
 // What a mail being sent was written as, for putting it back.
 const sendDrafts = new WeakMap<SendJob, ComposeDraft>();
 // Mails that are nowhere but here: closed and not stored, or not sent while
-// another one is open. The toast opens the last one again, from any page;
-// after it come the ones before.
+// another one is open. One toast stands for all of them: it opens the last
+// one again, from any page; after it come the ones before.
 type Adrift = { draft: ComposeDraft; text: string; detail?: string; open: (draft: ComposeDraft) => void };
 const adrift: Adrift[] = [];
+let offered: number | undefined;
 function offerDraft(mail?: Adrift) {
   if (mail) adrift.push(mail);
   const last = adrift.at(-1);
+  if (offered !== undefined) dismissToast(offered);
+  offered = undefined;
   if (!last) return;
-  showToast({
+  offered = showToast({
     text: last.text,
     detail: last.detail,
     tone: "error",
@@ -124,9 +129,9 @@ function MailScreen({ place }: { place: MailPlace }) {
   let content;
   if (snapshot.phase === "loading")
     content = (
-      <p className="muted mail-gate" role="status">
-        {t("Wird geladen …", "Loading …")}
-      </p>
+      <div className="mail-loading">
+        <ListSkeleton rows={8} />
+      </div>
     );
   else if (snapshot.phase === "error") content = <MailLoadFailed />;
   else if (snapshot.phase === "none") content = <MailSetup />;
@@ -329,10 +334,10 @@ function MessageRow({
           ))}
           {team}
         </span>
-        {(e.snippet || account) && (
-          <span className="mail-row-snippet">
+        {(e.snippet || account || e.coming) && (
+          <span className="mail-row-snippet" aria-busy={e.coming || undefined}>
             {account && <span className="mail-row-account">{accountLabel(account)}</span>}
-            {e.snippet}
+            {e.snippet || (e.coming ? "\u00a0" : null)}
           </span>
         )}
         {unread && <span className="sr-only">{t(", ungelesen", ", unread")}</span>}
@@ -471,8 +476,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     };
     runtime.onSent = () => showToast({ text: t("Gesendet.", "Sent.") });
     runtime.onSendFailed = failed(true);
+    // On another page the same is said: "Sending …" stood there as well.
     return () => {
-      runtime.onSent = null;
       runtime.onSendFailed = failed(false);
     };
   }, [runtime, t, ctx.boot, openDraft]);
@@ -496,9 +501,10 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       action: { label: t("Ansehen", "View||action"), run: () => setScheduledOpen(true) },
     });
   };
-  const onSend = (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => {
-    const job: SendJob = { accountId: account.id, message, draft: draft.saved, answered: draft.answered, remindDays: draft.remindDays ?? 0 };
+  const onSend = (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount, storing?: Promise<ComposeDraft["saved"]>) => {
+    const job: SendJob = { accountId: account.id, message, draft: draft.saved, storing, answered: draft.answered, remindDays: draft.remindDays ?? 0 };
     sendDrafts.set(job, draft);
+    void storing?.then((saved) => sendDrafts.set(job, { ...draft, saved }));
     setCompose(null);
     const seconds = snapshot.settings.undoSeconds;
     const id = runtime.send(job);
@@ -516,7 +522,6 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           },
         },
       });
-    else showToast({ text: t("Wird gesendet …", "Sending …") });
   };
 
   // The hits as they are now: flagged, read, moved or deleted since.
@@ -1024,6 +1029,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             />
             {t("In allen Ordnern suchen", "Search all folders")}
           </label>
+          <SendingRows queue={runtime.sendQueue} />
           {org && <Suspense fallback={null}><OverdueBar org={org} /></Suspense>}
           {results && hits && (
             <p className="mail-list-note muted" role="status">
@@ -1056,6 +1062,10 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               title={results ? t("Nichts gefunden", "Nothing found") : teamView !== "all" ? t("Keine Unterhaltungen in dieser Ansicht", "No conversations in this view") : t("Keine Mails", "No mail")}
               text={teamView !== "all" && list?.more ? t("Gezählt werden die geladenen Mails.", "Only the loaded mail counts.") : undefined}
             />
+          ) : rows.length === 0 && loading && !results ? (
+            <div className="mail-loading">
+              <ListSkeleton rows={8} avatar={avatars} label={t("Mails werden geladen …", "Loading mail …")} />
+            </div>
           ) : (
             <ul className="mail-list" ref={listRef} aria-busy={loading || undefined} onScroll={(e) => (listTop.current = { place: listPlace, top: e.currentTarget.scrollTop })}>
               {listRows.map((row) => (
@@ -1084,11 +1094,6 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                 />
               ))}
             </ul>
-          )}
-          {rows.length === 0 && loading && (
-            <p className="mail-list-note muted" role="status">
-              {t("Mails werden geladen …", "Loading mail …")}
-            </p>
           )}
           {list?.more && !results && (
             <div className="mail-list-more">
@@ -1131,9 +1136,9 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           {selected && selectedRow && selectedRow.messages.length > 1 ? (
             <Suspense
               fallback={
-                <p className="muted mail-reader-loading" role="status">
-                  {t("Wird geladen …", "Loading …")}
-                </p>
+                <div className="mail-loading">
+                  <ListSkeleton rows={4} />
+                </div>
               }
             >
               <MailConversation
@@ -1170,9 +1175,9 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               action={!ctx.phone && <Button onClick={() => open(null)}>{t("Zurück zur Liste", "Back to the list")}</Button>}
             />
           ) : place.uid ? (
-            <p className="muted mail-reader-loading" role="status">
-              {t("Wird geladen …", "Loading …")}
-            </p>
+            <div className="mail-loading">
+              <ListSkeleton rows={4} />
+            </div>
           ) : (
             <EmptyState size="sm" icon={<EnvelopeSimple />} title={t("Keine Mail ausgewählt", "No mail selected")} text={t("J und K gehen durch die Liste, C schreibt eine neue.", "J and K go through the list, C writes a new one.")} />
           )}

@@ -17,6 +17,7 @@ import { notificationDefaults, notificationOn } from "./notification-kinds";
 import { noteStatement, noteTransaction as noteTransactionMetric, runtimeMetricsOn } from "./runtime-metrics";
 import { currentTx, dbContext, postgresUrl, readerThread } from "./db-driver/context";
 import { closeDatabase, database } from "./db-driver";
+import { dropSmallPictures } from "./small-picture-files";
 // SQL that differs between SQLite and PostgreSQL (lib/db-driver/dialect.ts):
 // `sql` is the dialect of this process, `nowText()` the CURRENT_TIMESTAMP text.
 export { sql, nowText, daysAgoText } from "./db-driver/dialect";
@@ -5217,6 +5218,7 @@ async function cleanDeletedFiles() {
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") continue;
       }
+      dropSmallPictures(fileId);
       await run("DELETE FROM pending_file_deletions WHERE id=?", fileId);
     }
   }

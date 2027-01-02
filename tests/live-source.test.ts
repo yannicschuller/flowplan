@@ -5,6 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FIRST_MS, LiveSource, LONGEST_MS, refusedAccess, type LiveSourceEnv } from "../components/live-source";
+import { claimStream, fewConnections } from "../components/stream-budget";
+import { HIDDEN_MS } from "../components/while-shown";
 import { ApiError } from "../components/ui";
 
 type Fake = Omit<ReturnType<LiveSourceEnv["open"]>, "readyState"> & { readyState: number; url: string; closed: boolean };
@@ -125,4 +127,79 @@ test("documents, boards, notebooks and shared pages use it", () => {
     assert.ok(code.includes("new LiveSource("), file);
     assert.ok(!code.includes("new EventSource("), file);
   }
+});
+
+test("hidden for a minute it closes, shown again it opens with what the page has by then", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { env, sources } = browser();
+  let hidden = false,
+    changed = () => {};
+  const show = (value: boolean) => {
+    hidden = !value;
+    changed();
+  };
+  env.shown = { hidden: () => hidden, watch: (told) => ((changed = told), () => (changed = () => {})) };
+  let has = 1,
+    downs = 0;
+  const source = new LiveSource(() => `/api/x?has=${has}`, env);
+  source.onerror = () => downs++;
+  show(false);
+  t.mock.timers.tick(HIDDEN_MS - 1);
+  show(true);
+  t.mock.timers.tick(HIDDEN_MS);
+  assert.deepEqual([sources.length, downs], [1, 0], "a quick look at another tab changes nothing");
+  show(false);
+  t.mock.timers.tick(HIDDEN_MS);
+  assert.deepEqual([sources[0].closed, downs], [true, 1]);
+  t.mock.timers.tick(10 * LONGEST_MS);
+  assert.equal(sources.length, 1);
+  has = 2;
+  show(true);
+  assert.deepEqual(sources.map((s) => s.url), ["/api/x?has=1", "/api/x?has=2"]);
+  assert.equal(source.url, "/api/x?has=2");
+  // Waiting for its next try when the tab is hidden: nothing follows.
+  refused(sources[1]);
+  show(false);
+  t.mock.timers.tick(HIDDEN_MS);
+  const before = sources.length;
+  t.mock.timers.tick(10 * LONGEST_MS);
+  assert.equal(sources.length, before);
+  source.close();
+  show(true);
+  assert.equal(sources.length, before, "the page was left");
+});
+
+test("a tab that began in the background opens it once it is shown", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { env, sources } = browser();
+  let hidden = true,
+    changed = () => {};
+  env.shown = { hidden: () => hidden, watch: (told) => ((changed = told), () => {}) };
+  new LiveSource("/api/x", env);
+  t.mock.timers.tick(HIDDEN_MS * 2);
+  assert.equal(sources.length, 0);
+  hidden = false;
+  changed();
+  assert.equal(sources.length, 1);
+});
+
+test("where a browser allows only six connections, two synced blocks have a stream", () => {
+  const at = { protocol: "https:", origin: "https://f.test" };
+  const answered = (...list: [string, string][]) => () => list.map(([name, nextHopProtocol]) => ({ name, nextHopProtocol }));
+  assert.equal(fewConnections({ protocol: "http:", origin: "http://server:3000" }, answered()), true);
+  assert.equal(fewConnections(at, answered(["https://f.test/", "http/1.1"])), true);
+  assert.equal(fewConnections(at, answered(["https://f.test/", "h2"])), false);
+  // The page came from the service worker, and another server is not this one.
+  assert.equal(fewConnections(at, answered(["https://f.test/", ""], ["https://tiles.test/1", "http/1.1"], ["https://f.test/api/bootstrap", "h3"])), false);
+  assert.equal(fewConnections(at, answered()), false);
+  const held = [claimStream(() => true), claimStream(() => true), claimStream(() => true)];
+  assert.deepEqual(held.map(Boolean), [true, true, false]);
+  held[0]!();
+  held[0]!();
+  const next = claimStream(() => true);
+  assert.ok(next);
+  assert.equal(claimStream(() => true), null, "given back once");
+  const many = claimStream(() => false);
+  assert.ok(many);
+  for (const release of [held[1], next, many]) release!();
 });

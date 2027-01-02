@@ -11,7 +11,6 @@
 // plain link card without the button.
 import { useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { ArrowSquareOut, FileDoc, GoogleDriveLogo, ListChecks, MapTrifold, PresentationChart, Table } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "./i18n";
 import { embedOpenUrl, embedProvider } from "@/lib/embed-providers";
@@ -93,21 +92,6 @@ export function ConsentEmbed({ src, title, published = false }: { src: string; t
         )}
       </div>
     </div>
-  );
-}
-
-// The block in the editor.
-export function ConsentEmbedView({ node, selected }: NodeViewProps) {
-  const { src, title, width } = node.attrs as { src: string; title: string; width: number };
-  return (
-    <NodeViewWrapper
-      className={`consent-embed${selected ? " is-selected" : ""}`}
-      data-consent-embed={src}
-      style={width && width !== 100 ? { width: `${width}%` } : undefined}
-      contentEditable={false}
-    >
-      <ConsentEmbed src={src} title={title} />
-    </NodeViewWrapper>
   );
 }
 

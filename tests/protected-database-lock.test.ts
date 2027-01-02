@@ -108,6 +108,6 @@ test("the split pane shows the lock screens instead of the page's view", () => {
 
 test("a related record of a locked database shows the protection's lock screen, not the journal's", () => {
   const related = source("components/related-record.tsx");
-  assert.ok(before(related, /data\?\.locked\?\.protected \?/, /data\?\.locked \? \(\s*<JournalLockScreen/));
+  assert.ok(before(related, /data\??\.locked\?\.protected \?/, /data\??\.locked \? \(\s*<JournalLockScreen/));
   assert.match(related, /<ProtectedLockScreen info=\{data\.locked\.protected\}/);
 });

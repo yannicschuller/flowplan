@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, Page, View } from "../lib/types";
+import type { Field, Identity, Page, View, Row } from "../lib/types";
 import type { TileLook } from "../lib/tile-look";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-dashboard-"));
@@ -17,6 +17,8 @@ const { compactLook, tileColor } = await import("../lib/tile-look");
 const { copyDashboard, dashboardData, dashboardSummary, dashboardTiles } = await import("../lib/dashboard");
 const { exportMarkdown } = await import("../lib/markdown-export");
 const { currentStreak } = await import("../components/journal-view");
+const { chartPoints, chartSeries } = await import("../lib/database-chart");
+const { recordTitleText } = await import("../lib/record-title-text");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -104,6 +106,23 @@ test("a chart tile with several series (#1812): further values or a property, hi
   assert.deepEqual([chart("s").seriesField, chart("s").seriesMode, chart("s").showLegend], ["status", "stacked", true]);
   assert.deepEqual([chart("same").seriesField, chart("same").showLegend], [undefined, false]);
   assert.equal(chart("d").measures, undefined);
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
+});
+
+test("a chart over a database with a calculated title: its records are named, without the values the name is made of", async () => {
+  const orders = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Orders" })).id as string;
+  const calculated: Field[] = [
+    { id: "title", name: "Name", type: "formula", formula: 'concat({number}, " ", {customer})' },
+    { id: "number", name: "Number", type: "number" },
+    { id: "customer", name: "Customer", type: "text" },
+    { id: "status", name: "Status", type: "select", options: ["Open"] },
+  ];
+  await act({ action: "database.update", pageId: orders, version: (await database(orders)).version, fields: calculated, views: [views[0]] });
+  await act({ action: "row.create", pageId: orders, cells: { number: 7, customer: "Ada", status: "Open" } });
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [{ id: "c", type: "chart", source: orders, kind: "bar", xField: "status", aggregate: "count" }] });
+  const { c } = (await dashboardData(viewer, await page(dashboard), "viewer")).data as Record<string, { rows: Row[]; fields: Field[] }>;
+  assert.equal(Object.hasOwn(c.rows[0].cells, "customer"), false);
+  assert.equal(recordTitleText(c.rows[0], c.fields, { members: [], t: (de) => de, calculated: true }), "7 Ada");
   await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
 });
 
@@ -236,6 +255,119 @@ test("chart tiles carry the filtered records and a chart view", async () => {
   assert.equal(chart.view.type, "chart");
   assert.equal(chart.view.chart.kind, "donut");
   assert.equal(chart.view.chart.yField, "hours");
+});
+
+test("a chart tile carries only what the chart draws, with the names of its groups", async () => {
+  const create = async (title: string, own: Field[], views = [{ id: "all", name: "All", type: "table", filters: [], sorts: [] }] as View[]) => {
+    const pid = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title })).id as string;
+    await act({ action: "database.update", pageId: pid, version: (await database(pid)).version, fields: own, views });
+    return pid;
+  };
+  const row = async (pageId: string, cells: Record<string, unknown>) => (await act({ action: "row.create", pageId, cells })).id as string;
+  const countries = await create("Countries", [{ id: "title", name: "Name", type: "text" }]);
+  const [at, de] = [await row(countries, { title: "Austria" }), await row(countries, { title: "Germany" })];
+  const customers = await create("Customers", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "country", name: "Country", type: "relation", relationPage: countries },
+    { id: "note", name: "Note", type: "text" },
+    { id: "fee", name: "Fee", type: "number", format: "euro" },
+  ]);
+  const [acme, zeta, unused] = [
+    await row(customers, { title: "Acme", country: [de], note: "customer note", fee: 5 }),
+    await row(customers, { title: "Zeta", country: [at], note: "customer note", fee: 7 }),
+    await row(customers, { title: "Unused", note: "customer note" }),
+  ];
+  const orders = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Orders" })).id as string;
+  await act({
+    action: "database.update",
+    pageId: orders,
+    version: (await database(orders)).version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "customer", name: "Customer", type: "relation", relationPage: customers },
+      { id: "after", name: "After", type: "relation", relationPage: orders },
+      { id: "amount", name: "Amount", type: "number" },
+      { id: "twice", name: "Twice", type: "formula", formula: 'prop("Amount") * 2' },
+      { id: "land", name: "Land", type: "rollup", relationField: "customer", rollupField: "country", aggregate: "show_unique" },
+      { id: "fees", name: "Fees", type: "rollup", relationField: "customer", rollupField: "fee", aggregate: "sum" },
+      { id: "open", name: "Open", type: "checkbox" },
+      { id: "memo", name: "Memo", type: "text" },
+    ] as Field[],
+    views: [{ id: "open", name: "Open", type: "table", filters: [{ field: "open", op: "eq", value: "true" }], sorts: [] }] as View[],
+  });
+  const first = await row(orders, { title: "Closed", customer: [unused], amount: 1, open: false, memo: "order memo" });
+  for (const [title, customer, amount] of [["One", [acme], 10], ["Two", [zeta], 20], ["Three", [acme, zeta], 30]] as const)
+    await row(orders, { title, customer, after: [first], amount, open: true, memo: "order memo" });
+  const tile = (pid: string, more: Record<string, unknown>) => ({ id: pid, type: "chart", source: orders, view: "open", aggregate: "sum", yField: "twice", ...more });
+  await act({
+    action: "dashboard.save",
+    pageId: dashboard,
+    tiles: [tile("names", { xField: "customer" }), tile("lists", { xField: "land", yField: "fees" }), tile("series", { xField: "title", aggregate: "count", seriesField: "customer" }), tile("self", { xField: "after", aggregate: "count" }), tile("money", { xField: "title", yField: "fees" })],
+  });
+  const answer = ((await pageData(owner, dashboard)) as any).dashboard.data;
+  const points = (t: any) => chartPoints(t.rows, t.fields, t.view.chart, t.related, [], undefined, { schemas: t.schemas }).map((p) => [p.label, p.value]);
+  assert.deepEqual(points(answer.names), [["Acme", 80], ["Zeta", 100]]);
+  assert.deepEqual(points(answer.lists), [["Austria", 19], ["Germany", 17]]);
+  assert.deepEqual(points(answer.self), [["Closed", 3]], "a record the view leaves out is named as well");
+  const { series: names } = chartSeries(chartPoints(answer.series.rows, answer.series.fields, answer.series.view.chart, answer.series.related), answer.series.fields, answer.series.view.chart, answer.series.related);
+  assert.deepEqual(names.map((x) => x.label), ["Acme", "Zeta"]);
+  // The values it draws and the titles, nothing else of any record.
+  for (const [key, ids] of [["names", ["customer", "title", "twice"]], ["lists", ["fees", "land", "title"]], ["series", ["customer", "title"]], ["self", ["after", "title"]]] as const)
+    for (const r of answer[key].rows) assert.deepEqual([Object.keys(r).sort(), Object.keys(r.cells).sort()], [["cells", "id"], [...ids]], key);
+  assert.deepEqual(answer.names.related, { [customers]: [{ id: acme, cells: { title: "Acme" } }, { id: zeta, cells: { title: "Zeta" } }] });
+  assert.doesNotMatch(JSON.stringify(answer), /order memo|customer note|Unused/);
+  // The rollup's numbers are written in the currency of what it sums up.
+  for (const key of ["lists", "money"]) assert.equal(answer[key].schemas[customers].find((f: Field) => f.id === "fee").format, "euro", key);
+  assert.deepEqual(answer.money.related, {}, "no record of the customers for a sum");
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
+});
+
+test("a chart tile tells nobody more than they may read: related databases, hidden properties, hidden records", async () => {
+  const row = async (pageId: string, cells: Record<string, unknown>) => (await act({ action: "row.create", pageId, cells })).id as string;
+  const kind = async (title: string, own: Field[], spaceId = space) => {
+    const pid = (await act({ action: "page.create", workspaceId: wid, spaceId, kind: "database", title })).id as string;
+    await act({ action: "database.update", pageId: pid, version: (await database(pid)).version, fields: own, views: [{ id: "high", name: "High", type: "table", filters: [{ field: "pay", op: "gt", value: "50" }], sorts: [] }] });
+    return pid;
+  };
+  const closed = await kind("Closed", [{ id: "title", name: "Name", type: "text" }, { id: "pay", name: "Pay", type: "number" }], privateSpace);
+  const clients = await kind("Clients", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "pay", name: "Pay", type: "number", access: { read: "owners", write: "owners" } },
+  ]);
+  const boss = await row(closed, { title: "Secret boss", pay: 1234.5 });
+  const [open, hush] = [await row(clients, { title: "Open client", pay: 4321.5 }), await row(clients, { title: "Hush client", pay: 5 })];
+  await run("UPDATE rows SET access='private' WHERE id=?", hush);
+  const work = await kind("Work", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "boss", name: "Boss", type: "relation", relationPage: closed },
+    { id: "client", name: "Client", type: "relation", relationPage: clients },
+    { id: "pay", name: "Pay", type: "number", access: { read: "owners", write: "owners" } },
+    { id: "bossPay", name: "Boss pay", type: "rollup", relationField: "boss", rollupField: "pay", aggregate: "sum" },
+    { id: "clientPay", name: "Client pay", type: "rollup", relationField: "client", rollupField: "pay", aggregate: "sum" },
+    { id: "clientNames", name: "Client names", type: "rollup", relationField: "client", rollupField: "title", aggregate: "show_unique" },
+  ]);
+  await row(work, { title: "Job", boss: [boss], client: [open, hush], pay: 777.5 });
+  const tile = (pid: string, more: Record<string, unknown>) => ({ id: pid, type: "chart", source: work, view: "", aggregate: "sum", ...more });
+  await act({
+    action: "dashboard.save",
+    pageId: dashboard,
+    tiles: [
+      tile("boss", { xField: "boss", yField: "bossPay" }),
+      tile("client", { xField: "client", yField: "clientPay" }),
+      tile("names", { xField: "clientNames", yField: "pay" }),
+      tile("split", { xField: "pay", aggregate: "count", seriesField: "client" }),
+      tile("filtered", { view: "high", xField: "title", aggregate: "count" }),
+    ],
+  });
+  const tiles = async (who: Identity) => ((await pageData(who, dashboard)) as any).dashboard.data;
+  const all = JSON.stringify(await tiles(owner));
+  for (const seen of ["Secret boss", "1234\\.5", "Open client", "777\\.5"]) assert.match(all, new RegExp(seen));
+  const few = await tiles(viewer);
+  assert.doesNotMatch(JSON.stringify(few), /Secret boss|1234\.5|4321\.5|4326\.5|Hush client|777\.5|"pay"/);
+  assert.match(JSON.stringify(few), /Open client/);
+  assert.deepEqual(few.boss.related, {});
+  assert.deepEqual(few.filtered.rows, [], "a filter on a hidden property says nothing of its values");
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
 });
 
 test("journal tiles give the streak and today's entry; locked journals stay closed", async () => {

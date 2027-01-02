@@ -6,7 +6,8 @@ import { join } from "node:path";
 // While a page loads, its placeholder has the shape of the page that comes
 // and stands where it will stand (#1354, components/page-skeleton.tsx): a
 // document's and a database's column, title and (on wide screens) view tabs
-// sit where the loaded page's do; a settings section's cards sit in the
+// sit where the loaded page's do, title and icon already as the page tree
+// knows them; a settings section's cards sit in the
 // settings' pane, where the section's cards then are. The data is held
 // back until the placeholder has been measured. The placeholder's parts have
 // classes of their own: what looks for the page's title, tabs or cards never
@@ -75,9 +76,11 @@ async function openInApp(page: Page, hash: string) {
   await page.evaluate((target) => (location.hash = target), hash);
 }
 
-test("a document's placeholder has the loaded document's column, icon and title in their places", async ({ page }) => {
+test("a document's placeholder has the loaded document's column, icon and title in their places", async ({ page }, info) => {
   const { errors, create } = await setup(page);
-  const id = await create(`Platzhalter Dokument ${Date.now()}`, "document");
+  // Two lines and more: the text below stands where it will stand all the same.
+  const name = `Platzhalter Dokument mit einem Titel, der über mehr als eine Zeile läuft, damit auch das gemessen wird ${Date.now()}`;
+  const id = await create(name, "document");
   // Held from the start: the start page may load a page ahead (prefetch).
   const pending = await hold(page, new RegExp(`/api/pages/${id}(\\?[^/]*)?$`));
   await page.goto("/#home");
@@ -92,6 +95,10 @@ test("a document's placeholder has the loaded document's column, icon and title 
   const column = await box(page, '.page-skeleton[data-skeleton="document"]');
   const icon = await box(page, ".page-skeleton .sk-icon-box");
   const title = await box(page, ".page-skeleton .sk-title-box");
+  // A phone's toolbar shows while one writes, not above the text.
+  const toolbar = info.project.name === "desktop" ? await box(page, ".page-skeleton .sk-toolbar") : null;
+  await expect(page.locator(".page-skeleton .sk-title-box")).toHaveText(name);
+  await expect(page.locator(".page-skeleton .sk-icon-box .sk")).toHaveCount(0);
   // Nothing that looks for the page finds the placeholder.
   await expect(page.locator(".page-title, .large-page-icon, .editor-toolbar")).toHaveCount(0);
   await pending.release();
@@ -99,7 +106,31 @@ test("a document's placeholder has the loaded document's column, icon and title 
   await expect(page.locator('.page-skeleton[data-skeleton="document"]')).toHaveCount(0);
   expectNear(column, await box(page, "article.page-content"), "column");
   expectNear(icon, await box(page, ".large-page-icon"), "icon", ["x", "y"]);
-  expectNear(title, await box(page, "textarea.page-title"), "title", ["x", "y", "width"]);
+  expectNear(title, await box(page, "textarea.page-title"), "title", ["x", "y", "width", "height"]);
+  if (toolbar) expect(toolbar.y).toBeGreaterThan(title.y + title.height);
+  expect(errors).toEqual([]);
+});
+
+test("a quick answer shows no bars: they fade in only after a moment", async ({ page }) => {
+  const { errors, create } = await setup(page);
+  const id = await create(`Platzhalter schnell ${Date.now()}`, "document");
+  const pending = await hold(page, new RegExp(`/api/pages/${id}(\\?[^/]*)?$`));
+  await page.goto("/#home");
+  await expect(page.locator(".home-screen")).toBeVisible({ timeout: 20_000 });
+  // The widgets are there: one that follows their placeholder shows at once.
+  await expect(page.locator(".skeleton, .page-skeleton")).toHaveCount(0, { timeout: 20_000 });
+  await openInApp(page, `page=${id}`);
+  const text = page.locator('.page-skeleton[data-skeleton="document"] > .sk-editor');
+  await text.waitFor({ state: "attached" });
+  const fade = await text.evaluate((el) => {
+    const { animationName, animationDelay, animationFillMode } = getComputedStyle(el);
+    return { animationName, animationDelay, animationFillMode };
+  });
+  expect(fade).toEqual({ animationName: "fade-in", animationDelay: "0.15s", animationFillMode: "backwards" });
+  // Held long enough, they show.
+  await expect.poll(() => text.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await pending.release();
+  await expect(page.locator("textarea.page-title")).toBeVisible({ timeout: 20_000 });
   expect(errors).toEqual([]);
 });
 

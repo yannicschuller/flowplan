@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Große Tabellen mit Seiten: Einträge, die du auf einer anderen Seite ausgewählt hast, lassen sich wieder gemeinsam bearbeiten und löschen. Und wer „Mehrere Personen“ ausschaltet, wird auch dann gewarnt, wenn die betroffenen Einträge gerade nicht zu sehen sind.",
+  "en": "Large tables with pages: records you selected on another page can be edited and deleted together again. And turning off “Several people” warns you even when the records it affects are not on screen.",
+  "fr": "Grands tableaux paginés : les enregistrements sélectionnés sur une autre page peuvent de nouveau être modifiés et supprimés ensemble. Et désactiver « Plusieurs personnes » vous avertit aussi lorsque les enregistrements concernés ne sont pas affichés.",
+  "zh": "分页的大型表格：在其他页面上选中的记录现在又可以一起编辑和删除。关闭“多人”时，即使受影响的记录当前未显示，也会发出提醒。",
+  "issues": []
+}

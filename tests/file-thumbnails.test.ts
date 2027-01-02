@@ -19,6 +19,9 @@ Object.assign(globalThis, {
   Event: win.Event,
   MouseEvent: win.MouseEvent,
   KeyboardEvent: win.KeyboardEvent,
+  matchMedia: win.matchMedia.bind(win),
+  requestAnimationFrame: win.requestAnimationFrame.bind(win),
+  cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
 });
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const React = await import("react");
@@ -95,6 +98,10 @@ test("rendered: square, lazy thumbnails sized by a custom property, chips after 
   assert.match(html, /--file-thumb:121px/);
   assert.match(html, /<a class="file-thumb" href="\/api\/files\/[^"]+" target="_blank" rel="noreferrer noopener" aria-label="front.jpg" title="front.jpg" data-file-image="">/);
   assert.match(html, /<img src="[^"]+" alt="" loading="lazy" decoding="async" width="121" height="121"\/>/);
+  // The pictures themselves stay with the viewer: a thumbnail asks for the
+  // server's small version.
+  assert.match(html, /<img src="\/api\/files\/[0-9a-f-]{36}\?small=480"/);
+  assert.match(html, /href="\/api\/files\/[0-9a-f-]{36}"/);
   assert.match(html, /<span class="file-chip">offer.pdf<\/span>/);
   // Without images: only the chips, as before.
   const plain = renderToStaticMarkup(

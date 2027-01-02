@@ -42,6 +42,7 @@ import { LIST_TURNS, listTurnTransaction, type ListKind } from "@/lib/ai/list-tu
 import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useBackLayer } from "./use-back-layer";
+import { useFollowText } from "./use-follow-text";
 import { escapeForLayer, takeEscape } from "./layer-host";
 import { Modal, SHEET_MEDIA } from "./ui";
 import { useMedia } from "./use-media";
@@ -174,7 +175,11 @@ export function AiWriter({
   useEffect(() => {
     if (phone) return;
     position();
-    const update = () => position();
+    // The preview scrolling inside the panel moves nothing around it.
+    const update = (event?: unknown) => {
+      if (event instanceof Event && event.target instanceof Node && box.current?.contains(event.target)) return;
+      position();
+    };
     window.addEventListener("scroll", update, true);
     window.addEventListener("resize", update);
     editor.on("transaction", update);
@@ -369,6 +374,7 @@ export function AiWriter({
     else write("custom", { instruction: text }, text);
   };
   const preview = useMemo(() => aiMarkdownToHtml(answer, targets.length ? targets : null), [answer, targets]);
+  const follow = useFollowText<HTMLDivElement>(answer, phase === "running");
   const linked = useMemo(() => linkedTargets(answer, targets), [answer, targets]);
   const linkToggle = linksUsable && (
     <label className="ai-writer-context ai-writer-links-toggle">
@@ -556,7 +562,7 @@ export function AiWriter({
               {ranOn === "device" && <DeviceAiChip />}
             </p>
           )}
-          <div className={`ai-preview${phase === "running" ? " streaming" : ""}`} aria-live="polite" aria-busy={phase === "running"}>
+          <div className={`ai-preview${phase === "running" ? " streaming" : ""}`} aria-live="polite" aria-busy={phase === "running"} {...follow}>
             {answer ? (
               <div dangerouslySetInnerHTML={{ __html: preview }} />
             ) : phase === "running" ? (

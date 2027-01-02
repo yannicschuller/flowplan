@@ -82,7 +82,7 @@ export function FittedSlide({ html, animate }: { html: string; animate: boolean 
         ref={slide}
         style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
       >
-        <ReadOnlyDocument html={html} className="presentation-document" />
+        <ReadOnlyDocument html={html} className="presentation-document" eager />
       </div>
     </div>
   );
@@ -275,7 +275,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
           <style>{"@page { size: landscape; margin: 14mm; }"}</style>
           {deck.slides.map((s, i) => (
             <section className="presentation-print-slide" key={i}>
-              <ReadOnlyDocument html={s.html} className="presentation-document" />
+              <ReadOnlyDocument html={s.html} className="presentation-document" eager />
             </section>
           ))}
         </div>

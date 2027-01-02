@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Veröffentlichungen unter eigener Adresse erscheinen für Besucher jetzt ganz in deren Sprache. Bisher wechselten Knöpfe und Suche kurz nach dem Laden ins Englische.",
+  "en": "Publications on their own domain now appear entirely in the visitor’s language. Until now, buttons and the search switched to English shortly after loading.",
+  "fr": "Les publications sur leur propre domaine s’affichent maintenant entièrement dans la langue du visiteur. Jusqu’ici, les boutons et la recherche passaient en anglais peu après le chargement.",
+  "zh": "使用自有域名的已发布页面现在会完整地以访问者的语言显示。此前，按钮和搜索会在加载后不久变成英语。",
+  "issues": []
+}

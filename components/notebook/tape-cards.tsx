@@ -11,8 +11,9 @@ import { useT } from "../i18n";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
 import { studyZoneNow } from "../study/focus-core";
-import { loadPdf, renderPage } from "../pdf-viewer";
+import { loadPdf, renderPage } from "../pdf-document";
 import { uploadToPage } from "./notebook-media";
+import { isCancelled } from "@/lib/progress-fetch";
 import { inkFiles, type InkItem } from "@/lib/ink/model";
 import { inkSvg } from "@/lib/ink/svg";
 import { paperSvg, type PaperLayout } from "@/lib/notebook-paper";
@@ -149,7 +150,7 @@ export function TapeCardsDialog({
             });
             onDone(answer);
           } catch (e) {
-            setError((e as Error).message);
+            if (!isCancelled(e)) setError((e as Error).message);
           } finally {
             setBusy(false);
           }

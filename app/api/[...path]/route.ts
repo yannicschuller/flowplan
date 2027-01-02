@@ -63,6 +63,7 @@ import * as displaysPath from "../displays/[[...path]]/handler";
 import * as exportConfluence from "../export/confluence/handler";
 import * as exportDocx from "../export/docx/handler";
 import * as exportEpub from "../export/epub/handler";
+import * as exportFile from "../export/file/handler";
 import * as exportJira from "../export/jira/handler";
 import * as exportPdf from "../export/pdf/handler";
 import * as exportPdfFile from "../export/pdf-file/handler";
@@ -202,6 +203,7 @@ const routes = apiRoutes([
   ["export/confluence", exportConfluence],
   ["export/docx", exportDocx],
   ["export/epub", exportEpub],
+  ["export/file", exportFile],
   ["export/jira", exportJira],
   ["export/pdf", exportPdf],
   ["export/pdf-file", exportPdfFile],

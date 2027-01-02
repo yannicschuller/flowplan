@@ -114,7 +114,7 @@ export function PageIcon({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={name}
+        src={smallPictureUrl(name, size > 32 ? 480 : 96)}
         alt=""
         aria-hidden="true"
         className={`page-image-icon ${props.className || ""}`}
@@ -158,6 +158,7 @@ export const viewIcons = {
 };
 // Where a Modal with `sheet` is a bottom sheet (app/mobile-ux.css, "Sheets").
 import { SHEET_MEDIA } from "@/lib/sheet-media";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 export { SHEET_MEDIA };
 // The element that last had the focus in each dialog, or was about to get
 // it: an open dialog keeps the focus until the one above it has mounted, so
@@ -384,8 +385,9 @@ export function Modal({
             // The toast's action ("Rückgängig" after starting a timer in a
             // record, #1030) sits above the dialog and takes clicks
             // (app/globals.css .toast): pressing it keeps the dialog open.
-            // The find bar is drawn into the dialog from outside of it.
-            if (event.target instanceof Element && event.target.closest(".toast, .find-bar")) event.preventDefault();
+            // The find bar is drawn into the dialog from outside of it. So do
+            // the uploads at the window's corner with their "Cancel".
+            if (event.target instanceof Element && event.target.closest(".toast, .find-bar, .upload-panels")) event.preventDefault();
           }}
           onEscapeKeyDown={(event) => {
             onEscapeKeyDown?.(event);
@@ -709,7 +711,9 @@ async function stillProcessing(r: Response) {
     return false;
   }
 }
-// Answers kept for conditional requests (apiIfChanged): the last few URLs.
+// Answers kept for conditional requests (apiIfChanged): the last few URLs –
+// the workspace, the open page, up to three frames beside it, an open record.
+const TAGGED_MAX = 12;
 const tagged = new Map<string, { tag: string; data: unknown }>();
 // A GET the app repeats (the 10 s refresh): with the ETag of the last
 // answer; an unchanged one (304) returns the very same object, so state
@@ -720,6 +724,9 @@ export async function apiIfChanged<T = Record<string, unknown>>(url: string, hea
   const r = await serverFetch(tr, url, { cache: "no-store", headers: { ...formatHeaders, ...headers, ...(known ? { "If-None-Match": known.tag } : {}) } });
   if (r.status === 304 && known) {
     noticeBuild(r.headers);
+    // Still asked for: others go first.
+    tagged.delete(url);
+    tagged.set(url, known);
     return known.data as T;
   }
   const data = await readAnswer<T>(r, url, undefined);
@@ -727,9 +734,20 @@ export async function apiIfChanged<T = Record<string, unknown>>(url: string, hea
   tagged.delete(url);
   if (tag) {
     tagged.set(url, { tag, data });
-    for (const key of tagged.keys()) if (tagged.size > 6) tagged.delete(key);
+    for (const key of tagged.keys()) if (tagged.size > TAGGED_MAX) tagged.delete(key);
   }
   return data;
+}
+// The same for who keeps the last answer and its ETag itself (an embedded
+// database, a dashboard tile): null when `tag` still names the answer.
+export async function apiWithTag<T = Record<string, unknown>>(url: string, tag?: string | null, headers: Record<string, string> = {}): Promise<{ data: T; tag: string | null } | null> {
+  if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
+  const r = await serverFetch(tr, url, { cache: "no-store", headers: { ...formatHeaders, ...headers, ...(tag ? { "If-None-Match": tag } : {}) } });
+  if (r.status === 304 && tag) {
+    noticeBuild(r.headers);
+    return null;
+  }
+  return { data: await readAnswer<T>(r, url, undefined), tag: r.headers.get("ETag") };
 }
 export async function api<T = Record<string, unknown>>(
   url: string,
@@ -778,7 +796,9 @@ async function readAnswer<T>(r: Response, url: string, body: unknown): Promise<T
   let data;
   try {
     data = await r.json();
-  } catch {
+  } catch (cause) {
+    // Ended by who asked (api()'s signal) while the answer was coming in.
+    if ((cause as Error | null)?.name === "AbortError") throw cause;
     // An HTML page instead of JSON: a proxy or gateway answered.
     const error = new ApiError(serverMessage(unavailableMessage), r.ok ? 502 : r.status, true);
     rememberError(error.message, error.status, true);

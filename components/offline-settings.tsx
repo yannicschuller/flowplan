@@ -28,6 +28,8 @@ import {
   enableOffline,
   offlineMarker,
   offlinePlatform,
+  OFFLINE_PROGRESS,
+  offlineProgress,
   offlineRefreshing,
   offlineSupported,
   persistOffline,
@@ -42,6 +44,7 @@ import { offlineUnsupportedReason } from "@/lib/native-app";
 import { appOfflineBridge, isStorageRefusal } from "@/lib/offline-store";
 import { defaultBudget, isKept, shownBudgetChoices, type KeepItem, type SpaceUsage } from "@/lib/offline-keep";
 import { missedItems, type Missed } from "@/lib/offline-missed";
+import type { OfflineProgress } from "@/lib/offline-plan";
 import type { Page, Space } from "@/lib/types";
 
 // Pages named in the line about what is missing (#1741); the rest is a number.
@@ -69,7 +72,7 @@ export function OfflineSettings({
   const [supported, setSupported] = useState(true),
     [marker, setMarker] = useState<OfflineMarker | null>(null),
     [busy, setBusy] = useState(false),
-    [progress, setProgress] = useState<[number, number] | null>(null),
+    [progress, setProgress] = useState<OfflineProgress | null>(null),
     [message, setMessage] = useState(""),
     // The iPhone and iPad app keeps the copy (lib/offline-store.ts).
     [inApp, setInApp] = useState(false),
@@ -97,13 +100,19 @@ export function OfflineSettings({
     }
     setInApp(!!appOfflineBridge());
     load();
-    const sync = () => setRefreshing(offlineRefreshing());
+    // Also a run that was under way before the settings opened.
+    const sync = () => {
+      setRefreshing(offlineRefreshing());
+      setProgress(offlineProgress());
+    };
     sync();
     window.addEventListener(OFFLINE_CHANGED, load);
     window.addEventListener(OFFLINE_SYNC, sync);
+    window.addEventListener(OFFLINE_PROGRESS, sync);
     return () => {
       window.removeEventListener(OFFLINE_CHANGED, load);
       window.removeEventListener(OFFLINE_SYNC, sync);
+      window.removeEventListener(OFFLINE_PROGRESS, sync);
     };
   }, [load]);
   const enabled = !!marker;
@@ -147,9 +156,7 @@ export function OfflineSettings({
     setBusy(true);
     setMessage("");
     try {
-      const result = await enableOffline(userId, workspaceId, (done, total) =>
-        setProgress([done, total]),
-      );
+      const result = await enableOffline(userId, workspaceId);
       const n = (await offlineMarker())?.pages ?? result.fetched;
       setMessage(
         result.status === "signed-out"
@@ -173,7 +180,6 @@ export function OfflineSettings({
       setMessage(isStorageRefusal(error) ? storageText() : friendlyError(error));
     } finally {
       setBusy(false);
-      setProgress(null);
       load();
     }
   }
@@ -184,7 +190,6 @@ export function OfflineSettings({
       const result = await refreshOffline({
         full: true,
         again,
-        onProgress: (done, total) => setProgress([done, total]),
       });
       setMessage(
         result.status === "signed-out"
@@ -212,7 +217,6 @@ export function OfflineSettings({
       return false;
     } finally {
       setBusy(false);
-      setProgress(null);
       load();
     }
   }
@@ -252,7 +256,7 @@ export function OfflineSettings({
     setBusy(true);
     setMessage("");
     try {
-      const result = await refreshOffline({ again: true, onProgress: (done, total) => setProgress([done, total]) });
+      const result = await refreshOffline({ again: true });
       setMessage(
         result.status === "signed-out"
           ? t(
@@ -272,7 +276,6 @@ export function OfflineSettings({
       setMessage(isStorageRefusal(error) ? storageText() : friendlyError(error));
     } finally {
       setBusy(false);
-      setProgress(null);
       load();
     }
   }
@@ -330,7 +333,7 @@ export function OfflineSettings({
           ? t("Offline-Kopie wird erstellt …", "Creating the offline copy …")
           : t("Offline-Kopie wird aktualisiert …", "Updating the offline copy …")}
         {/* Not in the live region: it would be read out at every file. */}
-        {progress && <span aria-hidden>{` ${progress[0]} ${t("von", "of")} ${progress[1]}`}</span>}
+        {progress && <span aria-hidden>{` ${progress.done} ${t("von", "of")} ${progress.total}`}</span>}
       </span>
     </>
   );
@@ -458,6 +461,13 @@ export function OfflineSettings({
                     </span>
                   )}
                   {syncStatus}
+                  {/* Its room from the start, so nothing moves when it knows
+                      how much there is. */}
+                  {syncing && (
+                    <span className="offline-sync-bar" data-testid="offline-sync-bar">
+                      {progress?.share != null && <progress max={1} value={progress.share} aria-label={t("Fortschritt", "Progress")} />}
+                    </span>
+                  )}
                   {!syncing && missed.open.count > 0 && <span data-testid="offline-missed">{openText(missed.open)}</span>}
                   {!syncing && missed.large.count > 0 && <span data-testid="offline-too-large">{largeText(missed.large)}</span>}
                   <span className="offline-app" data-testid="offline-app">

@@ -6,6 +6,7 @@ import { AI_REASON_TEXT, type AiFeature, type AiReason, type AiStatus } from "./
 import type { DatabaseNote } from "./database-note";
 import type { PictureAnswer, PictureMode, PicturePlace } from "./picture-shared";
 import type { ResolvedTitle } from "./title-links";
+import { pacedText } from "./paced-text";
 
 export { aiProviderLabel, type AiFeature, type AiStatus } from "./features";
 
@@ -62,6 +63,7 @@ export async function streamAiFrom(
   onResponse?.(response);
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  const shown = onText && pacedText(onText, signal);
   let text = "",
     tail = "";
   try {
@@ -73,16 +75,17 @@ export async function streamAiFrom(
         const [piece, rest = ""] = (tail ? "" : chunk).split(MARK);
         if (piece) {
           text += piece;
-          onText?.(piece, text);
+          shown?.push(piece, text);
         }
         tail += tail ? chunk : MARK + rest;
         continue;
       }
       text += chunk;
-      onText?.(chunk, text);
+      shown?.push(chunk, text);
     }
   } finally {
     reader.releaseLock();
+    shown?.end();
   }
   if (tail) {
     let message = "Die KI-Anfrage ist fehlgeschlagen.";

@@ -128,3 +128,32 @@ test("pictures load lazily, and an unchanged picture answers 304", async ({ page
   const again = await page.request.get(file.url, { headers: { "If-None-Match": tag } });
   expect(again.status()).toBe(304);
 });
+
+test("writing in a long document does not download it again", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The refresh is the same on phones.");
+  const { boot, command } = await setup(page);
+  const doc = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title: `Lang ${info.project.name}` });
+  const other = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title: `Andere ${info.project.name}` });
+  await withText(page, command, doc.id, Array.from({ length: 600 }, (_, i) => `<p>Absatz ${i} mit etwas Text, damit das Dokument lang ist.</p>`).join(""));
+  await page.goto(`/#page=${doc.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(editor).toContainText("Absatz 599");
+  await editor.getByText("Absatz 0 mit").click();
+  await page.keyboard.press("Home");
+  await page.keyboard.type("Neu getippt. ");
+  await expect(page.getByText("Gespeichert", { exact: true })).toBeVisible({ timeout: 15_000 });
+  // The refresh every open page makes now and then, here at once.
+  const refreshed = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${doc.id}` && r.request().method() === "GET");
+  await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
+  const answer = await refreshed;
+  expect(new URL(answer.url()).searchParams.get("text")).toBeTruthy();
+  // 304: the live signal of one's own save had it refreshed already.
+  if (answer.status() !== 304) expect((await answer.body()).length).toBeLessThan(20_000);
+  await expect(editor).toContainText("Neu getippt. Absatz 0");
+  // Left and opened again: all of the text, with what was typed.
+  await page.evaluate((id) => void (location.hash = `page=${id}`), other.id);
+  await expect(editor).not.toContainText("Absatz 0");
+  await page.evaluate((id) => void (location.hash = `page=${id}`), doc.id);
+  await expect(editor).toContainText("Neu getippt. Absatz 0");
+  await expect(editor).toContainText("Absatz 599");
+});

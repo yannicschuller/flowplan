@@ -27,11 +27,13 @@ import {
   ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { DownloadStatus } from "./download-status";
 import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import { SidePanel } from "./side-panel";
 import { useInkShortcuts, setPanelInkFocus } from "./ink/use-ink-editor";
-import { loadPdf, openPdf, type PdfDocument } from "./pdf-viewer";
+import { borrowPdf, usePdfProgress } from "./pdf-document";
+import { openPdf, type PdfDocument } from "./pdf-viewer";
 import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useAnnotatedDownload, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
 import { PdfMoreMenu } from "./pdf-more-menu";
 import type { ContextMenuItem } from "./context-menu";
@@ -235,13 +237,14 @@ function PdfPanelDocument({ src, title, page, request, bar, more }: { src: strin
   dirtyRef.current = dirty;
   useEffect(() => () => void (dirtyRef.current && saveRef.current()), []);
 
+  const progress = usePdfProgress(src);
   useEffect(() => {
     let alive = true;
-    loadPdf(src)
-      .then((d) => alive && setDoc(d))
-      .catch(() => alive && setError(true));
+    const held = borrowPdf(src);
+    held.doc.then((d) => alive && setDoc(d)).catch(() => alive && setError(true));
     return () => {
       alive = false;
+      held.release();
     };
   }, [src, ann.content]);
   // The page asked for (a link to it), else where it was.
@@ -381,9 +384,7 @@ function PdfPanelDocument({ src, title, page, request, bar, more }: { src: strin
             {t("Das PDF ließ sich nicht anzeigen. Du kannst es herunterladen.", "The PDF could not be shown. You can download it.")}
           </p>
         ) : !doc ? (
-          <p className="pdf-viewer-message" role="status">
-            {t("PDF wird geladen …", "Loading PDF …")}
-          </p>
+          <DownloadStatus className="pdf-viewer-message" progress={progress} loading={t("PDF wird geladen …", "Loading PDF …")} reading={t("PDF wird gelesen …", "Reading PDF …")} />
         ) : (
           <div className="pdf-viewer-sheets" ref={pagesBox}>
             {Array.from({ length: doc.numPages }, (_, i) => (

@@ -216,6 +216,34 @@ test("a second import shows the one that runs, and can cancel it (#1819)", async
   expect(errors).toEqual([]);
 });
 
+test("a Markdown ZIP shows the page it is at and can be cancelled", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await signIn(page);
+  const job = "5d1c3f0a-8f7b-4b0e-9a65-2f7f0f6f1a11";
+  let cancelled = false;
+  const keys: (string | undefined)[] = [];
+  await page.route("**/api/import/zip", (route) => {
+    keys.push(route.request().headers()["idempotency-key"]);
+    return route.fulfill({ status: 202, json: { job } });
+  });
+  await page.route("**/api/import/source/job?*", (route) =>
+    route.fulfill({ json: cancelled ? { status: "failed", code: 499, error: "Der Import wurde abgebrochen." } : { status: "running", progress: 0.4, step: { phase: "prepare", done: 8, total: 20 }, cancellable: true } }),
+  );
+  await page.route("**/api/import/source/job", (route) => {
+    cancelled = true;
+    return route.fulfill({ json: { cancelled: true } });
+  });
+  const dialog = await openWizard(page);
+  await dialog.getByLabel("Datei für den Import").setInputFiles({ name: "wiki.zip", mimeType: "application/zip", buffer: await writeZip([["Start.md", "# Start\n"]]) });
+  await dialog.getByRole("button", { name: "Jetzt importieren" }).click();
+  await expect(dialog.getByText("Seite 8 von 20 wird vorbereitet … 40 %")).toBeVisible({ timeout: 15_000 });
+  await dialog.getByRole("button", { name: "Import abbrechen", exact: true }).click();
+  await expect(dialog.getByText("Es wurde nichts importiert.")).toBeVisible({ timeout: 15_000 });
+  expect(keys).toEqual([expect.stringMatching(/^[\w-]{8,}$/)]);
+  expect(errors).toEqual([]);
+});
+
 test("closing the window lets the import go on, and a message says how it ended", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

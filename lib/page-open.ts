@@ -38,9 +38,14 @@ import type { Identity } from "./types";
 export type OpenedDatabase = { body: Uint8Array; etag: string; rows: RowsKind | null };
 // What the app's answer with `rows` holds (lib/row-delta.ts), for its
 // header X-Flowplan-Rows; null for the API's answer.
-export type RowsKind = "all" | "delta" | "window";
+export type RowsKind = "all" | "delta" | "window" | "none";
 export function rowsKind(data: unknown): RowsKind | null {
-  if (!data || typeof data !== "object" || !("rowsCursor" in data)) return null;
+  if (!data || typeof data !== "object") return null;
+  // A document without the text the tab has (lib/text-since.ts) is a part, and
+  // so is one whose text its editor has (PageRowsOptions.haveText).
+  if (("textTag" in data && !("html" in data)) || "textLeftOut" in data) return "delta";
+  if ("rowsOmitted" in data) return "none";
+  if (!("rowsCursor" in data)) return null;
   // Every record, but not those of a related database the tab has: a part
   // of the page as well, not one to keep for offline use.
   const { related = {}, relatedTags = {} } = data as { related?: object; relatedTags?: object };

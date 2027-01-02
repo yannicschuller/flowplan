@@ -7,35 +7,35 @@ filter: true
 
 Alle Kürzel auf einen Blick. Auf Windows und Linux steht <kbd>Strg</kbd> für <kbd>⌘</kbd> und <kbd>Alt</kbd> für <kbd>⌥</kbd>.
 
-Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegungen (Kyrillisch, Griechisch …): Es zählt die Taste, auf der der lateinische Buchstabe liegt; <kbd>⌘</kbd> <kbd>Z</kbd> ist mit russischer Belegung die Taste mit „Я“. {since=0.9.8}
+Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegungen (Kyrillisch, Griechisch …): Es zählt die Taste des lateinischen Buchstabens; <kbd>⌘</kbd> <kbd>Z</kbd> ist mit russischer Belegung „Я“. {since=0.9.8}
 
 ## Überall
 
 | Kürzel | Wirkung |
 | --- | --- |
 | <kbd>⌘</kbd> <kbd>K</kbd> | Schnellsuche |
-| <kbd>⌘</kbd> <kbd>F</kbd> | Auf der Seite suchen: markiert alle Treffer, <kbd>Enter</kbd> bzw. <kbd>⇧</kbd> <kbd>Enter</kbd> springt zum nächsten bzw. vorigen, <kbd>Esc</kbd> schließt. Ausgewählter Text wird zum Suchbegriff. Auch in Desktop-App und Apps; auf einem Whiteboard sucht es im Board, in einer Datenbank ins [Suchfeld der Ansicht](/search-and-notifications#in-einer-datenbank-suchen). {since=0.15.0} |
+| <kbd>⌘</kbd> <kbd>F</kbd> | Auf der Seite suchen: markiert alle Treffer, <kbd>Enter</kbd> springt zum nächsten, <kbd>⇧</kbd> <kbd>Enter</kbd> zum vorigen, <kbd>Esc</kbd> schließt. Ausgewählter Text wird zum Suchbegriff. Auch in Desktop-App und Apps; auf einem Whiteboard sucht es im Board, in einer Datenbank im [Suchfeld der Ansicht](/search-and-notifications#in-einer-datenbank-suchen). {since=0.15.0} |
 | <kbd>⌘</kbd> <kbd>N</kbd> | Neue Seite |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>N</kbd> | Schnell erfassen (Eintrag in der Datenbank zum Erfassen) |
-| <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Leertaste</kbd> / <kbd>Strg</kbd> <kbd>Umschalt</kbd> <kbd>Leertaste</kbd> | Desktop-App: Schnell erfassen aus jeder App ([Schnell erfassen (Desktop)](/desktop-capture)) |
+| <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Leertaste</kbd> / <kbd>Strg</kbd> <kbd>Umschalt</kbd> <kbd>Leertaste</kbd> | Desktop-App: aus jeder App [Schnell erfassen (Desktop)](/desktop-capture) |
 | <kbd>?</kbd> oder <kbd>⌘</kbd> <kbd>/</kbd> | Übersicht der Tastenkürzel |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>E</kbd> | Dokument lesen oder bearbeiten |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>B</kbd> / <kbd>V</kbd> | Seitenleiste / [Dokumentliste](/tabs-and-split-view#dokumentliste) ein- oder ausblenden {since=0.14.1} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Z</kbd> | Fokusmodus ein oder aus |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>K</kbd> | Kommentare ein- oder ausblenden |
-| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>A</kbd> | [KI fragen](/ask-ai) öffnen oder schließen (bei offener Leiste springt zuerst der Fokus hinein) |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>A</kbd> | [KI fragen](/ask-ai) öffnen oder schließen (eine offene Leiste erhält zuerst den Fokus) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>S</kbd> | [Geteilte Ansicht](/tabs-and-split-view#geteilte-ansicht) öffnen oder schließen |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>P</kbd> | Dokument [präsentieren](/reading-and-presenting#praesentieren) |
 | <kbd>⌘</kbd> <kbd>P</kbd> | Bei geöffneter Seite: [Druckoptionen](/print-and-pdf#drucken-und-pdf), dann drucken (<kbd>Enter</kbd>); sonst der Druck des Browsers |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Y</kbd> | [Journal](/journal#von-tag-zu-tag): heutigen Tag öffnen (des zuletzt benutzten Journals) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>X</kbd> | Alle [Abschnitte einklappen](/reading-and-presenting#abschnitte-einklappen) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>O</kbd> | Alle Abschnitte ausklappen |
-| <kbd>⌘</kbd> <kbd>[</kbd> oder <kbd>⌥</kbd> <kbd>←</kbd> | [Zurück](/first-steps#zurueck-und-vorwaerts) zur zuvor geöffneten Seite (<kbd>⌥</kbd> <kbd>←</kbd> nicht beim Schreiben, dort springt es wortweise) |
+| <kbd>⌘</kbd> <kbd>[</kbd> oder <kbd>⌥</kbd> <kbd>←</kbd> | [Zurück](/first-steps#zurueck-und-vorwaerts) zur zuvor geöffneten Seite (beim Schreiben springt <kbd>⌥</kbd> <kbd>←</kbd> wortweise) |
 | <kbd>⌘</kbd> <kbd>]</kbd> oder <kbd>⌥</kbd> <kbd>→</kbd> | Vorwärts zur nächsten Seite |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>A</kbd> / <kbd>D</kbd> | Eingehenden [Anruf](/calls#anrufe-im-chat) annehmen / ablehnen, auch beim Schreiben {since=0.18.0} |
 | – | Helles oder dunkles Design (nur mit eigenem Kürzel) |
 | <kbd>Esc</kbd> | Dialog, Menü oder Suche schließen |
-| <kbd>⌘</kbd> <kbd>Z</kbd> | Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit **Rückgängig** sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück) |
+| <kbd>⌘</kbd> <kbd>Z</kbd> | Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit **Rückgängig** sichtbar ist (außerhalb von Textfeldern; im Editor: die letzte Eingabe) |
 
 Alle Kürzel dieser Tabelle außer <kbd>Esc</kbd> und <kbd>⌘</kbd> <kbd>Z</kbd> lassen sich ändern, siehe [Eigene Tastenkürzel](#eigene-tastenkuerzel).
 
@@ -48,7 +48,7 @@ Reiter, Farben, Filter und Skalen sind je ein Halt für <kbd>Tab</kbd>; darin w�
 
 ### Gehe zu: Tastenfolgen {since=0.14.0}
 
-Zwei Buchstaben nacheinander, erst <kbd>G</kbd>, dann den zweiten, bringen dich zu einem Ort. Danach zeigt ein Hinweis „G …“; die zweite Taste folgt innerhalb gut einer Sekunde. Wie alle Kürzel ohne <kbd>⌘</kbd>, <kbd>Strg</kbd> oder <kbd>⌥</kbd> (etwa <kbd>?</kbd>) wirken sie nur außerhalb von Textfeldern, dem Editor und offenen Menüs.
+Erst <kbd>G</kbd>, dann innerhalb gut einer Sekunde der zweite Buchstabe: So kommst du zu einem Ort; dazwischen zeigt ein Hinweis „G …“. Wie alle Kürzel ohne <kbd>⌘</kbd>, <kbd>Strg</kbd> oder <kbd>⌥</kbd> (etwa <kbd>?</kbd>) wirken sie nur außerhalb von Textfeldern, dem Editor und offenen Menüs.
 
 | Kürzel | Wirkung |
 | --- | --- |
@@ -73,9 +73,9 @@ Das Suchfeld filtert nach Aktion oder Tasten; <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, 
 - **Kürzel aus einer Taste** lassen sich [ausschalten](/settings#kuerzel-aus-einer-taste). {since=0.18.0}
 - Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht.
 
-Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** hältst du die neuen Tasten und drückst eine Ziffer; mindestens <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> muss dabei sein. Das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}
+Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** hältst du die neuen Tasten (mit <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd>) und drückst eine Ziffer. Die Nummern erscheinen beim Halten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}
 
-Beim Ändern wird ein Buchstabe oder eine Ziffer zur [Tastenfolge](#gehe-zu-tastenfolgen), wenn du gleich eine zweite Taste drückst. {since=0.14.0}
+Beim Ändern wird ein Buchstabe oder eine Ziffer zur [Tastenfolge](#gehe-zu-tastenfolgen), wenn gleich eine zweite Taste folgt; sonst gilt er allein. {since=0.14.0}
 
 In der [iPad-App](/mobile-capture#ipad-fenster-tastatur-und-handoff) mit Hardware-Tastatur listet das iPad die Kürzel mit <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd>, auch deine eigenen, wenn du <kbd>⌘</kbd> hältst.
 
@@ -95,22 +95,22 @@ Die Übersicht nennt die Tasten wie dein Gerät. Der API-Befehl `shortcuts.save`
 | <kbd>⌘</kbd> <kbd>E</kbd> | Code im Text |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>H</kbd> | Markieren |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>H</kbd> | Verdecken (Spoiler) |
-| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>G</kbd> / <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>G</kbd> | [Lücke für Lernkarten](/flashcards-card-types#lueckentext): neue Nummer / gleiche Nummer wie die vorige {since=0.10.0} |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>G</kbd> / <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>G</kbd> | [Lücke für Lernkarten](/flashcards-card-types#lueckentext): neue Nummer / gleiche wie die vorige {since=0.10.0} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>M</kbd> | Neuer Textkommentar zum markierten Text {since=0.9.8} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>1</kbd>–<kbd>4</kbd> | Überschrift 1–4 |
-| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>0</kbd> | Zurück zu normalem Text |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>0</kbd> | Normaler Text |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>E</kbd> | Text zentrieren |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>L</kbd> | [Link zum Block](/links-and-mentions#links-auf-bloecke) mit dem Cursor kopieren |
-| <kbd>⌘</kbd> <kbd>L</kbd> | Zeile zur [Aufgabe](/tasks-in-documents#status-einer-aufgabe) machen, dann ihren Status wechseln: offen → in Arbeit → erledigt → offen (wie in Obsidian; mehrere markierte Zeilen wechseln gemeinsam) |
+| <kbd>⌘</kbd> <kbd>L</kbd> | Zeile zur [Aufgabe](/tasks-in-documents#status-einer-aufgabe) machen, dann Status wechseln: offen → in Arbeit → erledigt → offen (wie in Obsidian; markierte Zeilen wechseln gemeinsam) |
 | <kbd>⌘</kbd> <kbd>.</kbd> / <kbd>⌘</kbd> <kbd>,</kbd> | Hochgestellt / tiefgestellt |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>8</kbd> / <kbd>7</kbd> / <kbd>9</kbd> | Aufzählung, nummerierte Liste, Aufgabenliste |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>B</kbd> | Zitat |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>C</kbd> | Codeblock |
 | <kbd>Tab</kbd> / <kbd>⇧</kbd> <kbd>Tab</kbd> | [Einrücken](/blocks#einruecken) / zurückrücken; direkt unter einem [aufklappbaren Block](/documents#aufklappbare-bloecke): hineinschieben / herausholen (auch im Titel) |
-| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Block nach oben / unten (eine eingeklappte Überschrift mit ihrem Abschnitt; {since=0.11.5} ein Listenpunkt mit seinen Unterpunkten auch aus seiner Liste heraus und ein Unterpunkt zum vorigen / nächsten Oberpunkt); bei ausgewählter Tabellenzeile: Zeile nach oben / unten |
-| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> | Bei ausgewählter Tabellenspalte: Spalte nach links / rechts |
-| <kbd>⌘</kbd> <kbd>D</kbd> | Block duplizieren, auch ausgewählte Blöcke oder eine ausgewählte Tabellenzeile oder -spalte |
-| <kbd>Esc</kbd> | Block mit dem Cursor auswählen ([mehrere Blöcke auswählen](/blocks#mehrere-bloecke-auswaehlen)); bei offenem Blockmenü: nur das Menü schließen; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}; dann verlässt <kbd>Tab</kbd> den Text {since=0.18.0} |
+| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Block nach oben / unten (eine eingeklappte Überschrift mit ihrem Abschnitt; {since=0.11.5} ein Listenpunkt mit seinen Unterpunkten auch aus seiner Liste heraus und ein Unterpunkt zum vorigen / nächsten Oberpunkt); ebenso eine ausgewählte Tabellenzeile |
+| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> | Ausgewählte Tabellenspalte nach links / rechts |
+| <kbd>⌘</kbd> <kbd>D</kbd> | Block duplizieren, auch ausgewählte Blöcke, Tabellenzeilen oder -spalten |
+| <kbd>Esc</kbd> | Block mit dem Cursor auswählen ([mehrere Blöcke auswählen](/blocks#mehrere-bloecke-auswaehlen)); bei offenem Blockmenü: nur dieses schließen; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}; dann verlässt <kbd>Tab</kbd> den Text {since=0.18.0} |
 | ++⌥ F10++ | Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>A</kbd> | Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle Blöcke {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Ausgewählte Blöcke kopieren / ausschneiden – <kbd>⌘</kbd> <kbd>V</kbd> fügt sie als Blöcke ein, auch in einer anderen Seite {since=0.9.6} |
@@ -142,8 +142,8 @@ Im Dialog **Seite verschieben** (Menü `…` einer Seite) durchsucht das Feld ob
 | Kürzel | Wirkung |
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Zwischen den Zielen bewegen |
-| <kbd>Enter</kbd> | Die Seite dorthin verschieben; bei einer Datenbank erst den Eintrag wählen (oder keinen) |
-| <kbd>Esc</kbd> | Die Suche leeren, ein zweites Mal den Dialog schließen |
+| <kbd>Enter</kbd> | Seite dorthin verschieben; bei einer Datenbank erst den Eintrag wählen (oder keinen) |
+| <kbd>Esc</kbd> | Suche leeren, ein zweites Mal den Dialog schließen |
 
 ## Präsentation
 
@@ -156,7 +156,7 @@ Im Dialog **Seite verschieben** (Menü `…` einer Seite) durchsucht das Feld ob
 
 ## Lernkarten {since=0.10.0}
 
-Im [Fokusmodus](/flashcards#lernen-im-fokusmodus) einer Lernsitzung. Eine eigene Tastenkombination für **Lernen: fällige Karten öffnen** legst du unter [Eigene Tastenkürzel](#eigene-tastenkuerzel) fest.
+Im [Fokusmodus](/flashcards#lernen-im-fokusmodus) einer Lernsitzung. Ein Kürzel für **Lernen: fällige Karten öffnen** legst du unter [Eigene Tastenkürzel](#eigene-tastenkuerzel) fest.
 
 | Kürzel | Wirkung |
 | --- | --- |
@@ -181,7 +181,7 @@ Im [Fokusmodus](/flashcards#lernen-im-fokusmodus) einer Lernsitzung. Eine eigene
 | ++⌘++ halten (nur Desktop-App) | Nummern der Tabs zeigen {since=0.14.0} |
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>Pos1</kbd> <kbd>Ende</kbd> (Tab fokussiert) | Zwischen Tabs bewegen; <kbd>Enter</kbd> öffnet, <kbd>Entf</kbd> schließt, ++⌥ ⇧ ←++/++⌥ ⇧ →++ verschiebt |
 
-Im Browser gehören ++⌘ W++, ++⌃ Tab++ und ++⌘ 1++ … ++⌘ 9++ den Tabs des Browsers; Flowplan nutzt sie nur in der Desktop-App. Die Tab-Kürzel wirken erst ab zwei Tabs.
+Im Browser gehören ++⌘ W++, ++⌃ Tab++ und ++⌘ 1++ … ++⌘ 9++ dem Browser; Flowplan nutzt sie nur in der Desktop-App. Die Tab-Kürzel wirken erst ab zwei Tabs.
 
 ## Geteilte Ansicht
 
@@ -221,7 +221,7 @@ Auf dem Griff ⋮⋮ eines Eintrags (Tabelle, Liste, Feed, Board, Galerie, Sprin
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Angehobenen Eintrag eine Stelle nach oben/unten (Sprints: Abschnitt wählen) |
 | <kbd>←</kbd> / <kbd>→</kbd> | Board: angehobene Karte in die Nachbarspalte |
 | <kbd>Pos1</kbd> / <kbd>Ende</kbd> | Angehobenen Eintrag an den Anfang/das Ende |
-| <kbd>Esc</kbd> | Anheben oder Ziehen abbrechen, nichts wird geändert |
+| <kbd>Esc</kbd> | Anheben oder Ziehen ohne Änderung abbrechen |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Eintrag sofort eine Stelle nach oben/unten |
 | <kbd>Enter</kbd> | (nicht angehoben) Dialog **Eintrag verschieben** öffnen |
 
@@ -237,7 +237,7 @@ Die Pfeiltasten, <kbd>Pos1</kbd> und <kbd>Ende</kbd> bewegen dich zwischen den Z
 
 ### In formatierten Text-Eigenschaften
 
-In einer Text-Eigenschaft (Tabellenzelle, Eintrag; siehe [Formatierter Text](/database-properties#formatierter-text)):
+In Tabellenzelle und Eintrag, siehe [Formatierter Text](/database-properties#formatierter-text):
 
 | Kürzel | Wirkung |
 | --- | --- |
@@ -260,7 +260,7 @@ In einer Text-Eigenschaft (Tabellenzelle, Eintrag; siehe [Formatierter Text](/da
 | <kbd>T</kbd> | Timeline (mit Fokus): zu heute springen {since=0.11.0} |
 | <kbd>F</kbd> | Timeline (mit Fokus): alles einpassen {since=0.11.0} |
 | <kbd>+</kbd> / <kbd>−</kbd> | Timeline (mit Fokus): vergrößern / verkleinern {since=0.11.0} |
-| <kbd>⌘</kbd> + Mausrad | Timeline: um den Mauszeiger zoomen (auf dem Touchscreen mit zwei Fingern) {since=0.11.0} |
+| <kbd>⌘</kbd> + Mausrad | Timeline: um den Mauszeiger zoomen (Touchscreen: zwei Finger) {since=0.11.0} |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Monatsansicht: ganztägigen Eintrag um eine Woche verschieben |
 | <kbd>Esc</kbd> | Laufendes Ziehen abbrechen |
 

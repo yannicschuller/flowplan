@@ -2221,6 +2221,228 @@ const folderTreeScenes: Scene[] = [
     },
   },
 ];
+// Files on their way, standing still at a share: the browser reports it and
+// sends nothing. `refused`: a file by this name does go out (to a route that
+// answers it).
+async function holdUploads(page: Page, share: number, url = "/api/upload", refused = "") {
+  await page.evaluate(
+    ({ share, url, refused }) => {
+      const { open, send } = XMLHttpRequest.prototype;
+      const held = new WeakSet<XMLHttpRequest>();
+      XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: unknown[]) {
+        if (String(args[1]).includes(url)) held.add(this);
+        return Reflect.apply(open, this, args);
+      } as typeof open;
+      XMLHttpRequest.prototype.send = function (body) {
+        const files = body instanceof FormData ? [...body.values()].filter((part) => part instanceof File) : body instanceof Blob ? [body] : [];
+        if (!held.has(this) || (refused && files.some((file) => "name" in file && file.name === refused))) return send.call(this, body);
+        const total = files.reduce((sum, file) => sum + file.size, 0);
+        setTimeout(() => this.upload.dispatchEvent(new ProgressEvent("progress", { lengthComputable: true, loaded: Math.round(total * share), total })), 50);
+      };
+    },
+    { share, url, refused },
+  );
+}
+// A file a viewer fetches, standing still at a share of its size. `start` is
+// a method: tsx wraps an arrow function there in `__name(…)`, which the page
+// lacks.
+async function holdDownload(page: Page, url: string, share: number, total: number) {
+  await page.evaluate(
+    ({ url, share, total }) => {
+      const fetched = window.fetch;
+      window.fetch = (input, init) =>
+        String(input instanceof Request ? input.url : input).includes(url)
+          ? Promise.resolve(new Response(new ReadableStream({ start(stream) { stream.enqueue(new Uint8Array(Math.round(total * share))); } }), { headers: { "content-length": String(total) } }))
+          : fetched(input, init);
+    },
+    { url, share, total },
+  );
+}
+const MB = 1024 * 1024;
+// A file of a folder opened in its viewer, which waits for the rest of it.
+async function openArriving(page: Page, ctx: SceneContext, title: string, name: string) {
+  const folder = await ctx.fixture({ kind: "folder", title });
+  const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: folder, file: { name, mimeType: "application/octet-stream", buffer: Buffer.from("Bridge") } } });
+  if (!response.ok()) throw new Error(`upload: ${response.status()} ${await response.text()}`);
+  const { id } = (await response.json()) as { id: string };
+  await ctx.open(`#page=${folder}`);
+  await holdDownload(page, id, 0.43, 48 * MB);
+  await page.getByRole("link", { name }).click();
+  await page.getByText("21 MB of 48 MB").waitFor();
+}
+const uploadScenes: Scene[] = [
+  {
+    // One on its way, one waiting, one refused with its reason.
+    id: "chat-uploads",
+    group: "Pages",
+    title: "Chat: files on their way, one refused",
+    covers: ["components/chat/chat-composer.tsx", "components/chat/chat-upload.ts", "components/upload-queue.tsx", "components/upload-file.ts", "app/upload-queue.css"],
+    steps: async (page, ctx) => {
+      const { id } = await chatChannel(ctx, "site-photos", "Pictures from the building site");
+      await ctx.open(`#chat/${id}`);
+      await holdUploads(page, 0.37, "/api/upload", "Raw footage.mov");
+      await page.route("**/api/upload", (route) => route.fulfill({ status: 413, json: { error: "Diese Datei ist zu groß." } }));
+      await page.locator(".chat-composer textarea").first().evaluate((el, mb) => {
+        const data = new DataTransfer();
+        for (const [name, type, size] of [
+          ["Raw footage.mov", "video/quicktime", 64],
+          ["Walkthrough second floor.mp4", "video/mp4", 6 * mb],
+          ["Plan.pdf", "application/pdf", mb],
+        ] as const)
+          data.items.add(new File([new Uint8Array(size)], name, { type }));
+        el.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+      }, MB);
+      await page.getByText("37%").waitFor();
+    },
+  },
+  {
+    id: "comment-uploads",
+    group: "Documents & editor",
+    title: "A comment with a file on its way",
+    covers: ["components/comment-composer.tsx", "components/comment-body.tsx", "components/upload-queue.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Launch film", html: "<p>The cut goes to the agency on Friday.</p>" });
+      await ctx.command({ action: "comment.create", pageId: id, body: "Who has the last version?" });
+      await commentsAbove(page, ctx, id);
+      await holdUploads(page, 0.62);
+      const section = page.locator(".page-comments-inline");
+      await section.getByRole("textbox", { name: "Comment", exact: true }).fill("Here it is, with the new ending.");
+      await section.locator('input[type="file"]').first().setInputFiles({ name: "Launch film v4.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(8 * MB) });
+      await page.getByText("62%").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "form-public-uploading",
+    group: "Public",
+    title: "Form (public): files on their way, with Cancel",
+    signedOut: true,
+    covers: ["components/form-client.tsx", "components/form-flow.tsx", "components/upload-lines.tsx", "app/upload-lines.css"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Damage reports" });
+      const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
+      const { database } = await read();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Subject", type: "text" },
+          { id: "photos", name: "Photos", type: "files" },
+        ],
+        views: database.views,
+      });
+      await ctx.command({ action: "form.update", pageId: db, enabled: true, internal: false, anonymous: true });
+      await ctx.open(`/forms/${(await read()).form.token}`);
+      await page.getByRole("textbox", { name: "Subject" }).fill("Water damage in the cellar");
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("group", { name: "Photos" }).getByRole("button").first().click()]);
+      await chooser.setFiles([
+        { name: "Cellar.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(5 * MB) },
+        { name: "Invoice.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(MB) },
+      ]);
+      await holdUploads(page, 0.45, "/api/forms/");
+      await button(page, "Send answer").click();
+      const line = page.locator(".upload-lines");
+      await line.waitFor();
+      await line.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "whiteboard-upload",
+    group: "Whiteboard",
+    title: "A picture on its way to the whiteboard",
+    covers: ["components/upload-lines.tsx", "components/tray-upload.ts", "app/upload-lines.css", "components/whiteboard/text-style-tools.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${ctx.ids.whiteboardId}`);
+      const board = page.locator(".whiteboard");
+      await board.locator(".wb-canvas").waitFor();
+      await holdUploads(page, 0.58);
+      await board.evaluate((el, size) => {
+        const data = new DataTransfer();
+        // A GIF goes out as it is, not made smaller first.
+        data.items.add(new File([new Uint8Array(size)], "Site plan.gif", { type: "image/gif" }));
+        el.querySelector(".wb-canvas")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      }, 4 * MB);
+      await page.locator(".upload-panels .file-page-upload").waitFor();
+    },
+  },
+  {
+    id: "whiteboard-pdf-uploading",
+    group: "Whiteboard",
+    title: "Pages of a PDF on their way to the whiteboard",
+    covers: ["components/whiteboard/pdf-pages-dialog.tsx", "components/upload-lines.tsx"],
+    steps: async (page, ctx) => {
+      const { samplePdf } = await import("../../tests/helpers/pdf");
+      await ctx.open(`#page=${ctx.ids.whiteboardId}`);
+      const board = page.locator(".whiteboard");
+      await board.locator(".wb-canvas").waitFor();
+      await holdUploads(page, 0.7);
+      await board.evaluate((el, pdf) => {
+        const data = new DataTransfer();
+        data.items.add(new File([Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0))], "Manual.pdf", { type: "application/pdf" }));
+        el.querySelector(".wb-canvas")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      }, samplePdf(["Assembly", "Operation", "Care", "Spare parts"]).toString("base64"));
+      await waitDialog(page, "Choose pages");
+      await button(dialog(page, "Choose pages"), "Add 4 pages").click();
+      const line = dialog(page, "Choose pages").locator(".file-page-upload");
+      await line.waitFor();
+      await line.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "meeting-upload",
+    group: "Documents & editor",
+    title: "A recording on its way to a meeting",
+    covers: ["components/meeting-block.tsx", "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      const meetingId = "00000000-0000-4000-8000-0000000000e1";
+      await page.route(`**/api/meetings/${meetingId}`, (route) =>
+        route.fulfill({ json: { id: meetingId, status: "new", error: null, durationMs: 0, sessions: [], audio: [], audioUntil: null, summarizedAt: null, pendingAssignees: [], consentRequired: false, transcription: true } }),
+      );
+      await page.route("**/api/meetings/settings?*", (route) => route.fulfill({ json: { consentRequired: false, consentText: "", defaultConsentText: "This meeting is recorded.", transcription: true } }));
+      await page.route(`**/api/meetings/${meetingId}/start`, (route) => route.fulfill({ json: { session: 1 } }));
+      const id = await ctx.fixture({
+        title: "Customer visit",
+        html: `<div data-meeting="${meetingId}" data-meeting-title="Customer visit" data-meeting-date="2026-10-15" data-meeting-instructions="auto" class="meeting-block"><p class="meeting-title">Customer visit</p><div class="meeting-parts"><div data-meeting-part="summary"><p></p></div><div data-meeting-part="agenda"><p></p></div><div data-meeting-part="transcript"></div></div></div><p></p>`,
+      });
+      await ctx.open(`#page=${id}`);
+      const block = page.locator(".meeting-block").first();
+      await block.locator(".meeting-head").waitFor();
+      await holdUploads(page, 0.8, "/chunk?");
+      await block.locator('input[type="file"]').first().setInputFiles({ name: "Visit.m4a", mimeType: "audio/mp4", buffer: Buffer.alloc(5 * MB) });
+      await page.getByText("Uploading … 64 %").waitFor({ timeout: 15_000 });
+      await ctx.settle();
+    },
+  },
+  {
+    id: "pdf-downloading",
+    group: "Dialogs",
+    title: "PDF viewer while a large file arrives",
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-document.tsx", "components/download-status.tsx", "app/download-status.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Plans", html: "<p>The plans of the new building.</p>" });
+      await ctx.open(`#page=${id}`);
+      const file = "00000000-0000-4000-8000-0000000000e2";
+      await holdDownload(page, file, 0.43, 48 * MB);
+      await page.evaluate((src) => window.dispatchEvent(new CustomEvent("flowplan:pdf", { detail: { src, title: "Plans of the new building.pdf" } })), `/api/files/${file}`);
+      await page.getByText("21 MB of 48 MB").waitFor();
+    },
+  },
+  {
+    id: "glb-downloading",
+    group: "Dialogs",
+    title: "3D viewer while a large file arrives",
+    covers: ["components/viewer3d/dialog.tsx", "components/viewer3d/load.ts", "components/download-status.tsx"],
+    steps: (page, ctx) => openArriving(page, ctx, "Models", "Bridge.glb"),
+  },
+  {
+    id: "dxf-downloading",
+    group: "Dialogs",
+    title: "Drawing viewer while a large file arrives",
+    covers: ["components/viewer2d/dialog.tsx", "components/viewer2d/load.ts", "components/download-status.tsx"],
+    steps: (page, ctx) => openArriving(page, ctx, "Drawings", "Bridge.dxf"),
+  },
+];
 const fileVersionScenes: Scene[] = [
   {
     id: "file-versions",
@@ -2256,7 +2478,7 @@ const fileVersionScenes: Scene[] = [
     id: "file-version-viewer",
     group: "Dialogs",
     title: "PDF viewer with annotations and versions",
-    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-annotations.tsx", "components/pdf-links.tsx"],
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-document.tsx", "components/pdf-annotations.tsx", "components/pdf-canvas.ts", "components/pdf-links.tsx"],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (viewer)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
@@ -2285,7 +2507,7 @@ const fileVersionScenes: Scene[] = [
     id: "pdf-side-panel",
     group: "Dialogs",
     title: "PDF side panel with annotations",
-    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "lib/ink/bar-rows.ts", "app/side-panel.css"],
+    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "components/pdf-canvas.ts", "lib/ink/bar-rows.ts", "app/side-panel.css"],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (side panel)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click({ button: "right" });
@@ -2984,10 +3206,35 @@ const loadingScenes: Scene[] = [
     covers: ["components/page-skeleton.tsx", "components/skeleton.tsx"],
     steps: (page, ctx) => holdLoading(page, ctx, /\/api\/admin(\?[^/]*)?$/, "settings/instance/export", ".settings-body .sk-settings-card"),
   },
+  {
+    id: "chat-loading",
+    group: "Pages",
+    title: "Chat – a conversation while it loads, rows with pictures where its messages will be",
+    covers: ["components/chat/use-conversation.ts", "components/chat/chat-store.ts", "components/chat/typing.tsx", "app/chat.css"],
+    steps: async (page, ctx) => {
+      const { id } = await chatChannel(ctx, "projekt-alpha", "Alles rund um das Projekt");
+      await holdLoading(page, ctx, /\/api\/chat\/messages\?/, `chat/${id}`, ".chat-main .skeleton-list");
+    },
+  },
+  {
+    // The share dialog's code, asked for by a press, never comes. The line
+    // gives up after 20 s (lib/pending-work.ts); the picture is taken sooner.
+    id: "loading-line",
+    group: "Pages",
+    title: "The line at the top edge while a dialog a press asked for still loads",
+    covers: ["components/progress-line.tsx", "app/progress-line.css", "components/load-view.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${ctx.ids.documentId}`);
+      await documentReady(page);
+      await page.route("**/_next/static/chunks/**", () => {});
+      await openShare(page, ctx);
+      await page.locator(".progress-line").waitFor();
+    },
+  },
 ];
 
 const pages: Scene[] = [
-  { id: "home", group: "Pages", title: "Start page", path: "#home", covers: ["app/sidebar.css"] },
+  { id: "home", group: "Pages", title: "Start page", path: "#home", covers: ["app/sidebar.css", "components/home/home.tsx"] },
   { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox", covers: ["app/inbox.css"] },
   // The chat (#951): switched on for the seeded workspace first.
   {
@@ -3043,6 +3290,25 @@ const pages: Scene[] = [
       await list.getByText("Step 40:").waitFor();
       await list.evaluate((el) => el.scrollTo(0, 0));
       await page.locator(".chat-latest-button").waitFor();
+    },
+  },
+  // Pictures on their way: each has its room already.
+  {
+    id: "chat-pictures-arriving",
+    group: "Pages",
+    title: "Chat – pictures of a message on their way",
+    covers: ["components/chat/chat-message.tsx"],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const { id } = await chatChannel(ctx, "site-photos", undefined, async (channelId) => {
+        const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { purpose: "chat", channelId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
+        await ctx.command({ action: "chat.send", channelId, text: "The sketch for the front door:", attachments: [(await upload.json()).id] });
+        await ctx.command({ action: "chat.send", channelId, text: "Looks good, we build it like that." });
+      });
+      await page.route("**/api/files/*", (route) => (route.request().resourceType() === "image" ? undefined : route.continue()));
+      await ctx.open(`#chat/${id}`);
+      await page.locator(".chat-file-image img[width]").waitFor();
+      await page.getByText("Looks good").waitFor();
     },
   },
   {
@@ -4382,6 +4648,39 @@ const pages: Scene[] = [
       } else if (ctx.phone) await openDrawer(page);
     },
   })),
+  // A long recording is being transcribed (the status is answered here, no
+  // transcription service): how long the recording is and since when.
+  {
+    id: "meeting-transcribing",
+    group: "Documents & editor",
+    title: "Meeting block: a 62 minute recording is being transcribed",
+    covers: ["components/meeting-block.tsx"],
+    steps: async (page, ctx) => {
+      const meetingId = "0d000000-0000-4000-8000-000000000838";
+      await page.route(`**/api/meetings/${meetingId}`, (route) =>
+        route.fulfill({
+          json: {
+            id: meetingId,
+            status: "transcribing",
+            error: null,
+            durationMs: 62 * 60_000,
+            sessions: [{ n: 1, offsetMs: 0, durationMs: 62 * 60_000, state: "uploaded", byName: "Mara Lindqvist" }],
+            progress: { share: null, elapsedMs: 4.5 * 60_000, audioMs: 62 * 60_000 },
+            audio: [],
+            audioUntil: null,
+            consentRequired: false,
+            transcription: true,
+          },
+        }),
+      );
+      await page.route("**/api/meetings/settings?*", (route) => route.fulfill({ json: { consentRequired: false, consentText: "", defaultConsentText: "", transcription: true } }));
+      const html =
+        `<div data-meeting="${meetingId}" data-meeting-title="Weekly product meeting" data-meeting-date="2026-10-15" data-meeting-attendees='[{"name":"Lena"},{"name":"Ben"}]' data-meeting-instructions="auto" class="meeting-block"><p class="meeting-title">Weekly product meeting</p><div class="meeting-parts">` +
+        `<div data-meeting-part="summary"><p></p></div><div data-meeting-part="agenda"><p>Release, tests</p></div><div data-meeting-part="transcript"></div></div></div><p></p>`;
+      await ctx.open(`#page=${await ctx.fixture({ title: "Weekly product meeting", html })}`);
+      await page.locator(".meeting-block").getByText("Transcribing a 62 min recording").waitFor();
+    },
+  },
   // A book and a shelf inside a page (#1980), the page itself marked.
   {
     id: "library-in-page",
@@ -4599,6 +4898,48 @@ const pages: Scene[] = [
       await waitDialog(page, "Create account");
     },
   },
+  // An action for the selection, while it runs: the count on its button. The
+  // commands are answered here, nobody is signed out.
+  {
+    id: "admin-users-bulk",
+    group: "Admin",
+    // The count comes after a moment, by the clock.
+    realTime: true,
+    title: "Users: ending the sessions of several, 3 done",
+    covers: ["components/settings/admin/users.tsx"],
+    steps: async (page, ctx) => {
+      let asked = 0;
+      await page.route(
+        (url) => url.pathname === "/api/command",
+        async (route) => {
+          if (route.request().postDataJSON()?.action !== "admin.revoke") return await route.fallback();
+          // The fourth never ends.
+          if (++asked > 3) return;
+          await new Promise((done) => setTimeout(done, 250));
+          await route.fulfill({ json: { ok: true } });
+        },
+      );
+      // Five more accounts, in this page only.
+      const names = ["Mia Hoffmann", "Robin Weber", "Ada Brandt", "Jonas Keller", "Lena Vogt"];
+      await page.route(
+        (url) => url.pathname === "/api/admin",
+        async (route) => {
+          const res = await route.fetch();
+          const json = await res.json();
+          const more = (json.users || []).slice(0, 1).flatMap((user: object) =>
+            names.map((name, i) => ({ ...user, id: `00000000-0000-4000-8000-00000000000${i}`, name, email: `${name.split(" ")[0].toLowerCase()}@example.test`, is_admin: 0, isAdmin: false })),
+          );
+          await route.fulfill({ response: res, json: { ...json, ...(json.users ? { users: [...json.users, ...more] } : {}) } });
+        },
+      );
+      await ctx.open("#settings/instance/users");
+      // By name: who is there at the moment moves up in the list.
+      for (const name of names) await page.getByRole("checkbox", { name: `Select ${name}` }).check();
+      await button(page, "End sessions").first().click();
+      await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "End sessions" }).click();
+      await page.locator(".admin-bulk").getByText("3 of 5", { exact: true }).waitFor();
+    },
+  },
   // One account in the side panel, a bottom sheet on phones.
   {
     id: "admin-user-panel",
@@ -4798,6 +5139,29 @@ const pages: Scene[] = [
         if (answer.ok()) break;
       }
       await page.locator(".backup-job.ok, .backup-job.error").first().waitFor({ timeout: 30_000 });
+    },
+  },
+  // A scheduled backup's run going on: its step and how long it takes.
+  {
+    id: "admin-backup-running",
+    group: "Admin",
+    title: "Backups – a run going on",
+    covers: ["components/settings/admin/backup-run.tsx", "components/settings/admin/storage.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin/backups?job=1", async (route) => {
+        const response = await route.fetch();
+        const now = await page.evaluate(() => Date.now());
+        await route.fulfill({ response, json: { ...(await response.json()), backup: { id: "run", startedAt: now - 252_000, step: "upload" } } });
+      });
+      await page.route(adminData, async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const now = await page.evaluate(() => Date.now());
+        if (data.backup) data.backup.run = { id: "run", startedAt: now - 252_000, step: "upload" };
+        await route.fulfill({ response, json: data });
+      });
+      await ctx.open("#settings/instance/storage");
+      await page.getByRole("progressbar", { name: "Backup running" }).scrollIntoViewIfNeeded();
     },
   },
   {
@@ -5269,6 +5633,38 @@ const editorScenes: Scene[] = [
       },
     }),
   ),
+  {
+    id: "voice-note-to-text",
+    group: "Documents & editor",
+    // The recorder counts by the clock.
+    realTime: true,
+    title: "Voice note: being turned into text",
+    covers: ["lib/voice-text.ts", "lib/upload-placeholders.ts"],
+    steps: async (page, ctx) => {
+      // A microphone with a tone instead of a voice; the words never come.
+      await page.addInitScript(`navigator.mediaDevices.getUserMedia = async () => {
+        const audio = new AudioContext(), out = audio.createMediaStreamDestination(), tone = audio.createOscillator();
+        tone.connect(out);
+        tone.start();
+        return out.stream;
+      };`);
+      await page.route("**/api/transcribe", () => {});
+      const id = await ctx.fixture({ title: "Call with the printer", html: "<p>What we talked about:</p><p>The proofs arrive on Thursday.</p>" });
+      await withBootstrap(page, ctx, id, (boot) => ({ instance: { ...(boot.instance as object), transcription: true } }));
+      await caretAfter(page, "What we talked about:");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("/voice note");
+      await page.locator(".slash-menu").getByRole("option").first().waitFor();
+      await page.keyboard.press("Enter");
+      const recorder = page.getByRole("dialog", { name: "Voice note", exact: true });
+      await recorder.getByRole("button", { name: "Start recording" }).click();
+      await recorder.getByRole("timer").filter({ hasText: "00:02" }).waitFor();
+      await recorder.getByRole("button", { name: "Stop recording" }).click();
+      await recorder.getByRole("button", { name: "Insert", exact: true }).click();
+      await editor(page).getByRole("progressbar", { name: "Turning the voice note into text …" }).waitFor();
+      await ctx.settle();
+    },
+  },
   // A query block just inserted: its settings open, a heading typed in
   // the one-line field (#1344).
   {
@@ -5472,7 +5868,7 @@ const editorScenes: Scene[] = [
     id: "record-value-text",
     group: "Documents & editor",
     title: "A record's properties in the text",
-    covers: ["components/record-value-view.ts", "app/record-value.css"],
+    covers: ["components/record-value-view.ts", "components/record-values-shown.ts", "app/record-value.css"],
     steps: async (page, ctx) => {
       const { html } = await recordValueFixture(ctx);
       await editorWith(page, ctx, html);
@@ -5709,7 +6105,7 @@ const editorScenes: Scene[] = [
     id: "center-page",
     group: "Documents & editor",
     title: "Page opened in the middle",
-    covers: ["components/center-page.tsx"],
+    covers: ["components/center-page.tsx", "components/split-pane.tsx", "components/pane-page.ts"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ html: RICH_HTML, title: "Quick read" });
       await ctx.open(`?center=${id}#page=${ctx.ids.documentId}`);
@@ -5723,7 +6119,7 @@ const editorScenes: Scene[] = [
     id: "google-embed-card",
     group: "Documents & editor",
     title: "Google embed before loading",
-    covers: ["components/consent-embed.tsx", "app/consent-embed.css"],
+    covers: ["components/consent-embed.tsx", "components/embed-nodes.tsx", "app/consent-embed.css"],
     steps: async (page, ctx) => {
       const doc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
       const sheet = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
@@ -6757,6 +7153,30 @@ const databaseScenes: Scene[] = [
       await page.locator(".bulk-toolbar").waitFor();
       await page.evaluate(() => document.querySelector(".main-scroll")?.scrollTo(0, 420));
       await ctx.settle();
+    },
+  },
+  // A board of a database with more records than one answer carries: its
+  // shape, and how many of the records have come (the second part never does).
+  {
+    id: "database-records-loading",
+    group: "Databases",
+    title: "Large database: the records are loading",
+    covers: ["components/records-loading.tsx", "components/row-window.ts", "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx, { type: "board" });
+      const total = 32_000;
+      await page.route((url) => url.pathname === `/api/pages/${db}`, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), rows: [], rowsPaged: { total } } });
+      });
+      await page.route((url) => url.pathname === `/api/pages/${db}/rows`, async (route) => {
+        if (new URL(route.request().url()).searchParams.has("after")) return;
+        const rows = Array.from({ length: 10_000 }, (_, i) => ({ id: `row-${i}`, version: 1, position: i, cells: {} }));
+        await route.fulfill({ json: { total, offset: 0, rows, cursor: "1.gallery", next: "9999~row-9999" } });
+      });
+      await ctx.open(`#page=${db}`);
+      // The line shows after a moment.
+      await page.locator(".records-loading").filter({ hasText: /10,000|10\.000/ }).waitFor();
     },
   },
   // A grouped gallery (#1438): each group a header with its option's chip,
@@ -8556,6 +8976,44 @@ const databaseScenes: Scene[] = [
       await time.scrollIntoViewIfNeeded();
     },
   },
+  // The time report while the chosen filter's numbers are still on their way:
+  // the earlier ones step back and cannot be billed.
+  {
+    id: "time-report-stale",
+    group: "Databases",
+    title: "Time report – another period is loading",
+    covers: ["components/time-report.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(/\/api\/time-reports\?/, async (route) => {
+        if (route.request().url().includes("last-month")) return;
+        const people = [["u1", "Mia Hoffmann", 97_200], ["u2", "Robin Weber", 61_200], ["u3", "Ada Brandt", 28_800]] as const;
+        const seconds = people.reduce((sum, [, , s]) => sum + s, 0);
+        await route.fulfill({
+          json: {
+            from: "2026-10-01",
+            to: "2026-10-31",
+            group: "person",
+            groups: people.map(([key, label, s]) => ({ key, label, seconds: s, entries: Math.round(s / 7200), amount: null })),
+            total: { seconds, entries: 26, amount: null },
+            byStatus: { open: 104_400, billed: 72_000, unbillable: 10_800 },
+            entries: [{ id: "e1", start: Date.UTC(2026, 9, 14, 8), end: Date.UTC(2026, 9, 14, 11), seconds: 10_800, person: "Mia Hoffmann", title: "Relaunch", projects: [], billing: "open", editable: true, amount: null, note: "" }],
+            truncated: false,
+            options: { people: people.map(([id, name]) => ({ id, name })), databases: [], projects: [] },
+            rates: [],
+            currency: "EUR",
+            showAmounts: false,
+            canEditRates: false,
+          },
+        });
+      });
+      await ctx.open("#settings/time");
+      await page.getByRole("button", { name: "Mark as billed" }).waitFor();
+      await page.getByRole("combobox", { name: "Period" }).selectOption("last-month");
+      await page.locator('.time-report-body[aria-busy="true"]').waitFor();
+      // The line at the top edge comes a moment later, so quick answers do not blink.
+      await page.locator(".progress-line").waitFor();
+    },
+  },
   // SLA tracking (#1264): the traffic light in a table – at risk, on track,
   // paused, met – and in an open record's properties; the settings dialog.
   {
@@ -9402,6 +9860,26 @@ const databaseScenes: Scene[] = [
       await page.locator(".study-ratings").waitFor();
     },
   },
+  // The last card's rating is on its way: what comes next depends on it.
+  {
+    id: "study-rating-late",
+    group: "Databases",
+    title: "Flashcards: the server is slow to take the last rating",
+    covers: ["components/study/focus-core.tsx", "components/study/rating-queue.ts"],
+    steps: async (page, ctx) => {
+      const db = await studyDeck(ctx, "Spanish A1", {});
+      await ctx.command({ action: "row.create", pageId: db, cells: { title: "el puente", back: "the bridge" } });
+      await page.route("**/api/command", async (route) => {
+        if (route.request().postDataJSON()?.action === "study.review") return;
+        await route.continue();
+      });
+      await ctx.open(`#page=${db}`);
+      await button(page, "Start studying").click();
+      await button(dialog(page, /^Study: /), /^Show answer/).click();
+      await page.locator(".study-ratings button").last().click();
+      await page.locator(".study-focus-loading").waitFor();
+    },
+  },
   // Card actions (#811): the card list with a flagged, a suspended and a
   // studied card, and the card info with its history.
   {
@@ -9836,11 +10314,40 @@ const databaseScenes: Scene[] = [
     id: "database-table-wrapped-files-viewer",
     group: "Databases",
     title: "Table with wrapped cells – photos in the viewer",
-    covers: ["components/file-image-viewer.tsx"],
+    covers: ["components/file-image-viewer.tsx", "components/expand-viewer.tsx", "components/expand-viewer-picture.ts", "components/image-viewer.tsx", "components/expand-host.tsx"],
     steps: async (page, ctx) => {
       await productPhotos(page, ctx);
       await page.locator(".data-table.wrap-cells .file-thumb").nth(1).click();
       await page.locator(".image-viewer .expand-viewer-count").waitFor();
+      await page.locator(".image-viewer .expand-viewer-frame[data-placed]:not([data-loading])").waitFor();
+    },
+  },
+  // The same while the photo itself is on its way (held here): its small
+  // version in the frame's final size, a quiet spinner in the corner.
+  {
+    id: "picture-viewer-loading",
+    group: "Databases",
+    title: "A photo in the viewer while it loads – the small version in its place",
+    covers: ["components/expand-viewer-picture.ts", "components/expand-viewer-loading.tsx", "components/expand-viewer.tsx"],
+    steps: async (page, ctx) => {
+      await productPhotos(page, ctx);
+      await page.route(/\/api\/files\/[0-9a-f-]{36}$/, () => {});
+      await page.locator(".data-table.wrap-cells .file-thumb").nth(1).click();
+      await page.locator(".image-viewer .expand-viewer-frame[data-placed] > span.expand-viewer-content").waitFor();
+      await page.locator(".image-viewer .expand-viewer-wait[data-over]").waitFor();
+    },
+  },
+  // And when it does not come, nor its small version.
+  {
+    id: "picture-viewer-failed",
+    group: "Databases",
+    title: "A photo in the viewer that did not load",
+    covers: ["components/expand-viewer.tsx", "components/load-state.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(/\/api\/files\/(placeholders|[0-9a-f-]{36}$|[0-9a-f-]{36}\?small=480$)/, (route) => route.abort());
+      await productPhotos(page, ctx);
+      await page.locator(".data-table.wrap-cells .file-thumb").nth(1).click();
+      await page.locator(".image-viewer .expand-viewer-failed [role=alert]").waitFor();
     },
   },
   // Several frozen columns (#1172) and pages (#1173) of a wide table with
@@ -9984,7 +10491,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Moderation",
     path: (c) => `#page=${c.ids.whiteboardId}`,
-    covers: ["components/whiteboard/whiteboard.tsx"],
+    covers: ["components/whiteboard/whiteboard.tsx", "components/whiteboard/render.tsx", "components/whiteboard/board-cursors.tsx", "components/whiteboard/board-timer.tsx"],
     steps: async (page) => {
       await button(page, "Facilitation").click();
       await waitDialog(page, "Facilitation");
@@ -10141,7 +10648,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Pen options",
     path: (c) => `#page=${c.ids.whiteboardId}`,
-    covers: ["components/whiteboard/pen-options.tsx"],
+    covers: ["components/whiteboard/pen-options.tsx", "components/whiteboard/pen-draft.tsx"],
     steps: async (page) => {
       await button(page, "Draw").click();
     },
@@ -10729,6 +11236,20 @@ const dialogScenes: Scene[] = [
       await wizard.getByRole("button", { name: "Cancel import" }).waitFor();
     },
   },
+  // An archive being restored: the server's step with its bar and Cancel.
+  {
+    id: "archive-restore-running",
+    group: "Pages",
+    title: "Import & export: an archive being restored",
+    path: "#settings/data",
+    covers: ["components/restore-progress.tsx", "components/settings/user/data.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/backup?*", (route) => route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } }));
+      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.42, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } }));
+      await page.locator('input[type=file][accept=".zip"]').last().setInputFiles({ name: "flowplan-archive.zip", mimeType: "application/zip", buffer: Buffer.from("PK") });
+      await button(page, "Cancel").scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "workspace-switcher",
     group: "Dialogs",
@@ -11210,6 +11731,47 @@ const dialogScenes: Scene[] = [
       await page.getByRole("status").filter({ hasText: "moved to the trash" }).waitFor();
     },
   },
+  // While a page is copied: the message with a spinner. The command is held
+  // here, no copy is made.
+  {
+    id: "duplicate-busy-toast",
+    group: "Dialogs",
+    title: "Toast: a page is being duplicated",
+    covers: ["components/toast.tsx", "components/busy-toast.ts", "components/duplicate-page.ts"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/command",
+        async (route) => {
+          if (route.request().postDataJSON()?.action !== "page.duplicate") return await route.fallback();
+        },
+      );
+      await editorWith(page, ctx, RICH_HTML, "Team handbook");
+      await pageAction(page, "Duplicate");
+      await page.getByRole("status").filter({ hasText: "Duplicating …" }).waitFor();
+    },
+  },
+  // A record restored meanwhile: the others come back, the toast names why
+  // one did not.
+  {
+    id: "undo-partly",
+    group: "Dialogs",
+    title: "Toast: undone, except for one record",
+    covers: ["components/run-undo.ts"],
+    devices: ["desktop"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx);
+      const { rows } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.open(`#page=${db}`);
+      await page.getByRole("checkbox", { name: "Select all visible records" }).check();
+      await page.getByRole("toolbar", { name: "Selected records" }).getByRole("button", { name: "Move to trash", exact: true }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Move to trash", exact: true }).click();
+      const undo = page.locator(".toast").getByRole("button", { name: /^Undo/ });
+      await undo.waitFor();
+      await ctx.command({ action: "row.trash.restore", trashId: rows[0].id });
+      await undo.click();
+      await page.getByText("1 could not be undone", { exact: false }).first().waitFor();
+    },
+  },
   {
     id: "trash-public-link",
     group: "Dialogs",
@@ -11251,6 +11813,22 @@ const dialogScenes: Scene[] = [
       await openMore(page);
       await page.getByRole("menuitem", { name: "Export as Markdown …" }).click();
       await page.getByRole("dialog").last().waitFor();
+    },
+  },
+  // While the server makes the file: the page it is at, and Cancel.
+  {
+    id: "space-export-running",
+    group: "Dialogs",
+    title: "Export a space: page 120 of 300",
+    path: "#settings/data",
+    covers: ["components/export-run.tsx", "components/export-download.ts", "components/space-export.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/markdown-export?background=1", (route) => route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } }));
+      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.36, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } }));
+      await button(page, "Export space …").click();
+      const space = dialog(page, "Export space");
+      await button(space, "Download").click();
+      await space.getByRole("progressbar").waitFor();
     },
   },
   {
@@ -11497,6 +12075,37 @@ const dialogScenes: Scene[] = [
       const toggle = page.locator(".sidebar").getByRole("button", { name: "Filter pages" });
       if (await toggle.count()) await toggle.first().click();
       await page.locator(".sidebar").getByRole("searchbox", { name: "Filter pages" }).first().fill("road");
+    },
+  },
+  // A filter that fits hundreds of pages shows the first ones, the rest under
+  // the tree. The pages are put into the server's answer.
+  {
+    id: "sidebar-filter-more",
+    group: "Pages",
+    title: "Sidebar – page filter with more matches than it shows",
+    path: "#home",
+    covers: ["components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/bootstrap",
+        async (route) => {
+          // The whole list, not what changed in it (lib/page-list.ts).
+          const { "if-none-match": _tag, ...headers } = route.request().headers();
+          const response = await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
+          const data = await response.json();
+          const like = data.pages?.find((p: { parent_id: string | null; kind: string }) => !p.parent_id && p.kind === "document");
+          if (like) for (let i = 0; i < 640; i++) data.pages.push({ ...like, id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, title: `Protocol ${i + 1}`, icon: "", position: 1000 + i });
+          await route.fulfill({ response, json: data });
+        },
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
+      if (ctx.phone) await openDrawer(page);
+      const toggle = page.locator(".sidebar").getByRole("button", { name: "Filter pages" });
+      if (await toggle.count()) await toggle.first().click();
+      await page.locator(".sidebar").getByRole("searchbox", { name: "Filter pages" }).first().fill("protocol");
+      const more = button(page, "Show 200 more of 440");
+      await more.waitFor();
+      await more.scrollIntoViewIfNeeded();
     },
   },
   {
@@ -11863,10 +12472,27 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Notebook: pen settings",
     path: (c) => `#page=${c.ids.notebookId}`,
-    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/ink-sheet.tsx", "components/ink/panel-parts.tsx", "components/notebook/notebook-view.tsx", "app/notebook-panels.css"],
+    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/ink-sheet.tsx", "components/ink/panel-parts.tsx", "components/notebook/notebook-view.tsx", "components/ink/ink-layer.tsx", "app/notebook-panels.css"],
     steps: async (page) => {
       await button(page, "Pen settings").click();
       await page.getByRole("dialog").last().waitFor();
+    },
+  },
+  // A new sheet on its way: the button turns and takes no second press.
+  {
+    id: "notebook-sheet-adding",
+    group: "Dialogs",
+    title: "Notebook: a sheet is being added",
+    path: (c) => `#page=${c.ids.notebookId}`,
+    covers: ["components/notebook/notebook-view.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/command", async (route) => {
+        // Never answered, so nothing is added to the page the other scenes show.
+        if (route.request().postDataJSON()?.action === "notebook.sheet.add") return;
+        await route.continue();
+      });
+      await page.locator(".notebook-add-end").click();
+      await page.locator(".notebook-add-end[aria-busy=true]").scrollIntoViewIfNeeded();
     },
   },
   {
@@ -13220,12 +13846,36 @@ const publicScenes: Scene[] = [
       await page.locator(".checklist-done summary").waitFor();
     },
   },
-  { id: "share-link", group: "Public", title: "Share link (editor)", path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
+  { id: "share-link", group: "Public", title: "Share link (editor)", covers: ["components/public-parts.tsx", "components/shared-interactions.tsx"], path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
   { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true, covers: ["app/templates/page.tsx", "components/public-brand.tsx"] },
   { id: "public-template", group: "Public", title: "A template of the gallery", path: "/templates/starter-meeting", signedOut: true, covers: ["app/templates/[id]/page.tsx", "components/public-brand.tsx"] },
   // "Inhalt melden" (lib/content-reports.ts): the form a visitor opens from
   // the link under a published page.
   { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true, covers: ["components/report-form.tsx", "app/content-reports.css", "app/report/page.tsx", "components/public-brand.tsx"] },
+  // The pictures of a published page on their way: each has its room and its
+  // blurred picture, the text stands where it stays.
+  {
+    id: "public-pictures-arriving",
+    group: "Public",
+    title: "Published document: a picture on its way",
+    signedOut: true,
+    covers: ["components/read-only-document.tsx", "components/read-only-pictures.ts", "components/shared-reading.tsx"],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const { htmlState } = await import("../../lib/document-server");
+      const pageId = await ctx.fixture({ title: "Our workshop" });
+      const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
+      const { url } = await upload.json();
+      const { generation } = await (await ctx.api.get(`/api/pages/${pageId}`)).json();
+      const html = `<p>The sketch of the new bench:</p><img src="${url}" alt="Sketch"><p>We start on Monday with the worktop.</p>`;
+      await ctx.command({ action: "document.sync", pageId, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+      await ctx.command({ action: "page.publish", pageId, enabled: true });
+      const token = (await (await ctx.api.get(`/api/pages/${pageId}`)).json()).page.public_token as string;
+      await page.route("**/api/share/*/files/*", () => undefined);
+      await ctx.open(`/share/${token}`);
+      await page.locator('.document-editor img[data-thumb][style*="background"]').waitFor();
+    },
+  },
   // Copying a publication with a page a copy cannot hold (#1414): the
   // copy names it before it opens. The command's answer is set here, so
   // the gallery's workspace gets no copy.
@@ -13244,6 +13894,24 @@ const publicScenes: Scene[] = [
       await button(page, "Copy to my workspace").click();
       await button(page, "Create copy").click();
       await page.locator(".publication-copy-done").waitFor();
+    },
+  },
+  // A published list with more records than one page holds: its end.
+  {
+    id: "public-database-more",
+    group: "Public",
+    title: "Published database: more records",
+    signedOut: true,
+    covers: ["components/public-page.tsx", "app/public-site.css"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Plant list" });
+      await ctx.command({ action: "rows.import", pageId: db, rows: Array.from({ length: 620 }, (_, i) => ({ title: `Plant no. ${i + 1}` })) });
+      await ctx.command({ action: "page.publish", pageId: db, enabled: true });
+      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).page.public_token as string;
+      await ctx.open(`/share/${token}`);
+      const more = page.getByRole("link", { name: "Show more (120)" });
+      await more.scrollIntoViewIfNeeded();
+      await more.waitFor();
     },
   },
   // A published deck: its cards to browse (one turned over) and the
@@ -14120,6 +14788,14 @@ const mailScenes: Scene[] = [
     },
   },
   {
+    id: "mail-loading",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: while it loads, rows where the list will be",
+    covers: ["components/mail/mail-view.tsx", "app/mail.css"],
+    steps: (page, ctx) => holdLoading(page, ctx, "**/api/mail/vault", "mail", ".mail-loading .skeleton-list"),
+  },
+  {
     id: "mail-setup",
     instanceSettings: MAIL_ON,
     group: "Pages",
@@ -14268,7 +14944,7 @@ const mailScenes: Scene[] = [
     title: "Mail: reading a conversation with an attachment",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-reader.tsx", "components/mail/mail-actions.tsx", "components/list-back.ts", ...MAIL_FILES],
+    covers: ["components/mail/mail-reader.tsx", "components/mail/omitted-row.tsx", "components/mail/mail-actions.tsx", "components/list-back.ts", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
@@ -14299,6 +14975,32 @@ const mailScenes: Scene[] = [
       await page.evaluate((uid) => (location.hash = `mail/gallery1/Archive/${uid}`), mail.uid);
       await page.getByRole("button", { name: "Open Floor plan.pdf" }).click({ timeout: 20_000 });
       await page.locator(".pdf-viewer canvas").first().waitFor({ timeout: 20_000 });
+    },
+  },
+  // A large mail opens without its attachment; the first piece of it is here,
+  // the next one is held back. In the trash, so no other scene shows the mail.
+  {
+    id: "mail-attachment-progress",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a large attachment on its way",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/omitted-row.tsx", "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const data = Buffer.alloc(3 << 20).toString("base64").replace(/.{76}/g, "$&\n");
+      const mail = galleryMailOnce(
+        "large",
+        "Trash",
+        `From: Lena Hoffmann <lena@partner.test>\nTo: Ada Lovelace <ada@mail-gallery.flowplan.test>\nSubject: Engine drawings\nDate: ${new Date().toUTCString()}\nMessage-ID: <large-gallery@fake.test>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="files"\n\n--files\nContent-Type: text/plain; charset=utf-8\n\nHi Ada,\n\nall drawings are in the archive.\n--files\nContent-Type: application/zip; name="Drawings.zip"\nContent-Disposition: attachment; filename="Drawings.zip"\nContent-Transfer-Encoding: base64\n\n${data}\n--files--\n`,
+        ["\\Seen"],
+      );
+      const later = new RegExp(`^UID FETCH ${mail.uid} .*BODY\\.PEEK\\[2\\]<(?!0\\.)`);
+      galleryMailServer()!.hold = (command) => (later.test(command) ? new Promise(() => {}) : undefined);
+      await page.evaluate((uid) => (location.hash = `mail/gallery1/Trash/${uid}`), mail.uid);
+      await page.getByRole("button", { name: "Download Drawings.zip" }).click();
+      await page.locator(".mail-attachment [role=progressbar]:not([aria-valuenow='0'])").waitFor();
     },
   },
   {
@@ -14412,7 +15114,7 @@ const mailScenes: Scene[] = [
     title: "Mail: writing a reply",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-compose.tsx", ...MAIL_FILES],
+    covers: ["components/mail/mail-compose.tsx", "components/mail/sending.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
@@ -15496,6 +16198,7 @@ export const SCENES: Scene[] = [
   ...collectScenes,
   ...officeScenes,
   ...fileVersionScenes,
+  ...uploadScenes,
   ...editorScenes,
   ...databaseScenes,
   ...whiteboardScenes,

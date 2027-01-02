@@ -8,16 +8,18 @@
 import { useState, type ReactNode } from "react";
 import { loadView } from "../../load-view";
 import { ArrowRight, DownloadSimple, Storefront, UploadSimple } from "@phosphor-icons/react";
-import { serverMessage } from "@/lib/server-message";
 import { FileButton } from "../../file-button";
 import { useT } from "../../i18n";
-import { api, download, downloadBlob } from "../../ui";
+import { api, download } from "../../ui";
+import { prepareLargeExport } from "../../export-download";
+import { ExportProgress, useExportRun } from "../../export-run";
 import { SpaceExportDialog } from "../../space-export";
 import dynamic from "next/dynamic";
 import { settingsHash } from "@/lib/settings-sections";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { importLimitLine, importLimitOf } from "../../import-client";
+import { RestoreProgress, useRestore } from "../../restore-progress";
 import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { MarketplaceLink, TemplateFileButton } from "../../marketplace";
@@ -28,6 +30,9 @@ const StudyAnkiImport = dynamic(() => loadView(() => import("../../study/anki-im
 
 // `link`: a page to open next to the text (the import report).
 type Result = { tone: "ok" | "error"; text: string; link?: { href: string; label: string } } | null;
+
+type OmittedSettings = { linkRules?: number; fonts?: number; theme?: number; printPresets?: number };
+type Restored = { pages: number; files: number; omittedRelations?: number; omittedSettings?: OmittedSettings };
 
 // What an import or export said, next to its button.
 function Outcome({ result }: { result: Result }) {
@@ -52,8 +57,9 @@ export default function DataSection() {
   const t = useT();
   const { boot, mutate, onRefresh, owner } = useUserSettings();
   const canWrite = boot.workspace.role !== "viewer" && !boot.workspace.guest;
-  const [archiveBusy, setArchiveBusy] = useState(false);
-  const [restoreBusy, setRestoreBusy] = useState(false);
+  const archive = useExportRun();
+  const [jsonBusy, setJsonBusy] = useState(false);
+  const restore = useRestore(boot.workspace.id);
   const [spaceExport, setSpaceExport] = useState(false);
   const importLimit = importLimitOf(boot.myLimits);
   const chatOn = moduleShownIn(useHiddenModules(), "chat");
@@ -64,9 +70,29 @@ export default function DataSection() {
   // Only spaces the person writes in.
   const importSpaces = boot.spaces.filter((s) => !s.deleted_at && (!boot.writableSpaces || boot.writableSpaces.includes(s.id)) && !(s as { encrypted?: number }).encrypted && !(s as { encrypt_titles?: number }).encrypt_titles);
   const [results, setResults] = useState<Record<string, Result>>({});
+  // Chosen on a Flowplan archive: sent, then restored as a background job.
+  const restoreArchive = async (file: File) => {
+    report("restore", null);
+    try {
+      if (file.size > 2 * 1024 * 1024 * 1024) throw new Error(t("ZIP darf maximal 2 GB groß sein.", "The ZIP may be at most 2 GB."));
+      const result = await restore.start<Restored>(file, { url: `/api/backup?workspace=${boot.workspace.id}&background=1`, fields: { workspaceId: boot.workspace.id, target: "archive" } });
+      if (!result) return;
+      await onRefresh();
+      const text =
+        t(`Importiert – Seiten: ${result.pages}, Dateien: ${result.files}.`, `Imported – pages: ${result.pages}, files: ${result.files}.`) +
+        (result.omittedRelations
+          ? " " + t(`Verknüpfungen zu nicht enthaltenen Einträgen, die nicht übernommen werden konnten: ${result.omittedRelations}.`, `Links to records not included that could not be kept: ${result.omittedRelations}.`)
+          : "") +
+        omittedNote(result.omittedSettings);
+      restore.say(text, "info", () => report("restore", { tone: "ok", text }));
+    } catch (e) {
+      const text = (e as Error).message;
+      restore.say(text, "error", () => report("restore", { tone: "error", text }));
+    }
+  };
   // Link rules, faces or a theme of a restored archive that did not pass
   // the settings' checks (lib/archive.ts omittedSettings).
-  const omittedNote = (omitted?: { linkRules?: number; fonts?: number; theme?: number; printPresets?: number }) => {
+  const omittedNote = (omitted?: OmittedSettings) => {
     const n = (omitted?.linkRules || 0) + (omitted?.fonts || 0) + (omitted?.theme || 0) + (omitted?.printPresets || 0);
     if (!n) return "";
     return ` ${n === 1 ? t("Eine ungültige Einstellung des Arbeitsbereichs (Link-Regel, Schrift oder Aussehen) wurde nicht übernommen.", "One invalid workspace setting (link rule, font or appearance) was not taken over.") : t(`${n} ungültige Einstellungen des Arbeitsbereichs (Link-Regeln, Schriften oder Aussehen) wurden nicht übernommen.`, `${n} invalid workspace settings (link rules, fonts or appearance) were not taken over.`)}`;
@@ -155,24 +181,24 @@ export default function DataSection() {
           <Stack>
             <button
               className="button primary"
-              disabled={archiveBusy}
-              onClick={async () => {
-                setArchiveBusy(true);
+              disabled={archive.busy}
+              aria-busy={archive.busy || undefined}
+              onClick={() => {
                 report("archive", null);
-                try {
-                  const response = await fetch(`/api/backup?workspace=${boot.workspace.id}`);
-                  if (!response.ok) throw new Error(serverMessage((await response.json()).error));
-                  downloadBlob(`flowplan-${new Date().toISOString().slice(0, 10)}.zip`, await response.blob());
-                } catch (e) {
-                  fail("archive")(e);
-                } finally {
-                  setArchiveBusy(false);
-                }
+                void archive.run((watch) => prepareLargeExport(`/api/backup?workspace=${boot.workspace.id}`, watch)).catch(fail("archive"));
               }}
             >
               <DownloadSimple aria-hidden />
-              {archiveBusy ? t("Archiv wird verarbeitet …", "Processing archive …") : t("ZIP mit Dateien exportieren", "Export ZIP with files")}
+              {archive.busy ? t("Archiv wird verarbeitet …", "Processing archive …") : t("ZIP mit Dateien exportieren", "Export ZIP with files")}
             </button>
+            {archive.stage && (
+              <div className="import-wizard-running">
+                <ExportProgress stage={archive.stage} />
+                <button type="button" className="button compact" onClick={archive.cancel}>
+                  {t("Abbrechen", "Cancel")}
+                </button>
+              </div>
+            )}
             <Outcome result={results.archive} />
           </Stack>
         </SettingRow>
@@ -180,18 +206,23 @@ export default function DataSection() {
           <Stack>
             <button
               className="button"
+              disabled={jsonBusy}
+              aria-busy={jsonBusy || undefined}
               onClick={async () => {
+                setJsonBusy(true);
                 report("json", null);
                 try {
                   const data = await api(`/api/export?workspace=${boot.workspace.id}`);
                   download("flowplan-export.json", JSON.stringify(data, null, 2), "application/json");
                 } catch (e) {
                   fail("json")(e);
+                } finally {
+                  setJsonBusy(false);
                 }
               }}
             >
               <DownloadSimple aria-hidden />
-              {t("JSON ohne Dateien exportieren", "Export JSON without files")}
+              {jsonBusy ? t("Export wird erstellt …", "Creating export …") : t("JSON ohne Dateien exportieren", "Export JSON without files")}
             </button>
             <Outcome result={results.json} />
           </Stack>
@@ -222,35 +253,12 @@ export default function DataSection() {
           <Stack>
             <span className="ws-buttons">
               <FileButton
-                disabled={!canWrite || restoreBusy}
+                disabled={!canWrite || !!restore.stage}
                 accept=".zip"
-                onFiles={async ([file]) => {
-                  setRestoreBusy(true);
-                  report("restore", null);
-                  try {
-                    if (file.size > 2 * 1024 * 1024 * 1024) throw new Error(t("ZIP darf maximal 2 GB groß sein.", "The ZIP may be at most 2 GB."));
-                    const r = await fetch(`/api/backup?workspace=${boot.workspace.id}`, { method: "POST", headers: { "Content-Type": "application/zip" }, body: file });
-                    const result = await r.json();
-                    if (!r.ok) throw new Error(serverMessage(result.error));
-                    await onRefresh();
-                    report("restore", {
-                      tone: "ok",
-                      text:
-                        t(`Importiert – Seiten: ${result.pages}, Dateien: ${result.files}.`, `Imported – pages: ${result.pages}, files: ${result.files}.`) +
-                        (result.omittedRelations
-                          ? " " + t(`Verknüpfungen zu nicht enthaltenen Einträgen, die nicht übernommen werden konnten: ${result.omittedRelations}.`, `Links to records not included that could not be kept: ${result.omittedRelations}.`)
-                          : "") +
-                        omittedNote(result.omittedSettings),
-                    });
-                  } catch (e) {
-                    fail("restore")(e);
-                  } finally {
-                    setRestoreBusy(false);
-                  }
-                }}
+                onFiles={([file]) => void restoreArchive(file)}
               >
                 <UploadSimple aria-hidden />
-                {restoreBusy ? t("Archiv wird verarbeitet …", "Processing archive …") : t("ZIP-Archiv auswählen", "Choose ZIP archive")}
+                {t("ZIP-Archiv auswählen", "Choose ZIP archive")}
               </FileButton>
               <FileButton
                 disabled={!canWrite}
@@ -269,6 +277,7 @@ export default function DataSection() {
                 {t("JSON-Sicherung auswählen", "Choose JSON backup")}
               </FileButton>
             </span>
+            {restore.stage && <RestoreProgress stage={restore.stage} checking={t("Archiv wird verarbeitet …", "Processing archive …")} onCancel={restore.cancel} />}
             <Outcome result={results.restore} />
           </Stack>
         </SettingRow>

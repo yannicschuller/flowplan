@@ -14,6 +14,11 @@ export async function register() {
       const [{ installWebdavMethods }, http] = await Promise.all([import("./lib/webdav-install"), import("node:http")]);
       installWebdavMethods(http.Server);
     }
+    // The size of downloads, which Next.js leaves out (lib/body-length.ts).
+    {
+      const [{ installBodyLength }, http] = await Promise.all([import("./lib/body-length"), import("node:http")]);
+      installBodyLength(http.ServerResponse);
+    }
     // Sign-in through a reverse proxy (AUTH_PROXY_USER_HEADER): the address
     // of each request's connection, which Next.js does not pass on, is
     // stamped into the request (lib/proxy-auth-config.ts). As early as

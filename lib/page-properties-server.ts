@@ -366,12 +366,13 @@ export const scopeOf = (page: Pick<Page, "workspace_id" | "space_id">): MetaScop
 const OTHER_SPACE_TAG = "Dieser Tag gehört zu einem anderen Bereich.";
 // An existing tag of the context by id or name.
 async function findTag(scope: MetaScope, ref: string): Promise<string | undefined> {
+  const cleaned = cleanTagName(ref);
   return (await one<{ id: string }>(
     `SELECT id FROM page_tags WHERE workspace_id=? AND (space_id IS NULL OR space_id=?) AND (id=? OR ${d().ieq("name")})`,
     scope.workspaceId,
     scope.spaceId,
-    ref,
-    cleanTagName(ref),
+    cleaned,
+    cleaned,
   ))?.id;
 }
 // A tag of the context by id or name; a new name creates the tag in the
@@ -385,13 +386,14 @@ async function findTag(scope: MetaScope, ref: string): Promise<string | undefine
 export type TagLook = { icon?: string | null; auto?: boolean; imported?: boolean };
 export async function resolveTag(user: Identity | null, scope: MetaScope, ref: string, color?: string, look: TagLook = {}): Promise<string | null> {
   const { workspaceId, spaceId } = scope;
-  const byId = await one<{ id: string; space_id: string | null }>("SELECT id,space_id FROM page_tags WHERE id=? AND workspace_id=?", ref, workspaceId);
+  // Cleaned for both: PostgreSQL refuses a text with a null character.
+  const cleaned = cleanTagName(ref);
+  if (!cleaned) return null;
+  const byId = await one<{ id: string; space_id: string | null }>("SELECT id,space_id FROM page_tags WHERE id=? AND workspace_id=?", cleaned, workspaceId);
   if (byId) {
     if (!inScope({ spaceId: byId.space_id }, spaceId)) throw new HttpError(400, OTHER_SPACE_TAG);
     return byId.id;
   }
-  const cleaned = cleanTagName(ref);
-  if (!cleaned) return null;
   const named = async (name: string) =>
     (await one<{ id: string }>(
       `SELECT id FROM page_tags WHERE workspace_id=? AND (space_id IS NULL OR space_id=?) AND ${d().ieq("name")} ORDER BY space_id IS NOT NULL`,

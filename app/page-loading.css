@@ -7,8 +7,28 @@
    .page-title, .database-tabs, .whiteboard, .setting-group …), so widths,
    margins and breakpoints come from one place, on phones too – and nothing
    that looks for the page's title, tabs or board finds the placeholder.
-   Only the bars are styled here; they shimmer with the .sk animation
+   Only the bars are styled here; they pulse with the .sk animation
    (app/globals.css), still with reduced motion. No style attributes (CSP): widths by position. */
+
+/* ---- when they appear ---- */
+/* A placeholder takes its room at once, its bars fade in only after a
+   moment: a quick answer shows none. One that follows another
+   (data-follows, lib/placeholder-chain.ts) is there at once, as is the one
+   in the server's HTML (.route-skeleton). The moment stays with less motion
+   too, whose rule sets every delay to 0 (app/globals.css): !important. */
+.skeleton:not([data-follows]),
+.page-skeleton:not([data-follows]) > :not(.sk, .sk-head, .sk-board-canvas, .sk-board-card),
+.page-skeleton:not([data-follows]) > .sk-board-canvas > .sk-board-rail {
+  animation: fade-in var(--motion-slow) ease 150ms backwards;
+  animation-delay: 150ms !important;
+}
+.page-skeleton:not([data-follows]) > .sk,
+.page-skeleton:not([data-follows]) > :is(.sk-head, .sk-board-card) .sk {
+  animation:
+    fade-in var(--motion-slow) ease 150ms backwards,
+    skeleton-pulse 1.6s ease-in-out 350ms infinite;
+  animation-delay: 150ms, 350ms !important;
+}
 
 /* ---- the bars ---- */
 /* A bar the height of one line of the text around it: the element it sits
@@ -43,6 +63,16 @@
 }
 .sk-title-box > .sk.sk-page-title {
   width: min(420px, 62%);
+}
+.sk.sk-page-cover {
+  height: 180px;
+  margin: -10px 0 28px;
+  border-radius: var(--radius-md);
+}
+@media (max-width: 767.98px) {
+  .sk.sk-page-cover {
+    height: 130px;
+  }
 }
 /* "+ Tag" and "+ Eigenschaft": in their own buttons' box (its height on
    phones too, app/page-properties.css). */
@@ -195,6 +225,23 @@
 .sk.sk-board-card-title {
   width: 140px;
   height: 14px;
+}
+/* As the card's own icon and title (app/whiteboard-title-card.css), clear
+   of its button at the end. */
+.sk-board-card-mark {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 30px;
+  margin-inline-end: -2px;
+}
+.sk-board-card-name {
+  padding: 4px 30px 4px 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 /* Phones and small boards: the tools along the bottom (the board's dock). */
 @media (max-width: 760px), (max-height: 500px) {

@@ -21,6 +21,7 @@ import { AdminLoading } from "../shell";
 import type { ErrorSlot } from "./monitoring-errors";
 import type { Range } from "./monitoring-parts";
 import { cardOfAnchor, MONITORING_TABS, tabOfAnchor, type MonitoringTab } from "./monitoring-tabs";
+import "@/app/admin-monitoring.css";
 
 const OverviewTab = dynamic(() => loadView(() => import("./monitoring-overview")), { ssr: false, loading: () => <AdminLoading /> });
 const UsageTab = dynamic(() => loadView(() => import("./monitoring-usage")), { ssr: false, loading: () => <AdminLoading /> });

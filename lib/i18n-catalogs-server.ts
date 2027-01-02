@@ -15,6 +15,7 @@
 // the catalogue for the next one.
 import { createHash } from "node:crypto";
 import { textLanguage } from "./i18n";
+import publicTexts from "../locales/generated/public-texts.json" with { type: "json" };
 import { registerCatalog, registeredCatalog, registerShortTexts, setCatalogMissingHandler, type Catalog, type ShortTexts } from "./i18n-catalogs";
 
 const loaders: Record<string, () => Promise<{ default: Catalog }>> = {
@@ -97,18 +98,28 @@ setCatalogMissingHandler((locale) => {
   void ensureCatalog(locale);
 });
 
-const scripts = new Map<string, { body: string; version: string }>();
+type CatalogScript = { body: string; version: string; src: string };
+const scripts = new Map<string, CatalogScript>();
+const only = <T>(all: Record<string, T>, keys: readonly string[]) => Object.fromEntries(keys.filter((key) => Object.hasOwn(all, key)).map((key) => [key, all[key]]));
 // The script that registers one catalogue in the page, with a version for
 // the address (it changes with the catalogue, so the browser may keep it).
-export async function catalogScript(locale: string) {
+// `publicOnly`: the texts of the pages opened without the app
+// (lib/public-texts.ts), with the address of the whole catalogue. The
+// American spellings are few: always whole.
+export async function catalogScript(locale: string, publicOnly = false): Promise<CatalogScript | null> {
   if (!Object.hasOwn(loaders, locale)) return null;
   const catalog = await ensureCatalog(locale);
   if (!catalog) return null;
-  let entry = scripts.get(locale);
+  const part = publicOnly && locale !== "en-US";
+  const name = part ? `${locale}&part=public` : locale;
+  let entry = scripts.get(name);
   if (!entry) {
-    const body = `globalThis.flowplanShortTexts=${JSON.stringify(await loadShortTexts())};\n(globalThis.flowplanCatalogs||(globalThis.flowplanCatalogs={}))[${JSON.stringify(locale)}]=${JSON.stringify(catalog)};\n`;
-    entry = { body, version: createHash("sha256").update(body).digest("hex").slice(0, 12) };
-    scripts.set(locale, entry);
+    const short = await loadShortTexts();
+    const whole = part && (await catalogScript(locale));
+    const body = `globalThis.flowplanShortTexts=${JSON.stringify(part ? only(short, publicTexts) : short)};\n(globalThis.flowplanCatalogs||(globalThis.flowplanCatalogs={}))[${JSON.stringify(locale)}]=${JSON.stringify(part ? only(catalog, publicTexts) : catalog)};\n${whole ? `globalThis.flowplanWholeCatalog=${JSON.stringify({ locale, src: whole.src })};\n` : ""}`;
+    const version = createHash("sha256").update(body).digest("hex").slice(0, 12);
+    entry = { body, version, src: `/i18n/${locale}?v=${version}${part ? "&part=public" : ""}` };
+    scripts.set(name, entry);
   }
   return entry;
 }

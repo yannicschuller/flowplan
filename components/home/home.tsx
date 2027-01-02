@@ -13,10 +13,13 @@ import { SlidersHorizontal } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { api } from "../ui";
 import { CALENDAR_CHANGED_EVENT } from "../calendar-wizard-event";
+import { RECORD_OVER_CHANGED } from "../record-over";
 import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { PageLocation } from "@/lib/page-location";
 import type { HomeState } from "@/lib/home-layout";
 import { ownSettingSave } from "@/lib/own-setting-saves";
+import { appCache } from "@/lib/swr-cache";
+import { forgetHome, homeRequest, keepHome, keptHome } from "@/lib/home-kept";
 import { asksForData, type HomeLayout } from "@/lib/home-layout-schema";
 import { HomeEnvContext, WidgetBody, WidgetFrame, widgetHidden, type HomeEnv, type WidgetResult } from "./widgets";
 import { localDay, localZone } from "./format";
@@ -61,7 +64,6 @@ export default function HomeScreen(props: HomeProps) {
   const today = useMemo(() => localDay(clock === null ? new Date() : new Date(clock)), [clock]);
 
   // ---- Data of the server widgets ----
-  const [data, setData] = useState<Record<string, WidgetResult | undefined>>({});
   // Why the last request failed: shown where a widget has nothing yet.
   const [dataError, setDataError] = useState<unknown>(null);
   const [version, setVersion] = useState(0);
@@ -70,9 +72,15 @@ export default function HomeScreen(props: HomeProps) {
     [layout, boot.user.isAdmin],
   );
   const request = JSON.stringify(serverWidgets.map((w) => ({ id: w.id, kind: w.kind, config: w.config })));
+  // Back on the start page: what the widgets showed last, until the fresh
+  // data is there (lib/home-kept.ts).
+  const kept = () => keptHome<WidgetResult>(appCache(), { workspaceId, today, zone: localZone() }, JSON.parse(request), boot.pages);
+  const [data, setData] = useState<Record<string, WidgetResult | undefined>>(kept);
+  const bootNow = useRef(boot);
+  bootNow.current = boot;
   const lastLoad = useRef(0);
   useEffect(() => {
-    const widgets = JSON.parse(request) as { id: string }[];
+    const widgets = JSON.parse(request) as { id: string; kind: string; config: unknown }[];
     if (!widgets.length) return;
     let current = true;
     // While editing, settings change quickly: wait a moment.
@@ -80,8 +88,12 @@ export default function HomeScreen(props: HomeProps) {
       () => {
         lastLoad.current = Date.now();
         setDataError(null);
-        api<{ widgets: WidgetResult[] }>("/api/home/data", { workspaceId, today, zone: localZone(), widgets })
+        const place = { workspaceId, today, zone: localZone() };
+        const run = homeRequest();
+        api<{ widgets: WidgetResult[] }>("/api/home/data", { ...place, widgets })
           .then((result) => {
+            // Also when one has left the start page meanwhile.
+            if (bootNow.current.workspace.id === workspaceId) keepHome(appCache(), run, place, widgets, result.widgets, bootNow.current.pages);
             if (!current) return;
             setData((prior) => {
               const next = { ...prior };
@@ -102,10 +114,12 @@ export default function HomeScreen(props: HomeProps) {
     };
   }, [request, workspaceId, today, version, editing]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  // A calendar connected or changed, a task ticked off in the agenda (#1924).
+  // A calendar connected or changed, a task ticked off in the agenda (#1924),
+  // a record changed over this page (#2075).
   useEffect(() => {
-    window.addEventListener(CALENDAR_CHANGED_EVENT, reload);
-    return () => window.removeEventListener(CALENDAR_CHANGED_EVENT, reload);
+    const events = [CALENDAR_CHANGED_EVENT, RECORD_OVER_CHANGED];
+    for (const name of events) window.addEventListener(name, reload);
+    return () => events.forEach((name) => window.removeEventListener(name, reload));
   }, [reload]);
   // Back on the start page or the tab: fresh data, at most every 20 s.
   useEffect(() => {
@@ -123,6 +137,7 @@ export default function HomeScreen(props: HomeProps) {
 
   const action = useCallback(
     async (body: Record<string, unknown>) => {
+      forgetHome(appCache(), workspaceId);
       try {
         const result = await api<Record<string, unknown>>("/api/home/action", body);
         reload();
@@ -132,7 +147,7 @@ export default function HomeScreen(props: HomeProps) {
         return null;
       }
     },
-    [reload, notifyError],
+    [reload, notifyError, workspaceId],
   );
   const { onHome } = props;
   const saveNote = useCallback(
@@ -174,10 +189,14 @@ export default function HomeScreen(props: HomeProps) {
     start();
   }, [props.customize, start]);
   // Another workspace: leave the editor.
+  const shownFor = useRef(workspaceId);
   useEffect(() => {
+    if (shownFor.current === workspaceId) return;
+    shownFor.current = workspaceId;
     setEditing(false);
     setDraft(null);
-    setData({});
+    setData(kept());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- kept() is what was kept when the workspace changes, not later
   }, [workspaceId]);
   const customizeButton = useRef<HTMLButtonElement>(null);
   // Short widgets next to a tall one fill the gap below them (#218).

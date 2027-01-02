@@ -2284,6 +2284,11 @@ body:has(.modal.study-over) .modal-overlay {
   gap: 8px;
   flex-wrap: wrap;
 }
+.study-list-progress {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .study-deck-options {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);

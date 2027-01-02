@@ -5,10 +5,11 @@
 // react, reply in the thread, and the menu: edit, delete, as a task or page,
 // remind me later, pin, copy link.
 import { clockOptions, formatDateTime } from "@/lib/clock";
-import { useId, useRef, useState } from "react";
+import { memo, useId, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "../menu-sheet";
 import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Trash, WebhooksLogo } from "@phosphor-icons/react";
+import { useClockVersion } from "@/lib/use-clock";
 import { useLocale, useT } from "../i18n";
 import { Avatar } from "../ui";
 import { safeCollisionPadding } from "../safe-area";
@@ -21,8 +22,9 @@ import { ChatText, type ChatRefs } from "./chat-text";
 import { ChatComposer, type ComposerPage } from "./chat-composer";
 import { toComposer, type ChatMessage, type ComposerRef } from "@/lib/chat-client";
 import type { WebhookCard } from "@/lib/chat-webhook-format";
-import { focusSoon } from "../focus-after";
 import { useToolbarKeys } from "../toolbar-keys";
+import { focusSoon } from "../focus-after";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 
 export type MessageActions = {
   react: (m: ChatMessage, emoji: string, on: boolean) => void;
@@ -40,9 +42,31 @@ export type MessageActions = {
   openPage: (pageId: string, rowId: string | null) => void;
 };
 
+// The same functions on every render, each calling the one that holds now:
+// with functions new every time all messages would be drawn again.
+export function useSteadyActions(actions: MessageActions): MessageActions {
+  const latest = useRef(actions);
+  latest.current = actions;
+  const names = (Object.keys(actions) as (keyof MessageActions)[]).filter((name) => actions[name]).join();
+  return useMemo(() => {
+    const call = (name: string) => (...args: unknown[]) => (latest.current[name as keyof MessageActions] as ((...a: unknown[]) => unknown) | undefined)?.(...args);
+    return Object.fromEntries(names.split(",").map((name) => [name, call(name)])) as unknown as MessageActions;
+  }, [names]);
+}
+
 export const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(LOCALE_TAG, clockOptions({ hour: "2-digit", minute: "2-digit" }));
 
-export function ChatMessageItem({
+// The room a picture takes in the message, never larger than itself
+// (app/chat.css .chat-file-image: 320 × 240 with its border).
+function shownSize({ width, height }: { width?: number; height?: number }) {
+  if (!width || !height) return {};
+  const scale = Math.min(1, 318 / width, 238 / height);
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+// Drawn again only when something of it changed: a long conversation is not
+// while someone writes, a message comes or the view around it changes.
+export const ChatMessageItem = memo(function ChatMessageItem({
   m,
   text,
   refs,
@@ -74,6 +98,7 @@ export function ChatMessageItem({
 }) {
   const t = useT();
   const locale = useLocale();
+  useClockVersion();
   const [editing, setEditing] = useState<{ text: string; refs: ComposerRef[] } | null>(null);
   const root = useRef<HTMLElement>(null);
   // The editor goes away with the caret in it: on with the message.
@@ -185,7 +210,7 @@ export function ChatMessageItem({
                 <li key={f.id}>
                   <a href={f.url} target="_blank" rel="noopener noreferrer" className="chat-file-image">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.url} alt={f.name} loading="lazy" />
+                    <img src={smallPictureUrl(f.url, 480, f.name)} alt={f.name} loading="lazy" decoding="async" {...shownSize(f)} />
                   </a>
                 </li>
               ) : (
@@ -294,7 +319,7 @@ export function ChatMessageItem({
       )}
     </article>
   );
-}
+});
 
 // Slack's legacy attachments of a webhook's message (lib/chat-webhook-format.ts):
 // cards with a coloured stripe (a named colour – a class, never a style),

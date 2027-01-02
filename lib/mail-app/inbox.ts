@@ -136,8 +136,9 @@ export function snippetOf(text: string | null | undefined, max = 160): string {
 // ---- Lists ----
 
 // An envelope with where it lives: the unified inbox mixes accounts.
-// `thread`: the server's conversation (UID THREAD, the first UID of it).
-export type ListedEnvelope = CachedEnvelope & { account: string; folder: string; thread?: number };
+// `thread`: the server's conversation (UID THREAD, the first UID of it);
+// `coming`: the preview of its text is still on its way.
+export type ListedEnvelope = CachedEnvelope & { account: string; folder: string; thread?: number; coming?: boolean };
 export const envelopeKey = (e: Pick<ListedEnvelope, "account" | "folder" | "uid">) => `${e.account}\u0000${e.folder}\u0000${e.uid}`;
 
 // The unified inbox: every account's inbox, newest first, at most `limit`.

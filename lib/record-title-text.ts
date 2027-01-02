@@ -8,7 +8,9 @@ import { computedCells } from "./database";
 import { titleDisplayText, titleMode } from "./title-input";
 import type { Field, Row } from "./types";
 
-type Context = Omit<CellLabelContext, "related" | "schemas"> & { related?: Record<string, Row[]>; schemas?: Record<string, Field[]> };
+// `calculated`: the record comes with the results of its formulas and
+// rollups, without the values they are made of (a dashboard's chart).
+type Context = Omit<CellLabelContext, "related" | "schemas"> & { related?: Record<string, Row[]>; schemas?: Record<string, Field[]>; calculated?: boolean };
 
 // `schemas`: the properties of related databases a calculated title is
 // worked out with, where they are not those of the labels.
@@ -17,5 +19,5 @@ export function recordTitleText(row: Row, fields: Field[], context: Context, sch
   if (!field) return cellText(row.cells.title);
   const mode = titleMode(field);
   if (mode === "text") return cellText(row.cells[field.id]);
-  return titleDisplayText(field, mode === "readonly" ? computedCells(row, fields, context.related, schemas)[field.id] : row.cells[field.id], context);
+  return titleDisplayText(field, mode === "readonly" && !context.calculated ? computedCells(row, fields, context.related, schemas)[field.id] : row.cells[field.id], context);
 }

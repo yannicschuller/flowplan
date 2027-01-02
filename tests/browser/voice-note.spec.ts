@@ -125,3 +125,65 @@ test("closing the dialog mid-recording discards the recording", async ({ page },
   await expect(dialog.getByRole("button", { name: "Einfügen" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// Turning a voice note into text takes a while: a placeholder below the
+// recording says so, one writes on, and the words go below the recording.
+test("the text of a voice note arrives below the recording, not where one writes", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Same recorder on mobile.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const { id } = await (
+    await page.request.post("/api/command", {
+      headers: { origin },
+      data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Sprachnotiz Text ${Date.now()}`, kind: "document" },
+    })
+  ).json();
+  // A server that turns speech into text, slowly.
+  await page.route("**/api/bootstrap?*", async (route) => {
+    const headers = { ...route.request().headers() };
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
+    const json = await response.json();
+    await route.fulfill({ response, json: { ...json, instance: { ...json.instance, transcription: true } } });
+  });
+  await page.route("**/api/transcribe/quota", (route) => route.fulfill({ json: { enabled: true, limitSeconds: null, leftSeconds: null, usedSeconds: 0 } }));
+  let arrive = () => {};
+  const ready = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route("**/api/transcribe", async (route) => {
+    await ready;
+    await route.fulfill({ json: { text: "Milch und Brot kaufen.", segments: [{ start: 0, end: 2, text: "Milch und Brot kaufen." }], speakers: false } });
+  });
+  // The page as rendered on the server does not know about it: loaded again,
+  // once the app answers (Next.js undoes a hash changed before that).
+  await page.goto("/#home");
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 30_000 })
+    .toBeGreaterThan(0);
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/bootstrap?")), page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")))]);
+  await page.evaluate((to) => (location.hash = `page=${to}`), id);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await editor.click();
+  await page.keyboard.type("/sprachnotiz");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Sprachnotiz" });
+  await dialog.getByRole("button", { name: "Aufnahme starten" }).click();
+  await expect(dialog.getByRole("timer")).toHaveText("00:02", { timeout: 5000 });
+  await dialog.getByRole("button", { name: "Aufnahme beenden" }).click();
+  await dialog.getByRole("button", { name: "Einfügen" }).click();
+  await expect(editor.locator("audio")).toBeVisible();
+  const placeholder = editor.locator(".upload-placeholder");
+  await expect(placeholder.getByRole("progressbar", { name: "Sprachnotiz wird in Text umgewandelt …" })).toBeVisible();
+  await expect(placeholder.getByRole("button", { name: "Umwandlung der Sprachnotiz in Text abbrechen" })).toBeVisible();
+  // On with the page below it.
+  await editor.locator(":scope > p").last().click();
+  await page.keyboard.type("Und danach");
+  arrive();
+  await expect(editor.locator("details, [data-type='details']").first()).toContainText("Transkript");
+  await expect(placeholder).toHaveCount(0);
+  await page.keyboard.type(" weiter");
+  await expect(editor.locator(":scope > p").last()).toHaveText("Und danach weiter");
+  expect(errors).toEqual([]);
+});

@@ -46,3 +46,48 @@ test("a space is exported as Markdown from the sidebar's … menu", async ({ pag
   await expect(dialog).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("a large export says which page it is at; cancelled it stays in the dialog, closed it goes on and hands the file over", async ({ page }) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  // The server's own exports, held at a page of many until released: a
+  // download cannot be answered by page.route.
+  let held = true;
+  const jobs: string[] = [];
+  const cancelled: string[] = [];
+  await page.route("**/api/markdown-export?background=1", async (route) => {
+    const response = await route.fetch();
+    jobs.push(((await response.json()) as { job: string }).job);
+    return route.fulfill({ response });
+  });
+  await page.route("**/api/import/source/job**", (route) => {
+    if (route.request().method() === "POST") cancelled.push(route.request().postDataJSON().id);
+    else if (held) return route.fulfill({ json: { status: "running", progress: 0.36, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } });
+    return route.continue();
+  });
+  await page.goto("/#settings/data");
+  const open = page.getByRole("button", { name: "Bereich exportieren …" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Bereich exportieren" });
+  const start = dialog.getByRole("button", { name: "Herunterladen", exact: true });
+  await start.click();
+  await expect(dialog).toContainText("Seite 120 von 300 wird vorbereitet … 36 %");
+  await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(start).toBeEnabled();
+  await expect(dialog.getByRole("progressbar")).toHaveCount(0);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect.poll(() => cancelled).toEqual([jobs[0]]);
+
+  await start.click();
+  await expect(dialog.getByRole("progressbar")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Der Export läuft im Hintergrund weiter.")).toBeVisible();
+  held = false;
+  await expect(page.getByText("Der Export ist fertig.")).toBeVisible({ timeout: 30_000 });
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Herunterladen", exact: true }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.zip$/);
+  expect(cancelled).toHaveLength(1);
+});

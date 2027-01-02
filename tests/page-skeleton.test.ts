@@ -7,7 +7,15 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PAGE_SHAPE_KEY, pageShapeOf, pageSkeletonVariant, rememberPageShape, skeletonBlockRoom } from "../lib/page-skeleton";
+import { ENCRYPTED_TITLE } from "../lib/e2ee";
+import { knownPageHead, PAGE_SHAPE_KEY, pageShapeOf, pageSkeletonVariant, rememberPageShape, skeletonBlockRoom } from "../lib/page-skeleton";
+
+// Style sheets and Next's error boundary have no meaning here.
+registerHooks({
+  resolve: (name, context, next) =>
+    name === "next/error" ? { url: "data:text/javascript,export const catchError=()=>({children})=>children", shortCircuit: true } : next(name, context),
+  load: (url, context, next) => (/\.css(\?|$)/.test(url) ? { format: "module", source: "", shortCircuit: true } : next(url, context)),
+});
 
 function memoryStore() {
   const data = new Map<string, string>();
@@ -107,7 +115,7 @@ test("the placeholders stand in the loaded pages' frames and rules, never as the
   // The visible "Seite wird geöffnet …" went: the words are for screen readers only.
   assert.doesNotMatch(source, /page-skeleton-label/);
   assert.match(source, /<span className="sr-only">\{label\}<\/span>/);
-  // Shimmer only where motion is welcome (app/globals.css .sk).
+  // The bars pulse only where motion is welcome (app/globals.css .sk).
   const globals = readFileSync("app/globals.css", "utf8");
   assert.match(globals, /@media \(prefers-reduced-motion: reduce\) \{\s*\.sk \{\s*animation: none;/);
   // The page before goes at once when another opens: no two pages through each other.
@@ -120,6 +128,28 @@ test("the server's copies of every shape before the first paint are not the page
   const route = readFileSync("components/route-pending.tsx", "utf8");
   assert.equal((route.match(/marker=\{false\}/g) || []).length, 3);
   assert.doesNotMatch(route, /<(PageLoading|SettingsScreenLoading|UtilityListLoading)(?![^>]*marker=\{false\})[^>]*\/>/);
+});
+
+test("the placeholder carries the title and icon the page tree knows, bars for the rest", async () => {
+  const { PageLoadingContent } = await import("../components/page-skeleton");
+  const html = (page: object | null) => renderToStaticMarkup(createElement(PageLoadingContent, { page }));
+  const known = html({ kind: "document", title: "Reiseplan <Juni>", icon: "🏔️" });
+  assert.match(known, /<div class="sk-title-box">Reiseplan &lt;Juni&gt;<\/div>/);
+  assert.match(known, /class="sk-icon-box sk-chosen-icon"><span class="page-emoji/);
+  assert.doesNotMatch(known, /sk-page-title|sk-page-icon|sk-page-cover/);
+  // Still a placeholder: what looks for the page's own title does not find it.
+  assert.doesNotMatch(known, /class="[^"]*(?<!sk-)page-title|large-page-icon/);
+  // Its kind's own icon: hidden where the theme shows none.
+  assert.match(html({ kind: "database", title: "Aufgaben", icon: "" }), /class="sk-icon-box"><svg/);
+  // A cover keeps its room, so the title stays where it is.
+  assert.match(html({ kind: "document", title: "Plan", cover: "#abcdef" }), /sk-page-cover.*sk-title-box/);
+  assert.match(html({ kind: "whiteboard", title: "Skizze", icon: "" }), /sk-board-card-name">Skizze</);
+  // Not known, without a name, not open here, a journal's day.
+  const unknown: (NonNullable<Parameters<typeof knownPageHead>[0]> | null)[] = [null, { kind: "document" }, { title: "Ohne Titel" }, { title: "Untitled" }, { title: ENCRYPTED_TITLE }, { title: "1. März 2026", journal_date: "2026-03-01" }];
+  for (const page of unknown) {
+    assert.equal(knownPageHead(page), null);
+    assert.match(html(page), /sk-page-title/);
+  }
 });
 
 test("the server's document placeholder has no toolbar for a person who hides it", async () => {

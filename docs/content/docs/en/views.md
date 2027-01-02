@@ -4,7 +4,7 @@ keywords: view, kanban, board, group by, grouping, swimlanes, columns, calendar,
 
 # Views
 
-A database can have as many views as you like. Every view shows the same records with its own layout, filters, sorting and groups.
+A database can have any number of views. Each shows the same records with its own layout, filters, sorting and groups.
 
 {since=0.12.0} Records without a value sort last, even descending.
 
@@ -12,22 +12,22 @@ A database can have as many views as you like. Every view shows the same records
 
 ![The "Projects" database in the calendar view: the tabs Table, Board, Calendar, Timeline, Gallery at the top and November 2026](/screenshots/calendar.webp "A database in the calendar view, with the tabs of the other views.")
 
-New view: **+** next to the view tabs, then choose one of the {{facts.views|word}} layouts. **View and properties** controls which properties are visible and in which order.
+New view: **+** next to the view tabs, then choose one of the {{facts.views|word}} layouts. **View and properties** sets which properties show, and their order.
 
-A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} A **Description** in its settings shows at the tab. {since=0.18.0}**Settings … → Display** turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
+A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records stay; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} A **Description** in its settings shows at the tab. {since=0.18.0} **Settings … → Display** turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
 
-**Default view:** the view shown the first time; without it, the first one. {since=0.17.1} After that, the view you had open last opens, on every device; a link to a view comes first. A star in the tab marks it; the view settings set it too.
+**Default view:** the view shown the first time; without it, the first one. {since=0.17.1} After that, your last one opens, on every device; a link to a view comes first. A star in the tab marks it; the view settings set it too.
 
 ## Reordering records by dragging
 
 In tables, lists, feeds, boards and galleries, records can be dragged by their **handle** (⋮⋮); cards also anywhere with the mouse.
 
-- **Mouse:** a simple click still opens the record, or on the handle the **Move record** dialog. A blue line shows where the record lands, over a group header at the end of that group.
+- **Mouse:** a simple click opens the record, or on the handle the **Move record** dialog. While dragging, a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes group).
 - **Scrolling at the edges:** near an edge the view scrolls along, in every direction.
 - **Cancel:** <kbd>Esc</kbd> during the drag puts everything back.
-- **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A quick swipe over the handle scrolls as usual; a short tap opens **Move record**. On boards the card handle and the column handle drag right away.
-- **Keyboard:** focus the handle, <kbd>Space</kbd> lifts the record, <kbd>↑</kbd>/<kbd>↓</kbd> move it (on boards <kbd>←</kbd>/<kbd>→</kbd> to the next column, <kbd>Home</kbd>/<kbd>End</kbd> to the start or end), <kbd>Space</kbd> or <kbd>Enter</kbd> drops it, <kbd>Esc</kbd> cancels. Screen readers announce every position. ++Alt ↑/↓++ still moves it by one place at once.
-- A record can also be dragged onto a **database in the sidebar** this way (see [Copy and move records](/databases#copy-and-move-records)).
+- **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A quick swipe over the handle scrolls; a short tap opens **Move record**. On boards, card and column handles drag right away.
+- **Keyboard:** focus the handle, <kbd>Space</kbd> lifts the record, <kbd>↑</kbd>/<kbd>↓</kbd> move it (on boards <kbd>←</kbd>/<kbd>→</kbd> to the next column, <kbd>Home</kbd>/<kbd>End</kbd> to the start or end), <kbd>Space</kbd> or <kbd>Enter</kbd> drops it, <kbd>Esc</kbd> cancels. Screen readers announce every position. ++Alt ↑/↓++ moves it by one place at once.
+- Records can also be dragged onto a **database in the sidebar** (see [Copy and move records](/databases#copy-and-move-records)).
 
 ## Table
 
@@ -35,22 +35,22 @@ In tables, lists, feeds, boards and galleries, records can be dragged by their *
 - Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. Right-click (touch: hold briefly) for [its menu](/properties-and-formulas#column-header-menu).
 - **Footer** {since=0.15.0}: **New record**, below it one slim line with the count and each column's calculation under it.
 - **Grouping:** the **Group** chip → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
-- **Freeze columns** {since=0.15.0}: the title column stays in place while the table scrolls sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).
+- **Freeze columns** {since=0.15.0}: the title column stays in place when scrolling sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).
 - **Pages** {since=0.15.0} under **Configure view**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
 - While you scroll, the header row stays at the top, also in documents, open records and the split view. {since=0.9.7}
-- **Wrap cells** under **Configure view** shows the whole content of every cell on several lines (at most ten, then "…"). Per view, also in linked databases and published tables. {since=0.12.3} Images of a Files property then sit side by side as thumbnails; a click opens them to page through. {since=0.16.0} Without this setting a row stays low: of options, people and relations it shows the first four, followed by the number of the others ("+3"). {since=0.17.1}
-- Per view under **Configure view**: **Alternate row shading** {since=0.16.0} gives every other row a subtle background. **Table style** {since=0.16.0}: **Classic** (the default) with a frame, column lines and shaded header rows, or **Minimal** with only light lines between the rows. **Collapse all groups** and **Expand all groups** are icons at the end of the tab row (on a computer when you point at the view).
+- **Wrap cells** under **Configure view** shows the whole content of every cell on several lines (at most ten, then "…"). Per view, also in linked databases and published tables. {since=0.12.3} Images of a Files property then sit side by side as thumbnails; a click opens them to page through. {since=0.16.0} Without this setting a row stays low: of options, people and relations it shows the first four, then the number of others ("+3"). {since=0.17.1}
+- Per view under **Configure view**: **Alternate row shading** {since=0.16.0} shades every other row subtly. **Table style** {since=0.16.0}: **Classic** (the default) with a frame, column lines and shaded header rows, or **Minimal** with only light lines between the rows. **Collapse all groups** and **Expand all groups** are icons at the end of the tab row (on a computer when you point at the view).
 
 ## Board
 
-The kanban view groups cards into columns, for example by status, select, person or relation.
+The kanban view groups cards into columns, e.g. by status, select, person or relation.
 
 - Move cards by drag and drop – into another column this changes the grouping property; the target column opens a gap.
-- **New** at the foot of a column creates a record right in that group.
-- Reorder, hide or collapse columns; "No group" collects records without a value and only appears when there are such records – or while you drag a card, to clear its group there. {since=0.11.6}
-- **Add group** to the right of the columns creates your own status, such as "Waiting for customer", as a new option of the grouping select property and a column of its own.
+- **New** at the foot of a column creates a record in that group.
+- Reorder, hide or collapse columns; "No group" collects records without a value and only appears when there are any – or while you drag a card, to clear its group there. {since=0.11.6}
+- **Add group** to the right of the columns creates your own status, such as "Waiting for customer", as a new option of the grouping select property and its own column.
 - Without a select property, **Add group** creates a "Status" property with your group as its option and groups the board by it; records stay in "No group". {since=0.13.3}
-- **Columns and swimlanes:** the **Group** chip in the toolbar opens **Group by**: **Automatic** – the default – takes the first select property, or pick any property. Once a property is picked, **Swimlanes by** splits the board into rows by a second one (**No swimlanes** removes them); **Hide empty groups** and **Sort groups** follow below.
+- **Columns and swimlanes:** the **Group** chip in the toolbar opens **Group by**: **Automatic** (the default) takes the first select property, or pick any; once picked, **Swimlanes by** splits the board into rows by a second one (**No swimlanes** removes them); **Hide empty groups** and **Sort groups** follow below.
 - {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations, people, date, the rest. {since=0.17.0} Checkboxes unticked too. **Tint columns** under **Configure view** (on by default) tints the columns.
 - With multi-select and relations, a card can appear in several columns; moving it only replaces the respective assignment.
 - With a mouse, handle and open icon appear on hover or focus. On touch devices they stay: drag cards by their handle (swiping scrolls) and columns by the ⋮⋮ handle in their header; with the mouse, by their header. <kbd>Esc</kbd> cancels. {since=0.14.1}
@@ -79,7 +79,7 @@ Month, week and day by a date field.
 
 In the same dialog, **Set up access** sets up sync with Apple Calendar, Thunderbird or DAVx⁵ (Android). Events you add, move, rename or delete there land in the database. {since=0.13.0} New events get the values the view's filters require (e.g. the assignee), here and with calendar sync.
 
-- **Credentials**: you get a server, a username and a password that is shown only once.
+- **Credentials**: a server, a username and a password shown only once.
 - **Apple**: **Set up in Apple Calendar** downloads a configuration profile with the account – install it under Settings → **Profile Downloaded**. Several calendars at once: **Settings → Calendars & issues → On iPhone, iPad and Mac**. By hand: Add account → Other → CalDAV account, type “Manual”.
 - **Thunderbird and DAVx⁵**: they take the calendar address directly.
 - **Several devices**: each profile gets its own access, so the Mac’s keeps working when the iPhone joins. **End access** or **Create new password** ends all accesses to this calendar, those of profiles included.
@@ -93,7 +93,7 @@ Contacts databases can be subscribed to as a read-only address book in the same 
 
 ### Sync with Google Calendar or Outlook
 
-**Calendar sync** keeps a view with a date and a calendar in Google Calendar, Microsoft Outlook / 365 or on a CalDAV server (Nextcloud, iCloud, Fastmail, mailbox.org, Radicale … {since=0.11.5}) the same both ways – personally, with your own account.
+**Calendar sync** keeps a view with a date and a calendar in Google Calendar, Microsoft Outlook / 365 or on a CalDAV server (Nextcloud, iCloud, Fastmail, mailbox.org, Radicale … {since=0.11.5}) the same both ways, with your own account.
 
 ::: steps
 
@@ -117,7 +117,7 @@ Good to know:
 - Flowplan fetches changes **every ten minutes**; **Sync now** in the dialog syncs right away.
 - {since=0.18.0} The first sync shows its progress and carries on when you close the window. An event the calendar refuses doesn't stop the others.
 - {since=0.14.0} Mixed times go out all-day; the dialog lists every sync with **Sync now**, **Stop syncing** and **Move here**.
-- **Conflicts**: when both sides change the same event, the later change wins, noted in the audit log.
+- **Conflicts**: when both sides change the same event, the later wins, noted in the audit log.
 - **Permissions**: only records you may see and edit are synced. Workflow and automations apply as for any change.
 - **Range**: events from 90 days back to one year ahead. Recurring events arrive as single records; a recurring record goes out with its first date.
 - **Disconnect** (menu `⋯`) under **Settings → Calendars & issues** {since=0.16.0} ends all its syncs; revoking access at Google or Microsoft works too.
@@ -172,11 +172,11 @@ Charts fit the width; dates and numbers follow their property's format. {since=0
 - **Series** split every group by another property, side by side or stacked.
 - **More values** put up to four additional calculations next to the main value, such as "sum of costs" next to "sum of revenue" per month. Every value becomes a series with a legend; the two cannot be combined.
 
-**Sankey diagram (flows)** lets every record flow from the value of its **source** to the value of its **target** – such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** (`€`). Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note counts them) but stay in the table and the CSV. In documents: [flow diagrams](/en/math-and-code#formulas-diagrams-and-code).
+**Sankey diagram (flows)** lets every record flow from the value of its **source** to that of its **target** – such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** (`€`). Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note counts them) but stay in table and CSV. In documents: [flow diagrams](/en/math-and-code#formulas-diagrams-and-code).
 
 ## Form
 
-Collects records through a form, also from people without an account. See [Forms](/forms).
+Collects records, also from people without an account. See [Forms](/forms).
 
 ## Linked databases
 
@@ -184,13 +184,13 @@ In a document, `/db` shows a view of an existing database with views, filters an
 
 **Compact** and **Full width**: see [Blocks](/blocks#linked-databases-compact-and-full-width). {since=0.13.0}
 
-Reading it requires access to both the document and the source. The embed grants no additional permissions; **Delete** only removes the block.
+Reading it requires access to document and source. The embed grants no additional permissions; **Delete** only removes the block.
 
 ### Only the records of this record {since=0.12.3}
 
-When the linked database sits in a record's content, its filter can point to the record itself: on a relation to the record's database, choose the value **This record**. In a project's content, a view of the tasks with *Project is This record* then shows only that project's tasks. All tasks stay in one shared database.
+When the linked database sits in a record's content, its filter can point to the record itself: on a relation to the record's database, choose the value **This record**. In a project's content, a view of the tasks with *Project is This record* shows only that project's tasks. All tasks stay in one shared database.
 
-- **New** in this view relates the new task to the project right away, even when the relation is hidden in the view.
-- In a **record template**, *This record* stays a reference to each record: every project you create from the template shows its own tasks.
-- When you insert the view with `/db`, **Only show records related to this record** sets up the filter in one step, using the first relation of the chosen database to this record.
+- **New** in this view relates the new task to the project right away, even when the relation is hidden there.
+- In a **record template**, *This record* stays a reference to each record: every project created from it shows its own tasks.
+- When inserting with `/db`, **Only show records related to this record** sets up the filter in one step, using the first relation of the chosen database to this record.
 - You only see records you may see in the source. On a normal page, *This record* stands for no record; a note in the embed says so.

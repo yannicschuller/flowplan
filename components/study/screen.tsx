@@ -13,6 +13,7 @@ import dynamic from "next/dynamic";
 import { BellRinging, Cards, ChartBar, DownloadSimple, Fire, Play } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { LoadFailed, LoadState } from "../load-state";
+import { ListSkeleton } from "../skeleton";
 import { PageIcon, api } from "../ui";
 import { Switch } from "../settings-ui";
 import { shownPageIcon } from "@/lib/page-link-icons";
@@ -166,7 +167,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
             void load();
           }}
         >
-          <p className="muted">{t("Stapel werden geladen …", "Loading decks …")}</p>
+          <ListSkeleton rows={4} label={t("Stapel werden geladen …", "Loading decks …")} />
         </LoadState>
       )}
       {due && !decks.length && (

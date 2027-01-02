@@ -99,8 +99,9 @@ test("images and diagrams open in the viewer, with zoom, previous and next", asy
   }
   // From the original file at full resolution, fitted.
   const img = viewer.locator("img.expand-viewer-content");
-  expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(2400);
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(2400);
   const zoom = viewer.locator("output");
+  await expect(zoom).toHaveText(/%/);
   const fitted = await zoom.textContent();
   expect(Number.parseInt(fitted || "0")).toBeLessThan(100);
   // Zoom in (button, keys), actual size, back to fit.

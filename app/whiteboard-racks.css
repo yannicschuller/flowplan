@@ -674,6 +674,11 @@
   color: inherit;
   text-align: inherit;
 }
+@media (hover: hover) {
+  .wb-rack-table tbody tr:hover {
+    background: var(--hover);
+  }
+}
 .wb-rack-cable-chip {
   display: inline-block;
   width: 14px;

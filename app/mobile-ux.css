@@ -34,6 +34,13 @@
   background: var(--muted);
   opacity: 0.45;
 }
+/* Behind a dialog only the tint, as behind a menu: blurring the whole
+   screen again in every frame of the fade costs the sheet its first ones. */
+@media (max-width: 600px), (pointer: coarse) {
+  .modal-overlay {
+    backdrop-filter: none;
+  }
+}
 @media (max-width: 600px) {
   .modal.modal-sheet {
     inset: auto 0 0;
@@ -417,6 +424,7 @@ label.hit-check {
       .icon-color,
       .survey-accents button,
       .meeting-add-person,
+      .upload-placeholder-cancel,
       .doclist-back,
       .doclist-close,
       .collection-chip > button,
@@ -451,6 +459,7 @@ label.hit-check {
       .icon-color,
       .survey-accents button,
       .meeting-add-person,
+      .upload-placeholder-cancel,
       .doclist-back,
       .doclist-close,
       .collection-chip > button,

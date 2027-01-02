@@ -614,3 +614,95 @@ test("calls (#952): the changed calls pass on, a ring arrives on its own and fet
   assert.equal(wantedFor(a.events[1], "p1"), null, "a call changing does not refetch the page");
   stop();
 });
+
+// Plain http://: no Web Locks, and six connections for all tabs together.
+test("over http:// the tabs in the background share one stream, a shown tab's or their own", async () => {
+  const w = world();
+  let id = 0;
+  const tab = (hidden = false) => {
+    const r = recorder();
+    const changed: (() => void)[] = [],
+      left: (() => void)[] = [];
+    const env: LiveEnv = {
+      ...w.env(),
+      locks: null,
+      random: () => ++id / 100,
+      spare: { shown: { hidden: () => state.hidden, watch: (fn) => (changed.push(fn), () => void changed.splice(0)) }, leaving: (fn) => (left.push(fn), () => void left.splice(0)) },
+    };
+    const first = w.sources.length;
+    const state = {
+      ...r,
+      hidden,
+      stop: () => {},
+      // The minute in the background is over at once.
+      show: async (value: boolean) => {
+        state.hidden = !value;
+        const real = globalThis.setTimeout;
+        let minute = () => {};
+        globalThis.setTimeout = ((fn: () => void) => ((minute = fn), 0)) as never;
+        for (const fn of [...changed]) fn();
+        globalThis.setTimeout = real;
+        if (!value) minute();
+        await flush();
+      },
+      // The browser closed the tab.
+      leave: async () => {
+        for (const fn of left) fn();
+        state.stop();
+        await flush();
+      },
+      first,
+    };
+    state.stop = followWorkspace("u", "w1", r.handlers, env);
+    return state;
+  };
+  const open = () => w.sources.filter((s) => !s.closed);
+  const waited = async () => {
+    for (const timer of w.timers.splice(0)) if (!timer.cleared) timer.fn();
+    await flush();
+  };
+  const a = tab(),
+    b = tab(),
+    c = tab();
+  await flush();
+  assert.equal(open().length, 3);
+  for (const s of w.sources) send(s, { type: "ready" });
+  // In the background they let go: another tab has one.
+  await a.show(false);
+  assert.equal(open().length, 2);
+  assert.deepEqual([a.states.at(-1), b.states.at(-1)], [false, true], "and a tab without says so");
+  await b.show(false);
+  assert.equal(open().length, 1);
+  // The last one keeps its stream: a notification still makes its sound.
+  await c.show(false);
+  assert.equal(open().length, 1);
+  // That tab is closed: another one in the background takes over.
+  await c.leave();
+  assert.equal(open().length, 0);
+  await waited();
+  await waited();
+  assert.equal(open().length, 1);
+  send(open()[0], { type: "ready" });
+  // A tab opened in the background needs none of its own …
+  const d = tab(true);
+  await flush();
+  await waited();
+  assert.equal(open().length, 1);
+  assert.deepEqual(d.events, [{ type: "ready" }]);
+  // … and hears everything once it is shown: its first real "ready" counts
+  // as a reconnect. The one in the background lets go for it.
+  await d.show(true);
+  assert.equal(open().length, 1);
+  send(open()[0], { type: "ready" });
+  assert.deepEqual([d.events.length, d.states], [2, [true]]);
+  // Alone in the background from the start: it opens one after all.
+  await a.leave();
+  await b.leave();
+  await d.leave();
+  const e = tab(true);
+  assert.equal(open().length, 0);
+  await waited();
+  assert.equal(open().length, 1);
+  e.stop();
+  assert.equal(open().length, 0);
+});

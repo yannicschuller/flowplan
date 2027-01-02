@@ -17,6 +17,11 @@
 // - The intervals under the buttons come from lib/fsrs, its fuzz seeded with
 //   the card and its count of reviews – the same the backend computes for
 //   the rating.
+// - A rating does not wait for its answer: the next card comes at once, the
+//   ratings go out one after the other (./rating-queue.ts), and the counts
+//   are reckoned here until the last answer says them. Undo, card actions,
+//   the next batch and the end of the session wait for what is still on its
+//   way. A rating that is refused brings its card back.
 // - The answer time is measured while the tab is visible, capped at 60 s.
 // - A dialog (aria-modal): the app's back gesture ends the session
 //   (lib/app-back.ts); motion follows the person's setting.
@@ -51,7 +56,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as PageMenu from "../page-menu";
 import { useMedia } from "../use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
-import { ArrowCounterClockwise, DotsThree, Fire, Flag, Hourglass, Lightbulb, NotePencil, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, CircleNotch, DotsThree, Fire, Flag, Hourglass, Lightbulb, NotePencil, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { localeTag } from "@/lib/i18n";
 import { CHOICE_KEYS, ChoiceOptions, Side, TypedVerdict, choiceOrder, type StudySide } from "./card-parts";
@@ -61,6 +66,7 @@ import type { OcclusionCard } from "@/lib/study-content";
 import { compareTyped, type TypedResult } from "@/lib/study-compare";
 import { fsrsCardId, intervalOf, preview, type FsrsParams, type Memory, type StudyRating } from "@/lib/fsrs";
 import { intervalText, minutesText } from "@/lib/study-interval";
+import { countsAfter } from "@/lib/study-queue";
 import type { DeckOptions, TypedCompare } from "@/lib/study-schema";
 import { FLAG_NAMES, type CardOp } from "@/lib/study-actions";
 import { safeCollisionPadding } from "../safe-area";
@@ -69,6 +75,7 @@ import { SideTools, speak, stopSpeaking } from "./speak";
 import { speaksAuto, speechLang, speechText } from "@/lib/study-speech";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useDialogFocus } from "../dialog-focus";
+import { useRatingQueue } from "./rating-queue";
 
 // The scratchpad brings the ink engine: loaded when it is first opened.
 const Scratchpad = dynamic(() => loadView(() => import("./scratchpad")), { ssr: false });
@@ -145,6 +152,13 @@ export const studyZoneNow = () => {
 const EDGE = 24;
 const MAX_DURATION = 60_000;
 const UNDO_DEPTH = 20;
+// The next batch is asked for with this many cards left.
+const ASK_AHEAD = 5;
+// Waiting longer than this for the next card says so.
+const SHOW_WAIT = 400;
+// Closing waits this long for the last ratings, so the deck behind the
+// session counts them.
+const CLOSE_WAIT = 1500;
 
 // The interval on a button: short ("10 Tage") and long ("in 10 Tagen"),
 // lib/study-interval.ts.
@@ -180,14 +194,21 @@ type Shown = {
 // card action (#811) instead of a rating – undone by its id.
 export type FocusDone = { reviewId: string; card: StudyCard; rating: StudyRating; wasNew: boolean; durationMs: number; offline?: boolean; action?: { id: string; op: CardOp } };
 // The session's ratings for its summary (not capped like the undo history).
-type Rated = { key: string; rating: StudyRating; wasNew: boolean };
+type Rated = { id: string; key: string; rating: StudyRating; wasNew: boolean };
+// A rating on its way; `reviewedAt`: when it was made.
+export type FocusReview = { card: StudyCard; rating: StudyRating; reviewId: string; durationMs: number; reviewedAt: number };
+const keyOf = (card: StudyCard) => `${card.rowId}:${card.sub}`;
 // Where a session's cards come from and its ratings go. `load`: the next
 // batch (`ahead`: learning cards due later today too); `rate` and `undo`
 // answer with the deck's new counts (or null to keep them); `more`:
-// "Heute mehr lernen" (none: no button).
+// "Heute mehr lernen" (none: no button); `batch`: how many cards one load
+// brings at most – the next ones are then asked for before the last is
+// reached; `keep`: ratings still on their way while the page may go away.
 export type FocusBackend = {
   load: (ahead: boolean) => Promise<StudyOverview>;
-  rate: (review: { card: StudyCard; rating: StudyRating; reviewId: string; durationMs: number }) => Promise<{ deck: Ready | null; offline?: boolean }>;
+  rate: (review: FocusReview) => Promise<{ deck: Ready | null; offline?: boolean }>;
+  batch?: number;
+  keep?: (reviews: FocusReview[]) => void;
   undo: (last: FocusDone) => Promise<{ deck: Ready | null; card?: StudyCard | null }>;
   more?: () => Promise<void>;
   // A custom study session (#814): `practice` – ratings change no learning
@@ -214,6 +235,7 @@ export function FocusSession({
   backend,
   notice,
   shareToken,
+  sending,
 }: {
   pageId: string;
   title: string;
@@ -224,6 +246,8 @@ export function FocusSession({
   notice?: ReactNode;
   // Documents of a public link: their embeds through the share.
   shareToken?: string;
+  // Settles once every rating so far is through, also after the session.
+  sending?: React.RefObject<Promise<unknown>>;
 }) {
   const keyHints = useKeyboardHints();
   const backendRef = useRef(backend);
@@ -236,7 +260,6 @@ export function FocusSession({
     return intervalText(unit, value, format, t);
   };
   const [deck, setDeck] = useState<Ready | null>(null),
-    [queue, setQueue] = useState<StudyCard[]>([]),
     [shown, setShown] = useState<Shown | null>(null),
     [phase, setPhase] = useState<"loading" | "card" | "wait" | "done">("loading"),
     [history, setHistory] = useState<FocusDone[]>([]),
@@ -246,6 +269,7 @@ export function FocusSession({
     [swipe, setSwipe] = useState<StudyRating | null>(null),
     [position, setPosition] = useState(1),
     // A dialog of the card actions above the session (#811).
+    [closing, setClosing] = useState(false),
     [dialog, setDialog] = useState<null | "info" | "due">(null),
     [note, setNote] = useState(""),
     [menuOpen, setMenuOpen] = useState(false),
@@ -253,7 +277,7 @@ export function FocusSession({
     // The scratchpad (#812): open until closed, blank with every card.
     [scratch, setScratch] = useState(false),
     [undoTurn, setUndoTurn] = useState(0);
-  const busy = useRef<false | "save" | "undo">(false),
+  const busy = useRef<false | "save" | "undo" | "close">(false),
     // Undo asked for while a rating or an action is still being saved: done
     // as soon as it is (`undoTurn`), not dropped.
     undoSoon = useRef(false),
@@ -263,10 +287,47 @@ export function FocusSession({
     frontRef = useRef<HTMLDivElement>(null),
     typedRef = useRef<HTMLInputElement>(null),
     closeRef = useRef(onClose),
+    // The cards after the one shown; the one shown and the ratings so far as
+    // of now, for what waited for an answer.
+    queue = useRef<StudyCard[]>([]),
+    shownNow = useRef<Shown | null>(null),
+    historyNow = useRef<FocusDone[]>([]),
+    // The review whose card still shows although it is rated (the next one is
+    // on its way), and a refused one's id by card: sent under it again, it
+    // never counts twice.
+    answered = useRef(""),
+    refused = useRef(new Map<string, string>()),
+    // The last batch was full, and the next one is asked for.
+    batchFull = useRef(false),
+    asking = useRef(false),
     started = useRef(Date.now()),
     // The answer time: visible time since the card was shown.
     timer = useRef<{ spent: number; since: number | null }>({ spent: 0, since: null });
   closeRef.current = onClose;
+  const putHistory = useCallback((change: (history: FocusDone[]) => FocusDone[]) => {
+    historyNow.current = change(historyNow.current);
+    setHistory(historyNow.current);
+  }, []);
+  const ratings = useRatingQueue(backendRef, sending);
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => void (open.current = false);
+  }, []);
+  const close = useCallback(() => {
+    if (!ratings.waiting().length) return closeRef.current();
+    busy.current = "close";
+    setClosing(true);
+    void Promise.race([ratings.settled(), new Promise((done) => setTimeout(done, CLOSE_WAIT))]).then(() => open.current && closeRef.current());
+  }, [ratings]);
+  // The deck's new state; its counts only when they know every rating.
+  const adopt = useCallback(
+    (answer: Ready) => {
+      const behind = ratings.waiting().length > 0;
+      setDeck((d) => (d ? { ...d, ...answer, cards: d.cards, ...(behind ? { counts: d.counts } : {}) } : d));
+    },
+    [ratings],
+  );
   const zone = useMemo(studyZoneNow, []);
   const startTimer = () => (timer.current = { spent: 0, since: document.visibilityState === "visible" ? performance.now() : null });
   // What is said before the question of the next card ("Last rating undone.").
@@ -274,11 +335,15 @@ export function FocusSession({
   const show = useCallback((card: StudyCard | undefined, waiting = false, said = "") => {
     lead.current = said;
     if (!card) {
+      shownNow.current = null;
       setShown(null);
       setPhase(waiting ? "wait" : "done");
       return;
     }
-    setShown({ card, reviewId: crypto.randomUUID(), revealed: false, hint: false, typed: "", result: null, picked: null, suggested: null });
+    const reviewId = refused.current.get(keyOf(card)) ?? crypto.randomUUID();
+    refused.current.delete(keyOf(card));
+    shownNow.current = { card, reviewId, revealed: false, hint: false, typed: "", result: null, picked: null, suggested: null };
+    setShown(shownNow.current);
     setPhase("card");
     startTimer();
   }, []);
@@ -287,17 +352,62 @@ export function FocusSession({
   // too ("Früher zeigen").
   const load = useCallback(
     async (ahead = false) => {
+      await ratings.settled();
       const batch = await backendRef.current.load(ahead);
       if (!batch.configured) {
         closeRef.current();
         return;
       }
+      batchFull.current = batch.cards.length >= (backendRef.current.batch ?? Infinity);
       setDeck(batch);
-      setQueue(batch.cards.slice(1));
+      queue.current = batch.cards.slice(1);
       show(batch.cards[0], !!batch.nextDue);
     },
-    [show],
+    [show, ratings],
   );
+  // With a few cards left: the next batch behind them, without the cards
+  // here and those rated since it was asked for. An error is no matter: the
+  // last card asks again.
+  const askAhead = useCallback(() => {
+    if (!batchFull.current || asking.current || queue.current.length > ASK_AHEAD) return;
+    asking.current = true;
+    void ratings
+      .inOrder(async () => {
+        if (!open.current) return;
+        const batch = await backendRef.current.load(false);
+        if (!batch.configured) return;
+        batchFull.current = batch.cards.length >= (backendRef.current.batch ?? Infinity);
+        const here = new Set([...queue.current, ...(shownNow.current ? [shownNow.current.card] : []), ...ratings.waiting().map((r) => r.card)].map(keyOf));
+        queue.current = [...queue.current, ...batch.cards.filter((c) => !here.has(keyOf(c)))];
+        adopt(batch);
+      })
+      .catch(() => undefined)
+      .finally(() => (asking.current = false));
+  }, [ratings, adopt]);
+  // The next card: at once from the batch, else with the next one – once what
+  // was rated is through, as it counts there.
+  const forward = useCallback(
+    async (said = "") => {
+      if (!queue.current.length) await ratings.settled();
+      const [card, ...rest] = queue.current;
+      if (!card) return await load();
+      queue.current = rest;
+      show(card, false, said);
+      askAhead();
+    },
+    [load, show, askAhead, ratings],
+  );
+  // What the next card waits for: after a moment the session says so. When
+  // nothing came, the card before is back (rating it again tries again).
+  const patiently = useCallback(async (work: () => Promise<unknown>) => {
+    const slow = setTimeout(() => setPhase("loading"), SHOW_WAIT);
+    try {
+      await work();
+    } finally {
+      clearTimeout(slow);
+      setPhase((p) => (p === "loading" ? "card" : p));
+    }
+  }, []);
   // Waiting for a learning card: on time (20 minutes ahead, as the queue
   // takes them), the next batch comes by itself.
   const [clockNow, setClockNow] = useState(() => Date.now());
@@ -403,33 +513,71 @@ export function FocusSession({
   );
   const rate = useCallback(
     async (rating: StudyRating) => {
-      if (!shown?.revealed || busy.current || !deck) return;
-      busy.current = "save";
+      // A second press in the same moment is no answer to the next card.
+      if (!shown?.revealed || busy.current || !deck || shownNow.current?.reviewId !== shown.reviewId) return;
+      setNote("");
+      const { card, reviewId } = shown;
       const state = timer.current;
       const durationMs = Math.min(MAX_DURATION, Math.round(state.spent + (state.since === null ? 0 : performance.now() - state.since)));
-      try {
-        const { deck: answer, offline } = await backendRef.current.rate({ card: shown.card, rating, reviewId: shown.reviewId, durationMs });
-        if (answer) {
-          const next = answer;
-          setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
-        }
-        // A leech (#811): said once, the card list shows it later.
-        const leech = (answer as { review?: { leech?: { suspended: boolean } } } | null)?.review?.leech;
-        setNote(
-          leech
-            ? leech.suspended
-              ? t("Lernbremse: Diese Karte vergisst du immer wieder – sie ist jetzt ausgesetzt. Formuliere sie in der Kartenliste um.", "Leech: you keep forgetting this card – it is suspended now. Rephrase it from the card list.")
-              : t("Lernbremse: Diese Karte vergisst du immer wieder. Formuliere sie um oder teile sie auf.", "Leech: you keep forgetting this card. Rephrase it or split it up.")
-            : "",
-        );
-        setHistory((h) => [...h, { reviewId: shown.reviewId, card: shown.card, rating, wasNew: !shown.card.memory, durationMs, offline }].slice(-UNDO_DEPTH));
-        setRated((r) => [...r, { key: `${shown.card.rowId}:${shown.card.sub}`, rating, wasNew: !shown.card.memory }]);
+      const wasNew = !card.memory;
+      const record = () => {
+        putHistory((h) => [...h, { reviewId, card, rating, wasNew, durationMs }].slice(-UNDO_DEPTH));
+        setRated((r) => [...r, { id: reviewId, key: keyOf(card), rating, wasNew }]);
         setPosition((p) => p + 1);
         setError("");
-        if (queue.length) {
-          show(queue[0]);
-          setQueue(queue.slice(1));
-        } else await load();
+      };
+      const send = (refusal: (e: Error & { status?: number }) => void) =>
+        ratings.send(
+          { card, rating, reviewId, durationMs, reviewedAt: Date.now() },
+          ({ deck: answer, offline }) => {
+            if (answer) adopt(answer);
+            // A leech (#811): said until the next rating (not the next
+            // answer), the card list shows it later.
+            const leech = (answer as { review?: { leech?: { suspended: boolean } } } | null)?.review?.leech;
+            if (leech)
+              setNote(
+                leech.suspended
+                  ? t("Lernbremse: Diese Karte vergisst du immer wieder – sie ist jetzt ausgesetzt. Formuliere sie in der Kartenliste um.", "Leech: you keep forgetting this card – it is suspended now. Rephrase it from the card list.")
+                  : t("Lernbremse: Diese Karte vergisst du immer wieder. Formuliere sie um oder teile sie auf.", "Leech: you keep forgetting this card. Rephrase it or split it up."),
+              );
+            if (offline) putHistory((h) => h.map((done) => (done.reviewId === reviewId ? { ...done, offline } : done)));
+          },
+          refusal,
+        );
+      if (queue.current.length) {
+        const memory = outcomes?.[rating].memory;
+        if (memory) setDeck((d) => (d ? { ...d, counts: countsAfter(d.counts, card.memory, memory, Date.now(), d.dayEnd) } : d));
+        record();
+        void send((e) => {
+          // It does not count, and its card comes back next – unless it is gone.
+          setError(e.message);
+          putHistory((h) => h.filter((done) => done.reviewId !== reviewId));
+          setRated((r) => r.filter((done) => done.id !== reviewId));
+          setPosition((p) => Math.max(1, p - 1));
+          if (e.status === 404) return;
+          refused.current.set(keyOf(card), reviewId);
+          queue.current = [card, ...queue.current.filter((c) => keyOf(c) !== keyOf(card))];
+        });
+        // After it in the line, so a batch asked for now knows this rating.
+        void forward();
+        return;
+      }
+      // The last card of the batch: what comes next depends on this rating.
+      busy.current = "save";
+      try {
+        await patiently(async () => {
+          if (answered.current !== reviewId) {
+            // Refused: nothing to take back, least of all the rating before it.
+            const refusal = (e: Error) => {
+              undoSoon.current = false;
+              setError(e.message);
+            };
+            if (!(await send(refusal))) return;
+            answered.current = reviewId;
+            record();
+          }
+          await forward();
+        });
       } catch (e) {
         undoSoon.current = false;
         setError((e as Error).message);
@@ -438,7 +586,7 @@ export function FocusSession({
         if (undoSoon.current) setUndoTurn((n) => n + 1);
       }
     },
-    [shown, deck, queue, show, load, t],
+    [shown, deck, outcomes, ratings, adopt, putHistory, forward, patiently, t],
   );
   // A card action (#811) on the card shown: logged for undo like a rating;
   // a card that leaves the session makes way for the next one.
@@ -452,11 +600,9 @@ export function FocusSession({
       }
       busy.current = "save";
       try {
+        await ratings.settled();
         const answer = await actions.run(shown.card, request);
-        if (answer.deck) {
-          const next = answer.deck;
-          setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
-        }
+        if (answer.deck) adopt(answer.deck);
         setError("");
         const flagName = (n: number) => t(FLAG_NAMES[n as 1].de, FLAG_NAMES[n as 1].en);
         const said: Record<CardOp, string> = {
@@ -468,22 +614,17 @@ export function FocusSession({
           reset: t("Karte zurückgesetzt – sie ist wieder neu.", "Card reset – it is new again."),
           due: t("Fälligkeit festgelegt.", "Due date set."),
         };
-        if (!LEAVES.has(request.op) || !answer.id || !queue.length) setAnnounce(said[request.op]);
+        if (!LEAVES.has(request.op) || !answer.id || !queue.current.length) setAnnounce(said[request.op]);
         if (!answer.id) {
           undoSoon.current = false;
           return;
         }
-        setHistory((h) => [...h, { reviewId: answer.id!, card: shown.card, rating: 3 as StudyRating, wasNew: false, durationMs: 0, action: { id: answer.id!, op: request.op } }].slice(-UNDO_DEPTH));
+        putHistory((h) => [...h, { reviewId: answer.id!, card: shown.card, rating: 3 as StudyRating, wasNew: false, durationMs: 0, action: { id: answer.id!, op: request.op } }].slice(-UNDO_DEPTH));
         if (request.op === "flag") {
           setShown((s) => (s ? { ...s, card: { ...s.card, flag: request.flag || undefined } } : s));
           return;
         }
-        if (LEAVES.has(request.op)) {
-          if (queue.length) {
-            show(queue[0], false, said[request.op]);
-            setQueue(queue.slice(1));
-          } else await load();
-        }
+        if (LEAVES.has(request.op)) await patiently(() => forward(said[request.op]));
       } catch (e) {
         undoSoon.current = false;
         setError((e as Error).message);
@@ -492,7 +633,7 @@ export function FocusSession({
         if (undoSoon.current) setUndoTurn((n) => n + 1);
       }
     },
-    [shown, queue, show, load, t],
+    [shown, forward, patiently, adopt, putHistory, ratings, t],
   );
   const undo = useCallback(async () => {
     if (busy.current) {
@@ -500,26 +641,35 @@ export function FocusSession({
       return;
     }
     undoSoon.current = false;
-    const last = history.at(-1);
-    if (!last) return;
+    const wanted = historyNow.current.at(-1);
+    if (!wanted) return;
     busy.current = "undo";
+    await ratings.settled();
+    // As it is now: kept on the device meanwhile, or refused – then its card
+    // is back already.
+    const last = historyNow.current.find((done) => done.reviewId === wanted.reviewId);
+    if (!last) {
+      busy.current = false;
+      return;
+    }
+    // The card again; the one shown waits behind it (unless it is that card
+    // itself, back in the session – #814).
+    const back = (card: StudyCard, said: string) => {
+      const now = phase === "card" ? shownNow.current?.card : undefined;
+      queue.current = [...(now ? [now] : []), ...queue.current.filter((c) => !now || keyOf(c) !== keyOf(now))].filter((c) => keyOf(c) !== keyOf(card));
+      show(card, false, said);
+    };
     if (last.action) {
       const undone = t("Letzte Aktion rückgängig gemacht.", "Last action undone.");
       try {
         const answer = await backendRef.current.actions!.undo(last.action.id);
-        if (answer.deck) {
-          const next = answer.deck;
-          setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
-        }
-        setHistory((h) => h.slice(0, -1));
+        if (answer.deck) adopt(answer.deck);
+        putHistory((h) => h.slice(0, -1));
         if (last.action.op === "flag") {
           // The flag before: the card as it was when flagged.
           setShown((s) => (s && s.card.rowId === last.card.rowId && s.card.sub === last.card.sub ? { ...s, card: { ...s.card, flag: last.card.flag } } : s));
           setAnnounce(undone);
-        } else {
-          if (shown && phase === "card") setQueue((q) => [shown.card, ...q.filter((c) => !(c.rowId === shown.card.rowId && c.sub === shown.card.sub))]);
-          show(last.card, false, undone);
-        }
+        } else back(last.card, undone);
       } catch (e) {
         setError((e as Error).message);
       } finally {
@@ -529,23 +679,18 @@ export function FocusSession({
     }
     try {
       const answer = await backendRef.current.undo(last);
-      if (answer.deck) {
-        const next = answer.deck;
-        setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
-      }
-      setHistory((h) => h.slice(0, -1));
+      if (answer.deck) adopt(answer.deck);
+      putHistory((h) => h.slice(0, -1));
       setRated((r) => r.slice(0, -1));
       setPosition((p) => Math.max(1, p - 1));
-      // The card again, unrated; the one shown waits behind it (unless it
-      // is that card itself, back in the session – #814).
-      if (shown && phase === "card" && !(shown.card.rowId === last.card.rowId && shown.card.sub === last.card.sub)) setQueue((q) => [shown.card, ...q.filter((c) => !(c.rowId === shown.card.rowId && c.sub === shown.card.sub))]);
-      show(answer.card ?? last.card, false, t("Letzte Wertung rückgängig gemacht.", "Last rating undone."));
+      // Unrated.
+      back(answer.card ?? last.card, t("Letzte Wertung rückgängig gemacht.", "Last rating undone."));
     } catch (e) {
       setError((e as Error).message);
     } finally {
       busy.current = false;
     }
-  }, [history, shown, phase, show, t]);
+  }, [phase, show, adopt, putHistory, ratings, t]);
   useEffect(() => {
     if (undoSoon.current && !busy.current) void undo();
   }, [undoTurn, undo]);
@@ -565,7 +710,7 @@ export function FocusSession({
         if (scratch) {
           setScratch(false);
           root.current?.focus();
-        } else closeRef.current();
+        } else close();
         return;
       }
       if (singleKeyOff(e)) return;
@@ -611,6 +756,8 @@ export function FocusSession({
         if (target?.closest?.("button, a")) return;
         e.preventDefault();
         e.stopPropagation();
+        // A key held down is no answer to the cards after it.
+        if (e.repeat) return;
         if (!shown.revealed) reveal();
         else void rate(shown.suggested ?? 3);
         return;
@@ -620,7 +767,7 @@ export function FocusSession({
       const choice = shown.card.choice;
       if (choice && !shown.revealed && (letter >= 0 || /^[1-5]$/.test(e.key))) {
         const position = letter >= 0 ? letter : Number(e.key) - 1;
-        if (position < order.length) {
+        if (position < order.length && !e.repeat) {
           e.preventDefault();
           e.stopPropagation();
           pick(order[position]);
@@ -630,7 +777,7 @@ export function FocusSession({
       if (["1", "2", "3", "4"].includes(e.key)) {
         e.preventDefault();
         e.stopPropagation();
-        void rate(Number(e.key) as StudyRating);
+        if (!e.repeat) void rate(Number(e.key) as StudyRating);
         return;
       }
       if ((e.key === "h" || e.key === "H") && shown.card.hint) {
@@ -656,7 +803,7 @@ export function FocusSession({
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [phase, shown, reveal, rate, undo, order, pick, load, actions, actOnCard, dialog, menuOpen, scratch]);
+  }, [phase, shown, reveal, rate, undo, order, pick, load, actions, actOnCard, dialog, menuOpen, scratch, close]);
   // Swiping a revealed card (pointer events; the transform is set through
   // the element's style object, which the CSP allows).
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -752,8 +899,8 @@ export function FocusSession({
   return (
     <div className="study-focus" role="dialog" aria-modal="true" aria-label={t(`Lernen: ${title}`, `Study: ${title}`)} tabIndex={-1} ref={root}>
       <header className="study-focus-bar">
-        <button className="icon-button" onClick={() => closeRef.current()} title={t("Sitzung beenden", "End session") + keyHints.suffix("Escape")} aria-label={t("Sitzung beenden", "End session")}>
-          <X size={20} />
+        <button className="icon-button" onClick={close} disabled={closing} aria-busy={closing || undefined} title={t("Sitzung beenden", "End session") + keyHints.suffix("Escape")} aria-label={t("Sitzung beenden", "End session")}>
+          {closing ? <CircleNotch size={20} className="spin" aria-hidden /> : <X size={20} />}
         </button>
         <span className="study-focus-title">{title}</span>
         {deck && (
@@ -928,7 +1075,7 @@ export function FocusSession({
                         e.stopPropagation();
                         e.preventDefault();
                         if (shown.typed.trim() && !shown.revealed) root.current?.focus();
-                        else closeRef.current();
+                        else close();
                       }
                     }}
                   />

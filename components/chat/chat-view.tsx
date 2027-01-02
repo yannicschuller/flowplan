@@ -20,6 +20,7 @@ const NO_CHANNELS: ChannelSummary[] = [];
 import { ChatConversation } from "./chat-conversation";
 import { chatHash, conversationTitle, type ChatPlace } from "@/lib/chat-client";
 import type { ComposerPage } from "./chat-composer";
+import type { ChatUpload } from "./chat-upload";
 import type { MediaPick } from "../media-picker";
 import type { ChannelSummary } from "@/lib/chat";
 
@@ -42,7 +43,7 @@ export type ChatContext = {
   // The open conversation belongs to another workspace (a link, a
   // notification): the app goes there, as it does for a page.
   onOtherWorkspace?: (workspaceId: string) => void;
-  upload?: (channelId: string, file: File) => Promise<MediaPick>;
+  upload?: (channelId: string, ...file: Parameters<ChatUpload>) => Promise<MediaPick>;
 };
 
 export default function ChatView({ ctx, place, pane = false }: { ctx: ChatContext; place: ChatPlace; pane?: boolean }) {

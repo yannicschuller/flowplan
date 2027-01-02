@@ -53,6 +53,20 @@ test("on a TLS connection: EHLO, AUTH PLAIN, send; a refused recipient is report
   await smtp.quit();
 });
 
+test("a large message goes out in pieces, whole, and says how far it is", async () => {
+  const fake = server();
+  const smtp = await SmtpClient.connect(fake.client, { host: "mail.example.org", secure: true });
+  smtp.extensions.delete("SIZE");
+  // Lines that start with a dot, so pieces end inside what is stuffed too.
+  const data = enc.encode(`Subject: big\r\n\r\n${".dots and text\r\n".repeat(50_000)}`);
+  const said: number[] = [];
+  await smtp.send("me@example.org", ["you@example.org"], data, (written, total) => said.push(written / total));
+  assert.ok(said.length > 2);
+  assert.deepEqual([said.at(-1), said], [1, [...said].sort((a, b) => a - b)]);
+  assert.equal(dec.decode(fake.messages[0]), dec.decode(data).replace(/^\./gm, ".."));
+  await smtp.quit();
+});
+
 test("too large, no accepted recipient, and line breaks in addresses are refused", async () => {
   const fake = server();
   const smtp = await SmtpClient.connect(fake.client, { host: "mail.example.org", secure: true });
