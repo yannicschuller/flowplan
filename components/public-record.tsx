@@ -19,6 +19,8 @@ import { ReadOnlyDocument } from "./read-only-document";
 import { PublicOutline } from "./document-outline";
 import { PageIcon } from "./ui";
 import { publicFile, publishedHtml, publishedLinkPages, shareAppearance } from "@/lib/publication";
+import { withPictureRoom } from "@/lib/published-pictures";
+import { withReadMemo } from "@/lib/read-memo";
 import { publicAppearanceClasses } from "@/lib/public-appearance";
 import { PersonalFontStyle } from "./personal-font-style";
 import { recordHtml, recordPropertiesPlace, recordReferenceNames, recordSharePages, recordSubPagesPlace, recordTitle, type RecordScope } from "@/lib/record-share";
@@ -38,7 +40,7 @@ import { mapAsync } from "@/lib/each-async";
 import { withInkPictures } from "@/lib/ink-export";
 import { InlineText } from "./inline-text";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
-import { SharedInteractions } from "./shared-interactions";
+import { SharedInteractions } from "./public-parts";
 import { LocalDay } from "./local-day";
 import { around, DAY } from "@/lib/text-around";
 import { PublicThemeToggle } from "./public-theme-toggle";
@@ -123,11 +125,11 @@ export async function renderPublicRecord(scope: RecordScope) {
           return { tagName, attribs: attrs };
         })
       : value;
-  const recordDocument = async () => {
+  const recordDocument = () => withReadMemo(async () => {
     const published = await publishedHtml(html, token, pages);
     for (const flowlet of await flowletIdsIn(published)) shownPlugins.add(flowlet);
-    return await withFlowletFigures(withPlugins(await withInkPictures(published, page, { row: row.id })), { page, rowId: row.id });
-  };
+    return await withFlowletFigures(await withPictureRoom(withPlugins(await withInkPictures(published, page, { row: row.id })), token), { page, rowId: row.id });
+  });
   const properties = shown.length > 0 && (
     <dl className="public-properties">
       {await mapAsync(shown, async (f) => (

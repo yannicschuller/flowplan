@@ -153,6 +153,8 @@ export type AdminData = {
     keep: number;
     target: "s3" | "local";
     last: { at: number; target: string; name: string; bytes: number; error: string | null; ms?: number } | null;
+    // One going on right now (components/settings/admin/backup-run.tsx).
+    run?: { id: string; startedAt: number; step: "prepare" | "upload" | "cleanup" | "sftp" } | null;
     // The additional SFTP target (lib/sftp-backup.ts).
     sftp?: { enabled: boolean; hostKey: string | null; last: { at: number; error: string | null } | null };
   };

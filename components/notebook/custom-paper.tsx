@@ -12,7 +12,7 @@ import { confirmDanger } from "../confirm-dialog";
 import { api, Modal } from "../ui";
 import { PdfBackground } from "./paper";
 import { useFileSrc } from "../ink/ink-picture";
-import { loadPdf } from "../pdf-viewer";
+import { loadPdf } from "../pdf-document";
 import type { Paper, PaperFit, PaperImage } from "@/lib/notebook-paper";
 import { createTemplate, listTemplates, preparePicture, type TemplateEntry } from "./notebook-media";
 
@@ -20,11 +20,11 @@ import { createTemplate, listTemplates, preparePicture, type TemplateEntry } fro
 // The own template of a sheet over its paper colour, under the ink.
 // `src`: another address of the picture (a template not yet on the page,
 // in the paper dialog's preview).
-export function PaperImageLayer({ image, size, width, eager = false, src }: { image: PaperImage; size: { width: number; height: number }; width: number; eager?: boolean; src?: string }) {
+export function PaperImageLayer({ image, size, width, eager = false, keep = false, src }: { image: PaperImage; size: { width: number; height: number }; width: number; eager?: boolean; keep?: boolean; src?: string }) {
   const shared = useFileSrc();
   const url = src || (image.file ? shared(image.file) : null);
   if (!url) return null;
-  if (image.kind === "pdf") return <PdfBackground src={url} page={1} width={width} eager={eager} />;
+  if (image.kind === "pdf") return <PdfBackground src={url} page={1} width={width} eager={eager} keep={keep} />;
   const tile = image.fit === "tile" && image.width && image.height;
   return (
     <span

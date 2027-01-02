@@ -1,4 +1,5 @@
 import { ACCOUNT_CHANGED, otherAccount } from "@/lib/account-header";
+import { bodyLength } from "@/lib/body-length";
 import { currentRequestId, serverError } from "@/lib/request-context";
 import { RepositoryTaken } from "@/lib/issue-sync";
 import { requireModule } from "@/lib/instance-modules";
@@ -57,7 +58,7 @@ import { resolveEmbed } from "@/lib/oembed";
 import { instanceSettings } from "@/lib/instance-settings";
 import { publicSharingStatus } from "@/lib/public-sharing";
 import { pendingRestore } from "@/lib/instance-backup";
-import { linkedDatabaseData } from "@/lib/linked-databases";
+import { linkedAnswer } from "@/lib/linked-answer";
 import { carriedPresence, editorLeft, editorPresence, presenceAfterSync, publishEditorPresence } from "@/lib/editor-presence";
 import { marketplaceOrigin, requireMarketplace } from "@/lib/marketplace-config";
 import { officeServerFromEnv } from "@/lib/office-server";
@@ -84,6 +85,7 @@ import { olderEditor, requireKnownBlocks } from "@/lib/document-format-guard";
 import { knowsFormat } from "@/lib/document-format";
 import { documentKey, publishCursor, watchDocument } from "@/lib/document-live";
 import { documentCatchUp, vectorParam } from "@/lib/document-catch-up";
+import { VECTOR_HEADER } from "@/lib/live-vector";
 import { watchChanges, watchWorkspace } from "@/lib/workspace-live";
 import { calendarFeed, hasCalendarFeed } from "@/lib/calendar-feed";
 import { listApiTokens } from "@/lib/api-tokens";
@@ -91,7 +93,7 @@ import { createWebhook, listWebhooks, testWebhook, updateWebhook, webhookEvents 
 import { listSsoMappings, ssoSources } from "@/lib/sso-mappings";
 import { mailStatus, sendTestMail } from "@/lib/mail";
 import { mailFailures } from "@/lib/mail-failures";
-import { runScheduledBackup, scheduledBackupStatus } from "@/lib/scheduled-backup";
+import { runScheduledBackup, scheduledBackupRun, scheduledBackupStatus } from "@/lib/scheduled-backup";
 import { encryptExisting, encryptionOverview } from "@/lib/encryption-status";
 import { recordActivity, userActivity } from "@/lib/user-activity";
 import { pageShares } from "@/lib/page-share";
@@ -170,6 +172,7 @@ import { recordContext } from "@/lib/record-context";
 import { pagePreview } from "@/lib/page-preview";
 import { blockPreview, searchBlocks } from "@/lib/block-links";
 import { withActivity } from "@/lib/page-activity";
+import { withTextTag } from "@/lib/text-since";
 import { myTasks, otherWorkspaceTasks } from "@/lib/doc-tasks";
 import { allWorkspaceTasks } from "@/lib/all-workspace-tasks";
 import { userUnassignedTasks } from "@/lib/unassigned-tasks-pref";
@@ -392,9 +395,16 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // progress, done with the preview or result, failed with the error as the
     // import would have answered it.
     if (path.length === 3 && path[0] === "import" && path[1] === "source" && path[2] === "job") {
-      const { jobOutcome } = await import("@/lib/background-jobs");
-      const outcome = await jobOutcome(user, z.uuid().parse(url.searchParams.get("id")));
-      if (!outcome) throw new HttpError(410, "Der Import wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte ihn erneut.");
+      const { jobOutcome, jobKindOf } = await import("@/lib/background-jobs");
+      const jobId = z.uuid().parse(url.searchParams.get("id"));
+      const outcome = await jobOutcome(user, jobId);
+      if (!outcome)
+        throw new HttpError(
+          410,
+          ((await jobKindOf(user, jobId)) ?? "import") === "import"
+            ? "Der Import wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte ihn erneut."
+            : "Der Vorgang wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte ihn erneut.",
+        );
       const headers = { "Cache-Control": "no-store" };
       if (outcome.status === "running") return NextResponse.json(outcome, { headers });
       if (outcome.status === "done") return NextResponse.json({ status: "done", result: outcome.value }, { headers });
@@ -666,7 +676,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const unchanged = keptNotModified(key, req.headers.get("if-none-match"));
       if (unchanged) return unchanged;
       const tracked = await trackedAnswer(() => bootstrap(user, wid, agent, zone));
-      return keepAnswer(key, tracked, bootstrapResponse(req, tracked.value));
+      // The app's own reload gets the page list slim, or what changed in it (lib/page-list.ts).
+      const app = url.searchParams.get("pages") === "slim" ? { since: req.headers.get("x-flowplan-pages-since") } : null;
+      return keepAnswer(key, tracked, bootstrapResponse(req, tracked.value, app));
     }
     // Offline copies on a device: readable pages and what changed since.
     if (path.length === 2 && path[0] === "offline" && path[1] === "changes") {
@@ -1160,7 +1172,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       });
     }
     if (path[0] === "pages" && path[2] === "linked" && path[3])
-      return NextResponse.json(await linkedDatabaseData(user, path[1], path[3]));
+      return await linkedAnswer(req, user, { host: path[1], block: path[3] });
     // Embeddings inside a record document.
     if (
       path[0] === "pages" &&
@@ -1169,9 +1181,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       path[4] === "linked" &&
       path[5]
     )
-      return NextResponse.json(
-        await linkedDatabaseData(user, path[1], path[5], z.uuid().parse(path[3])),
-      );
+      return await linkedAnswer(req, user, { host: path[1], row: z.uuid().parse(path[3]), block: path[5] });
     if (
       path[0] === "pages" &&
       path[2] === "snapshots" &&
@@ -1263,6 +1273,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           offset: number("offset"),
           limit: number("limit"),
           all: params.get("all") === "1",
+          after: params.get("after") || undefined,
           ids: params.get("select") === "ids",
           row: params.get("row") ? z.uuid().parse(params.get("row")) : undefined,
           summaries: params.get("summaries") === "1",
@@ -1292,16 +1303,21 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     }
     if (path[0] === "pages" && path[1]) {
       // Offline refreshes (X-Flowplan-Offline) and loading ahead on hover
-      // (X-Flowplan-Prefetch, components/prefetch.ts) do not count as presence.
-      const presence = req.headers.get("x-flowplan-offline") !== "1" && req.headers.get("x-flowplan-prefetch") !== "1",
+      // (X-Flowplan-Prefetch, components/prefetch.ts) do not count as presence,
+      // nor does a dialog that only lists the properties (`rows=none`).
+      const presence = url.searchParams.get("rows") !== "none" && req.headers.get("x-flowplan-offline") !== "1" && req.headers.get("x-flowplan-prefetch") !== "1",
         visit = req.headers.get("x-flowplan-visit") === "1";
       // The app's records of a database (lib/row-delta.ts): slim, only
-      // what changed since a cursor, or in windows above the threshold.
-      const rowsOptions = pageRowsOptions(url);
+      // what changed since a cursor, or in windows above the threshold; a
+      // document the tab has open, without its text. An older editor hears
+      // below whether it may still show that text.
+      const rowsOptions = pageRowsOptions(url, path.length === 2 && !olderEditor(req.headers, user));
+      // … and any other document's text only when it is not the one it has (lib/text-since.ts).
+      const textSince = rowsOptions.rows && path.length === 2 ? url.searchParams.get("textSince")?.slice(0, 40) || "" : null;
       // The refresh of an open page (no visit): 304 right away while
       // nothing its last answer was read from changed (lib/kept-answers.ts);
       // the person stays present on the page as with a full answer.
-      const key = !visit && path.length === 2 ? `page\n${path[1]}\n${presence ? 1 : 0}\n${contentLocale()}\n${JSON.stringify(user)}\n${JSON.stringify(rowsOptions)}` : null;
+      const key = !visit && path.length === 2 ? `page\n${path[1]}\n${presence ? 1 : 0}\n${contentLocale()}\n${JSON.stringify(user)}\n${JSON.stringify(rowsOptions)}\n${textSince ?? ""}` : null;
       if (key) {
         const unchanged = keptNotModified(key, req.headers.get("if-none-match"));
         if (unchanged) {
@@ -1317,7 +1333,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const tracked = await trackedAnswer(async () => await withActivity(user, await pageData(user, path[1], { presence, renew: visit && presence, ...rowsOptions }), visit));
       // Never the text to an older editor that would delete parts of it (lib/document-format.ts).
       if (path.length === 2) requireKnownBlocks(olderEditor(req.headers, user), (tracked.value as { html?: string }).html);
-      const response = jsonWithTag(req, tracked.value, { headers: rowsHeader(rowsKind(tracked.value)) });
+      const answer = textSince === null ? tracked.value : withTextTag(tracked.value, textSince);
+      const response = jsonWithTag(req, answer, { headers: rowsHeader(rowsKind(answer)) });
       return key ? keepAnswer(key, tracked, response) : response;
     }
     if (path[0] === "settings") {
@@ -1652,6 +1669,32 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         };
       });
     }
+    // The open editor's own check now and then: what it lacks of the stored
+    // document, for the state vector it sends, instead of the whole page
+    // (components/document-check.ts). `{ full: true }`: another generation, or
+    // nothing to compare with – it loads the page and hears why.
+    if (path.length === 2 && path[0] === "documents" && path[1] === "check") {
+      const pageId = z.uuid().parse(url.searchParams.get("page"));
+      const rowId = url.searchParams.get("row") ? z.uuid().parse(url.searchParams.get("row")) : null;
+      const generation = z.string().min(1).max(100).parse(url.searchParams.get("generation"));
+      const sent = req.headers.get(VECTOR_HEADER);
+      const vector = vectorParam(sent);
+      const older = olderEditor(req.headers, user);
+      // Kept as the page's own refresh is above (lib/kept-answers.ts).
+      const key = vector && !rowId ? `document-check\n${pageId}\n${generation}\n${older ? 1 : 0}\n${hash(sent!)}\n${JSON.stringify(user)}` : null;
+      const unchanged = key && keptNotModified(key, req.headers.get("if-none-match"));
+      const tracked = unchanged
+        ? null
+        : await trackedAnswer(async () => {
+            await requireDocument(user, pageId, rowId);
+            return (vector && (await documentCatchUp(pageId, rowId, generation, vector, older))) || { full: true };
+          });
+      // The person stays present on the page, as with a full answer.
+      if (!rowId) await notePresence(pageId, user.id);
+      if (!tracked) return unchanged as Response;
+      const response = jsonWithTag(req, tracked.value);
+      return key ? keepAnswer(key, tracked, response) : response;
+    }
     // Live stream of an open document or record content: changes and cursor
     // moves of the others arrive as they happen (lib/document-live.ts).
     if (path.length === 2 && path[0] === "documents" && path[1] === "live") {
@@ -1665,14 +1708,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const vector = vectorParam(url.searchParams.get("vector"));
       // An editor of before an update hears of newer blocks only as "check" (lib/document-format.ts).
       const older = !knowsFormat(url.searchParams.get("format"));
-      const check = async () => {
-        if (rowId) await requireRow(user, pageId, rowId);
-        else {
-          const page = await requirePage(user, pageId);
-          if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
-          await requireUnlocked(user, page);
-        }
-      };
+      const check = () => requireDocument(user, pageId, rowId);
       await check();
       // Behind a protection: ends with the session's unlock (lib/unlock-streams.ts).
       const shield = await streamProtection(user, pageId);
@@ -1874,7 +1910,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       return new Response(new Uint8Array(file.data), {
         headers: {
           "Content-Type": file.mime,
-          "Content-Length": String(file.data.length),
+          ...bodyLength(file.data.length),
           "Cache-Control": "private, max-age=604800, immutable",
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "default-src 'none'; sandbox",
@@ -2144,8 +2180,15 @@ async function handlePOST(
       return NextResponse.json(await trackJob(user, "git", "Git", () => runSpaceGitExport(user, z.uuid().parse(path[1]))));
     if (path.length === 2 && path[0] === "admin" && path[1] === "backup-run") {
       requireAdmin(user);
-      const backup = await runScheduledBackup();
-      return NextResponse.json({ ...backup, exports: await runMarkdownExports(Date.now(), { attempts: 1 }) });
+      const backUp = async () => ({ ...(await runScheduledBackup()), exports: await runMarkdownExports(Date.now(), { attempts: 1 }) });
+      // `background: true` (the web app): answers at once with a job whose
+      // state and result are at GET /api/import/source/job. Without it the
+      // answer is the result, as the apps and scripts expect.
+      const { background } = z.object({ background: z.boolean().optional() }).parse(await req.json().catch(() => ({})));
+      if (!background) return NextResponse.json(await backUp());
+      if (await scheduledBackupRun()) throw new HttpError(409, "Eine Sicherung läuft schon.");
+      const { launchJob } = await import("@/lib/background-jobs");
+      return NextResponse.json({ job: await launchJob(user, "export", "Flowplan", backUp, (task) => after(task)) }, { status: 202 });
     }
     // Saving or deleting an own whiteboard template.
     // Whiteboards switched off for the instance (#386): their templates,
@@ -2266,9 +2309,14 @@ async function handlePOST(
       // Counted against the person's minutes (#817); the browser's length is
       // booked only when the service does not say how long it was.
       const seconds = Number(data.get("seconds"));
-      return NextResponse.json(
-        await transcribe(file, file instanceof File ? file.name : undefined, { user, ...(Number.isFinite(seconds) && seconds > 0 ? { durationHint: Math.min(seconds, 24 * 60 * 60) } : {}) }),
-      );
+      const words = (signal: AbortSignal) =>
+        transcribe(file, file instanceof File ? file.name : undefined, { user, signal, ...(Number.isFinite(seconds) && seconds > 0 ? { durationHint: Math.min(seconds, 24 * 60 * 60) } : {}) });
+      // Turned into text after the answer (lib/transcribe-job.ts).
+      if (data.get("job") === "1") {
+        const { launchTranscription } = await import("@/lib/transcribe-job");
+        return NextResponse.json({ job: await launchTranscription(user, words, (task) => after(task), req.signal) }, { status: 202 });
+      }
+      return NextResponse.json(await words(req.signal));
     }
     // Web clipper: the readable text of an article (server-side, SSRF-safe).
     if (path.length === 1 && path[0] === "clip") {
@@ -2514,7 +2562,7 @@ async function handlePOST(
           return NextResponse.json({ ok: true });
         }
         // Cluster mode: the preview may have run on another instance.
-        if (earlier) file = { name, path: await upload.importUploadFile(user.id, earlier) };
+        if (earlier) file = { name, path: upload.requireImportSize(await upload.importUploadFile(user.id, earlier), limitMb) };
         else {
           // Rights before a large body is read.
           const { requireSpace } = await import("@/lib/importers/write");
@@ -2746,25 +2794,42 @@ async function handlePOST(
       // A file that came in parts (/api/uploads, purpose "import", #862)
       // is named by its upload id instead of being sent.
       const staged = form.file ? null : form.fields.get("upload");
+      const discard = () => {
+        form.discard();
+        if (staged) upload.discardImportUpload(user.id, staged);
+      };
+      let launched = false;
       try {
         const { workspaceId, spaceId } = target(form.fields);
         let file: { name: string; path: string };
         if (staged) {
           const { requireSpace } = await import("@/lib/importers/write");
           await requireSpace(user, workspaceId, spaceId);
-          file = { name: (form.fields.get("name") || "import.zip").slice(0, 300), path: await upload.importUploadFile(user.id, staged) };
+          file = { name: (form.fields.get("name") || "import.zip").slice(0, 300), path: upload.requireImportSize(await upload.importUploadFile(user.id, staged), limitMb) };
         } else {
           if (!form.file?.size) throw new HttpError(400, "Datei fehlt.");
           file = form.file;
         }
         await requirePlaintextSpace({ id: spaceId });
-        const result = await trackJob(user, "import", file.name, () => importZip(user, workspaceId, spaceId, { path: file.path }), "zip");
-        // An import ticks "Importieren" in "Erste Schritte" (lib/getting-started.ts).
-        await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
-        return NextResponse.json(result);
+        const work = async () => {
+          const result = await importZip(user, workspaceId, spaceId, { path: file.path });
+          // An import ticks "Importieren" in "Erste Schritte" (lib/getting-started.ts).
+          await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
+          return result;
+        };
+        // background=1 (the web app): as for /api/import/source above. The
+        // apps and scripts without it wait for the result.
+        if (form.fields.get("background") === "1") {
+          const { launchJob, blockingJob } = await import("@/lib/background-jobs");
+          const running = await blockingJob(user, "import");
+          if (running) return importBusy(running);
+          const job = await launchJob(user, "import", file.name, () => work().finally(discard), (task) => after(task), { cancellable: true });
+          launched = true;
+          return NextResponse.json({ job }, { status: 202 });
+        }
+        return NextResponse.json(await trackJob(user, "import", file.name, work, "zip"));
       } finally {
-        form.discard();
-        if (staged) upload.discardImportUpload(user.id, staged);
+        if (!launched) discard();
       }
     }
     // A DOI as a citation: metadata via DOI content negotiation (cached),
@@ -2910,19 +2975,34 @@ function streamGuard(sessionToken: string, check: () => unknown) {
     }
   };
 }
-// `?rows=slim|window`, `rowsSince=<cursor>` and `relatedSince=<tag>,…` of
+// Whether this person may read the text of a page or record now.
+async function requireDocument(user: Identity, pageId: string, rowId: string | null) {
+  if (rowId) {
+    await requireRow(user, pageId, rowId);
+    return;
+  }
+  const page = await requirePage(user, pageId);
+  if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
+  await requireUnlocked(user, page);
+}
+// `?rows=slim|window|none`, `rowsSince=<cursor>` and `relatedSince=<tag>,…` of
 // GET /api/pages/{id} (lib/row-delta.ts, lib/related-data.ts); anything else
 // is the API's full answer.
-function pageRowsOptions(url: URL): PageRowsOptions {
+// `text=<generation>`: the tab has the text of this document (components/page-text.ts).
+function pageRowsOptions(url: URL, text = false): PageRowsOptions {
   const rows = url.searchParams.get("rows");
+  if (rows === "none") return { rows };
   if (rows !== "slim" && rows !== "window") return {};
+  const haveText = text ? url.searchParams.get("text") : null;
+  if (haveText && haveText.length <= 100) return { rows, haveText };
   const since = url.searchParams.get("rowsSince");
   const related = (url.searchParams.get("relatedSince") || "").split(",").filter((tag) => /^[\w-]{16}$/.test(tag));
   return { rows, ...(since && since.length <= 40 ? { rowsSince: since } : {}), ...(related.length ? { relatedSince: related.slice(0, 200) } : {}) };
 }
 // What an answer with `rows` holds (X-Flowplan-Rows): every record ("all"),
-// a delta or none ("window") – the service worker keeps only "all" for
-// offline use (public/sw.js).
+// a delta (or a document without its text), none ("window") or only the
+// properties ("none") – the service worker keeps only "all" for offline use
+// (public/sw.js).
 function rowsHeader(kind: RowsKind | null): Record<string, string> {
   return kind ? { "X-Flowplan-Rows": kind } : {};
 }

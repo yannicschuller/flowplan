@@ -182,8 +182,10 @@ test("Z right after a rating takes it back, also while the rating is still being
   await expect(focus.getByRole("button", { name: /^Gut/ })).toBeVisible();
   await page.keyboard.press("3");
   await sent;
+  // The next card is there already; the one before comes back once its
+  // rating is saved.
+  await expect(focus.locator(".study-front")).not.toContainText("hola");
   await page.keyboard.press("z");
-  await expect(focus.locator(".study-front")).toContainText("hola");
   go();
   expect((await undone).ok()).toBe(true);
   await expect(focus.locator(".study-front")).toContainText("hola");
@@ -293,4 +295,33 @@ test("the card list: filter, a row action, a bulk action and undo; deck options"
   expect(deckNow.deckDefaults.options.leechThreshold).toBe(4);
   expect(deckNow.options.leechAction).toBe("suspend");
   expect(errors).toEqual([]);
+});
+
+test("an action on more cards than one request takes reaches all of them, and so does its undo", async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const { pageId, command } = await deck(page, `Viele Karten ${info.project.name} ${Date.now()}`);
+  await command({ action: "rows.import", pageId, rows: Array.from({ length: 600 }, (_, i) => ({ title: `Wort ${i + 1}`, answer: `Antwort ${i + 1}` })) });
+  const suspended = async () => (await command({ action: "study.queue", pageId, zone: "Europe/Berlin", limit: 0 })).states.suspended;
+  await page.goto(`/#page=${pageId}`);
+  await page.getByRole("button", { name: "Kartenliste", exact: true }).click();
+  const list = page.getByRole("dialog", { name: "Kartenliste" });
+  await expect(list.locator(".study-list-summary")).toContainText("603 Karten", { timeout: 30_000 });
+  await list.getByRole("checkbox", { name: "Alle gezeigten auswählen" }).check();
+  // The second part waits, so the progress can be seen.
+  let parts = 0;
+  let go = () => {};
+  const held = new Promise<void>((resolve) => (go = resolve));
+  await page.route("**/api/command", async (route) => {
+    if (route.request().postData()?.includes('"study.card"') && ++parts === 2) await held;
+    await route.continue();
+  });
+  await list.getByRole("toolbar", { name: "Ausgewählte Karten" }).getByRole("button", { name: "Aussetzen" }).click();
+  await expect(list.locator(".study-list-progress")).toContainText("500 von 603 Karten", { timeout: 30_000 });
+  go();
+  await expect(list.locator(".study-list-notice")).toContainText("603 Karten ausgesetzt.", { timeout: 30_000 });
+  await expect(list.locator(".study-list-progress")).toHaveCount(0);
+  expect(await suspended()).toBe(603);
+  await list.getByRole("button", { name: "Rückgängig", exact: true }).click();
+  await expect(list.locator(".study-list-notice")).toContainText("Rückgängig gemacht.", { timeout: 30_000 });
+  expect(await suspended()).toBe(0);
 });

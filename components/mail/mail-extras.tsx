@@ -201,7 +201,7 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
     let live = true;
     if (!reloads) setDatabase(null);
     setError("");
-    api<{ database?: Database }>(`/api/pages/${pageId}`)
+    api<{ database?: Database }>(`/api/pages/${pageId}?rows=none`)
       .then((answer) => {
         if (!live) return;
         const db = answer.database ?? { fields: [], views: [] };

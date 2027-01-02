@@ -21,6 +21,7 @@ import {
   suggestionScope,
 } from "@/lib/form-settings";
 import type { Field, Row, User } from "@/lib/types";
+import type { Watch } from "@/lib/progress-fetch";
 // The question above its field, in forms and surveys; screen readers hear
 // "required" instead of the star.
 export function QuestionLegend({ title, required }: { title: string; required: boolean }) {
@@ -61,7 +62,7 @@ export default function FormQuestions({
   members?: { id: string; name: string }[];
   related?: Record<string, { id: string; cells: { title: string } }[]>;
   // With an upload function files are stored right away (in-app preview).
-  upload?: (file: File) => Promise<string>;
+  upload?: (file: File, watch?: Watch) => Promise<string>;
   fields: Field[];
   config: FormConfig;
   values: Record<string, unknown>;

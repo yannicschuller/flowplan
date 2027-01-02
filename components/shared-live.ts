@@ -132,9 +132,10 @@ export function useSharedLive({
     pgen.current = "";
     dirty.current = false;
     void run();
-    // With the push channel open a full check every 10 s is enough.
+    // With the push channel open a full check every 10 s is enough; a
+    // hidden tab only sends what is its own.
     const timer = setInterval(() => {
-      if (!live.current || dirty.current || Date.now() - lastRun.current > 10_000) void run();
+      if (dirty.current || (document.visibilityState !== "hidden" && (!live.current || Date.now() - lastRun.current > 10_000))) void run();
     }, 1200);
     const params = new URLSearchParams({ pageId, client: clientId });
     if (rowId) params.set("rowId", rowId);

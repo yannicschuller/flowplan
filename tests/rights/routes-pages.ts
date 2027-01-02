@@ -75,6 +75,7 @@ export const pageRoutes: Routes = {
     read({ name: "as CSV", query: "format=csv&view=table&columns=title,state", shows: "Shown first" }),
     read({ name: "as CSV with every column", query: "format=csv&view=table&columns=title,amount,remark,stage&content=1", shows: "Shown first" }),
     read({ name: "all ids", query: "view=table&all=1&select=ids" }),
+    read({ name: "every record, in parts", query: "all=1&limit=100", shows: "Shown first" }),
     read({ name: "searched", query: "view=table&q=SECRET" }),
     read({ name: "summaries", query: "view=table&summaries=1" }),
     read({ name: "sorted by a property only owners read", query: "view=sorted" }),

@@ -1,4 +1,5 @@
 import { tr } from "./locale-tag";
+import { loadMath } from "./math-render-lazy";
 import type { PreviewKind } from "./code-block-options";
 
 // The preview of a code block (#92), drawn into an element of the editor's
@@ -263,7 +264,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
         done(tr("Die Vorschau zeigt Formeln (KaTeX), keine ganzen LaTeX-Dokumente.", "The preview shows formulas (KaTeX), not whole LaTeX documents."));
         break;
       }
-      void import("./math-render").then(({ renderMath }) => {
+      void loadMath().then(({ renderMath }) => {
         if (cancelled) return;
         const box = document.createElement("div");
         box.className = "code-preview-math";
@@ -275,7 +276,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
       break;
     }
     case "markdown":
-      void Promise.all([import("./markdown-html"), purify(), import("./math-render")]).then(([{ markdownToRawHtml }, DOMPurify, { renderMath }]) => {
+      void Promise.all([import("./markdown-html"), purify(), loadMath()]).then(([{ markdownToRawHtml }, DOMPurify, { renderMath }]) => {
         if (cancelled) return;
         const box = document.createElement("div");
         box.className = "code-preview-markdown";

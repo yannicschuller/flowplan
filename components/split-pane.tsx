@@ -8,7 +8,7 @@
 // tab bar, framed as in the main frame (components/page-chrome.tsx, #652):
 // cover, icon and title, tags and properties, related pages, sub-pages,
 // with the same icon and cover dialogs. It loads its page as the main frame
-// does: a kept copy (lib/swr-cache.ts, the same one the main frame keeps)
+// does (components/pane-page.ts): a kept copy (lib/swr-cache.ts, the same one the main frame keeps)
 // shows at once and stays when the fresh one cannot be fetched – offline,
 // or while the server restarts (#652). A divider resizes the two frames
 // beside it with the pointer or the arrow keys (←/→ side by side, ↑/↓
@@ -28,6 +28,7 @@ import type { DatabaseData } from "./database-view";
 import { LoadFailed, SlowLoad } from "./load-state";
 import { PageMissing } from "./page-missing";
 import { PageBodyLoading, PageLoadingContent, pageLoadingLayoutClass } from "./page-skeleton";
+import { ListSkeleton } from "./skeleton";
 import { pageSkeletonVariant } from "@/lib/page-skeleton";
 import { useOpenMode } from "@/lib/page-mode-client";
 import { featureModules } from "@/lib/feature-modules-client";
@@ -38,10 +39,12 @@ import { COMPACT_HEADER_CLASS, compactHeaderOn } from "@/lib/compact-header";
 import { WhiteboardTitleCard } from "./whiteboard/title-card";
 import { boardFillsPage } from "@/lib/whiteboard-title-card";
 import { PageIconPicker } from "./page-icon-picker";
-import { appCache, pageKey, type CachePolicy } from "@/lib/swr-cache";
+import type { CachePolicy } from "@/lib/swr-cache";
+import { usePanePage } from "./pane-page";
 import { useUnlockWatch } from "./use-unlock-watch";
 import { applyQueue, type QueuedChange } from "@/lib/offline-queue";
 import type { PageImage } from "@/lib/page-appearance";
+import { useInstantChanges } from "./use-instant-changes";
 import { showsFullWidth } from "@/lib/page-width-pref";
 import { pageLocationHash } from "@/lib/page-location";
 import type { WorkspaceTaxonomy } from "@/lib/page-properties";
@@ -51,8 +54,8 @@ import { SPLIT_MAX, SPLIT_MIN, splitAtPointer, splitKeyValue, type SplitDirectio
 
 const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false, loading: () => <PageBodyLoading variant="document" /> });
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false, loading: () => <PageBodyLoading variant="database" /> });
-const FolderView = dynamic(() => loadView(() => import("./folder-view")), { ssr: false });
-const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
+const FolderView = dynamic(() => loadView(() => import("./folder-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 const NotebookView = dynamic(() => loadView(() => import("./notebook/notebook-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 const CoverPicker = dynamic(() => loadView(() => import("./cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
 const Whiteboard = dynamic(() => loadView(() => import("./whiteboard/whiteboard")), { ssr: false, loading: () => <PageBodyLoading variant="whiteboard" /> });
@@ -185,6 +188,7 @@ export function SplitPane({
   reloadRef,
   workspaceId,
   cachePolicy,
+  live,
   offlineQueue,
   variant = "split",
   panelId = "frame-panel-1",
@@ -224,6 +228,8 @@ export function SplitPane({
   // a page may be kept there (components/workspace-app.tsx).
   workspaceId: string;
   cachePolicy: (data: unknown) => CachePolicy;
+  // Whether the workspace's live signal arrives (components/pane-page.ts).
+  live: boolean;
   // Changes made offline that wait for the connection (lib/offline-queue.ts).
   offlineQueue: { queue: QueuedChange[]; syncing: boolean };
   // "center": the page in the middle (#859, components/center-page.tsx) –
@@ -232,66 +238,10 @@ export function SplitPane({
 }) {
   const t = useT();
   const canCreatePages = useCanCreatePages();
-  // The page's kept copy (lib/swr-cache.ts): the one the main frame keeps
-  // too, so a page open there shows here at once, also without a server.
-  const kept = (id: string) => {
-    const value = appCache().get<PaneData>(pageKey(id))?.value;
-    return value && value.page.workspace_id === workspaceId ? value : null;
-  };
-  const [data, setData] = useState<PaneData | null>(() => kept(pageId)),
-    // Why the page could not be shown; null while it loads or is there.
-    [failed, setFailed] = useState<unknown>(null),
-    [iconPicker, setIconPicker] = useState(false),
+  const { data, failed, reload, retry, setRows } = usePanePage<PaneData>({ pageId, workspaceId, cachePolicy, live });
+  const [iconPicker, setIconPicker] = useState(false),
     [coverPicker, setCoverPicker] = useState(false),
     [, setStatus] = useState("Gespeichert");
-  const current = useRef(pageId);
-  current.current = pageId;
-  const shown = useRef(data);
-  shown.current = data;
-  const policy = useRef(cachePolicy);
-  policy.current = cachePolicy;
-  const reload = useCallback(async () => {
-    const id = current.current;
-    try {
-      const next = await api<PaneData>(`/api/pages/${id}`);
-      if (current.current === id) {
-        setData(next);
-        setFailed(null);
-        // The kept copy for the next visit, in either frame.
-        appCache().set(pageKey(id), next, { version: next.page.updated_at, policy: policy.current(next) });
-      }
-    } catch (error) {
-      if (current.current !== id) return;
-      // Gone or no longer allowed: the kept copy goes too.
-      if (error instanceof ApiError && [403, 404, 423].includes(error.status)) {
-        appCache().delete(pageKey(id));
-        setData(null);
-        setFailed(error);
-      }
-      // Otherwise (offline, the server restarting) the copy shown stays,
-      // as in the main frame (#332); without one the page is not available.
-      else if (shown.current?.page.id !== id) setFailed(error);
-      throw error;
-    }
-  }, []);
-  useEffect(() => {
-    const copy = kept(pageId);
-    setData(copy);
-    setFailed(null);
-    // With a kept copy showing, the failed fetch says nothing: the offline
-    // icon in the top bar does (as in the main frame).
-    // Without one the frame itself says it (LoadFailed, PageMissing).
-    reload().catch((error) => copy && shown.current && reportError(error, { background: true }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- kept() reads the cache once per page
-  }, [pageId, reload]);
-  // Databases and dashboards follow changes made elsewhere (documents sync live).
-  useEffect(() => {
-    if (!data || data.page.kind === "document") return;
-    const timer = setInterval(() => {
-      if (navigator.onLine && document.visibilityState === "visible") void reload().catch(() => {});
-    }, 10000);
-    return () => clearInterval(timer);
-  }, [data, reload]);
   // Behind a protection or a journal PIN: closed as soon as the unlock
   // ends, as in the main frame.
   useUnlockWatch(data, reload);
@@ -304,14 +254,15 @@ export function SplitPane({
   }, [reload, reloadRef]);
   const changed = useRef(onChanged);
   changed.current = onChanged;
+  // A change in a database shows at once (components/use-instant-changes.ts).
+  const { shown: instant, run } = useInstantChanges(data, { id: userId, name: members.find((m) => m.id === userId)?.name ?? "" });
   const mutate = useCallback(
     async (body: Record<string, unknown>) => {
-      const result = await api("/api/command", body);
-      await reload();
+      const result = await run(body, () => api("/api/command", body), reload);
       changed.current();
       return result;
     },
-    [reload],
+    [reload, run],
   );
   const onError = useCallback((error: unknown) => void reportError(error), []);
   // For the page's head (title, tags, properties): a refusal shows as a toast.
@@ -411,10 +362,7 @@ export function SplitPane({
         <LoadFailed
           error={failed}
           name={page?.title}
-          onRetry={() => {
-            setFailed(null);
-            void reload().catch(() => {});
-          }}
+          onRetry={retry}
         />
       );
   // While it loads: the page's layout in its kind's shape (#1354).
@@ -435,7 +383,7 @@ export function SplitPane({
           userId={userId}
           onRefresh={reload}
           // With the changes made offline, as in the main frame.
-          data={{ ...data, rows: applyQueue(data.rows, offlineQueue.queue, data.page.id, { fields: data.database.fields, creator: userId }) }}
+          data={{ ...data, ...instant, rows: applyQueue((instant ?? data).rows, offlineQueue.queue, data.page.id, { fields: data.database.fields, creator: userId }) }}
           members={members}
           pages={pages}
           editable={editable}
@@ -443,6 +391,7 @@ export function SplitPane({
           ai={ai}
           mutate={mutate}
           onError={onError}
+          onRows={setRows}
           headTitle={
             compactHead ? (
               <CompactPageTitle

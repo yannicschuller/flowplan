@@ -19,6 +19,9 @@ import { ensureRowDocument, requireRow } from "./row-documents";
 import { requireUnlocked } from "./journal-extras";
 import type { Identity, Filter, View } from "./types";
 import { documentChanged } from "./document-live";
+import { pagesChanged } from "./workspace-live";
+import { afterTransaction } from "./db-driver/context";
+import { contentTag } from "./etag";
 import { personalFilters } from "./personal-filters-server";
 import type { ThisRecord } from "./this-record";
 // The host is a page document or, with `rowId`, a record document.
@@ -339,6 +342,15 @@ export async function mutateLinkedDatabase(
         throw new HttpError(400, "Eigenschaften bitte in der Quelldatenbank ändern.");
       result = await command(user, { ...(await checkedMutation(user, context.source, d.fields, mutation)), pageId: context.source.id }, true);
     }
+    // Whoever shows the source, itself or embedded elsewhere, loads it again
+    // once this is committed: the live signal of this command names the host.
+    if (mutation.action !== "database.update") afterTransaction(() => pagesChanged([context.source.id]));
+    // The record's version after it, as every other change of one record
+    // answers (lib/api.ts command()): its next change carries it.
+    if (mutation.action === "row.move" || mutation.action === "row.schedule") {
+      const changed = await one<{ version: number }>("SELECT version FROM rows WHERE id=?", String(mutation.rowId));
+      if (changed) result = { ...(result as object), rowVersion: changed.version };
+    }
     const stored = rowId
       ? (await one<{ state: Uint8Array }>(
           "SELECT state FROM row_documents WHERE row_id=?",
@@ -348,12 +360,16 @@ export async function mutateLinkedDatabase(
           "SELECT state FROM documents WHERE page_id=?",
           hostId,
         ));
+    const data = await linkedDatabaseData(user, hostId, blockId, rowId);
     return {
       result,
       state: Buffer.from(
         stored?.state || Y.encodeStateAsUpdate(context.doc),
       ).toString("base64"),
-      data: await linkedDatabaseData(user, hostId, blockId, rowId),
+      data,
+      // The ETag the same data has as an answer of its own
+      // (lib/linked-answer.ts): the refresh after this command is a 304.
+      tag: contentTag(JSON.stringify(data)),
     };
   } finally {
     context.doc.destroy();

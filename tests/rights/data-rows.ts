@@ -110,6 +110,11 @@ export const rows: Area = {
   "row.template.default": { as: EDITORS, before: (c) => saveTemplate(c.db, c.row), body: async (c) => ({ pageId: c.db, templateId: await templateOf(c.db), enabled: true }) },
   "row.template.delete": { as: EDITORS, before: (c) => saveTemplate(c.db, c.row), body: async (c) => ({ pageId: c.db, templateId: await templateOf(c.db) }) },
   "row.trash.restore": both({}, (c, rowId) => ({ trashId: rowId }), (c, rowId) => remove(c.plan, rowId)),
+  "undo.batch": [
+    ...both({}, async (c, rowId) => ({ steps: [{ action: "row.update", pageId: c.plan, rowId, version: await rowVersion(rowId), cells: { state: "Done" } }] })),
+    ...both({ name: "out of the trash" }, (c, rowId) => ({ steps: [{ action: "row.trash.restore", trashId: rowId }] }), (c, rowId) => remove(c.plan, rowId)),
+    { name: "a value only owners set", as: OWNER, body: async (c) => ({ steps: [{ action: "row.update", pageId: c.plan, rowId: c.first, version: await rowVersion(c.first), cells: { amount: 5 } }] }) },
+  ],
   "row.trash.purge": both({}, (c, rowId) => ({ trashId: rowId }), (c, rowId) => remove(c.plan, rowId)),
   "rows.bulk": [
     ...both({}, async (c, rowId) => ({ pageId: c.plan, operation: "update", rows: [{ id: rowId, version: await rowVersion(rowId) }], cells: { state: "Done" } })),

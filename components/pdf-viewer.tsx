@@ -3,23 +3,19 @@
 // fetched like a download and drawn onto canvases – the browser's own PDF
 // plug-in never runs). openPdf() opens the viewer from anywhere; the host is
 // mounted once in the root layout and loads the viewer (pdf-viewer-dialog.tsx)
-// when a PDF is opened. PdfThumbnail draws the first page; PdfInline is a
-// PDF block at full width (#1000): one page at a time with paging.
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+// when a PDF is opened. What reads and draws one is in pdf-document.tsx.
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
 import { ViewerLayer } from "./viewer-layer";
-import { ArrowsOut, CaretLeft, CaretRight, FilePdf, SidebarSimple } from "@phosphor-icons/react";
+import { ArrowsOut, SidebarSimple } from "@phosphor-icons/react";
 import { LocaleProvider, useLocale, useT } from "./i18n";
 import type { Locale } from "@/lib/i18n";
-import { sizeText } from "@/lib/size-text";
-import { canvasSize } from "@/lib/ink/coords";
 import { fileBlockDisplay } from "@/lib/file-blocks";
-import { fileIdOf } from "@/lib/file-cells";
 import { VERSION_QUERY } from "@/lib/file-address";
-import { onFileContent, useFileContent } from "./file-content";
 import { useViewerEntry } from "./use-viewer-entry";
+import { preparePrint } from "./print-ready";
 
 export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
 // The viewer itself (pages, zoom, annotating) loads on first use, as does
@@ -29,8 +25,9 @@ const PdfPanel = lazy(() => loadView(() => import("./pdf-panel"), { viewer: true
 // The menu of a PDF's link, so that no page carries the menus for it: this
 // host is in the root layout, also on the sign-in page.
 const ContextMenu = lazy(() => loadView(() => import("./context-menu").then((m) => ({ default: m.ContextMenu }))));
-// A block with all its pages (#2001).
-const PdfPages = lazy(() => loadView(() => import("./pdf-pages")));
+// Reading and drawing a PDF (pdf-document.tsx): only with a block to draw, so
+// that no page carries it for the links alone.
+const PdfInline = lazy(() => loadView(() => import("./pdf-document").then((m) => ({ default: m.PdfInline }))));
 const EVENT = "flowplan:pdf";
 // Sent with { src } when the annotations of a PDF were saved
 // (pdf-annotations.tsx): PDFs on whiteboards show them (#455).
@@ -50,302 +47,28 @@ export const pdfPanelAvailable = () => typeof document !== "undefined" && !!docu
 // A link or file name that points at a PDF in Flowplan.
 export const isPdfName = (name: string) => /\.pdf$/i.test(name.trim());
 
-let library: Promise<typeof import("pdfjs-dist")> | null = null;
-function pdfjs() {
-  // Only in the browser. The server's build drops this branch
-  // (`typeof window` is known there): it would otherwise resolve pdf.js and
-  // its worker against the server's external pdfjs-dist ("can't be
-  // external"), for a render that never loads them.
-  if (typeof window !== "undefined")
-    library ??= import("pdfjs-dist/legacy/build/pdf.mjs").then((lib) => {
-      lib.GlobalWorkerOptions.workerPort = new Worker(
-        new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url),
-        { type: "module" },
-      );
-      return lib as unknown as typeof import("pdfjs-dist");
-    });
-  return library ?? Promise.reject(new Error("pdf.js runs in the browser only."));
-}
-// One loaded document per file, shared by previews and the viewer.
-const documents = new Map<string, Promise<PdfDocument>>();
-// A new version of the file (#1659): read again.
-onFileContent((id) => {
-  for (const src of documents.keys()) if (fileIdOf(src)?.toLowerCase() === id) documents.delete(src);
-});
-export function loadPdf(src: string) {
-  let doc = documents.get(src);
-  if (!doc) {
-    doc = (async () => {
-      const response = await fetch(src, { credentials: "same-origin" });
-      if (!response.ok) throw new Error(String(response.status));
-      const data = new Uint8Array(await response.arrayBuffer());
-      const lib = await pdfjs();
-      return lib.getDocument({
-        data,
-        cMapUrl: "/pdfjs/cmaps/",
-        cMapPacked: true,
-        standardFontDataUrl: "/pdfjs/standard_fonts/",
-        wasmUrl: "/pdfjs/wasm/",
-      }).promise;
-    })();
-    doc.catch(() => documents.delete(src));
-    documents.set(src, doc);
-  }
-  return doc;
-}
-// The text layer of one page.
-export async function pageText(doc: PdfDocument, page: number) {
-  const content = await (await doc.getPage(page)).getTextContent();
-  let text = "";
-  for (const item of content.items) {
-    if (!("str" in item)) continue;
-    text += item.str + (item.hasEOL ? "\n" : "");
-  }
-  return text.replace(/[ \t]+\n/g, "\n").trim();
-}
-// The text layer of pages `from`–`to` (within the document), a paragraph
-// break between pages – for flashcards from a page range
-// (components/study/ai-cards.tsx). Scans without a text layer give "".
-export async function pdfPagesText(src: string, from: number, to: number) {
-  const doc = await loadPdf(src);
-  const first = Math.max(1, Math.min(from, to, doc.numPages)),
-    last = Math.min(doc.numPages, Math.max(from, to));
-  const pages: string[] = [];
-  for (let n = first; n <= last; n++) pages.push(await pageText(doc, n));
-  return { text: pages.filter(Boolean).join("\n\n"), from: first, to: last, total: doc.numPages };
-}
-export const pdfPageCount = async (src: string) => (await loadPdf(src)).numPages;
-// A PDF from this device, before it is uploaded (choosing pages for the
-// whiteboard, #455): read here, never fetched. `primePdf` keeps it for the
-// address it gets once uploaded, so it is not fetched again.
-export async function loadPdfFile(file: Blob): Promise<PdfDocument> {
-  const data = new Uint8Array(await file.arrayBuffer());
-  const lib = await pdfjs();
-  return lib.getDocument({
-    data,
-    cMapUrl: "/pdfjs/cmaps/",
-    cMapPacked: true,
-    standardFontDataUrl: "/pdfjs/standard_fonts/",
-    wasmUrl: "/pdfjs/wasm/",
-  }).promise;
-}
-export function primePdf(src: string, doc: PdfDocument) {
-  if (!documents.has(src)) documents.set(src, Promise.resolve(doc));
-}
-// A PDF that exists only in this browser (a mail's attachment, #1985), for
-// the viewer: read from its bytes, never fetched. `release` once it is
-// closed; a moment later, for pages still being drawn.
-export function holdPdf(file: Blob) {
-  const src = URL.createObjectURL(file);
-  const doc = loadPdfFile(file);
-  documents.set(src, doc);
-  doc.catch(() => {}); // The viewer says so.
-  const release = () =>
-    void setTimeout(() => {
-      documents.delete(src);
-      URL.revokeObjectURL(src);
-      void doc.then((d) => d.loadingTask.destroy()).catch(() => {});
-    }, 1000);
-  return { src, release };
-}
-// A canvas draws one page at a time: a new size (zoom) cancels the
-// drawing still in progress.
-const drawing = new WeakMap<HTMLCanvasElement, { cancel: () => void }>();
-// `width` in CSS pixels, drawn at the device pixel ratio (at most 2×);
-// `ratio` 1 draws exactly `width` pixels wide (the whiteboard, #455).
-export async function renderPage(doc: PdfDocument, number: number, canvas: HTMLCanvasElement, width: number, ratio?: number) {
-  drawing.get(canvas)?.cancel();
-  const page = await doc.getPage(number);
-  const base = page.getViewport({ scale: 1 });
-  const size = canvasSize(base, width, ratio ?? (window.devicePixelRatio || 1));
-  const viewport = page.getViewport({ scale: size.scale });
-  drawing.get(canvas)?.cancel();
-  canvas.width = size.width;
-  canvas.height = size.height;
-  canvas.style.aspectRatio = `${base.width} / ${base.height}`;
-  const task = page.render({ canvas, viewport });
-  drawing.set(canvas, task);
-  try {
-    await task.promise;
-  } catch (error) {
-    if ((error as Error)?.name !== "RenderingCancelledException") throw error;
-  } finally {
-    if (drawing.get(canvas) === task) drawing.delete(canvas);
-  }
-}
-
-export const stopDrawing = (canvas: HTMLCanvasElement) => drawing.get(canvas)?.cancel();
-
-// The first page as a small preview.
-export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [failed, setFailed] = useState(false);
-  const content = useFileContent(src);
-  useEffect(() => {
-    let alive = true;
-    setFailed(false);
-    loadPdf(src)
-      .then((doc) => {
-        if (alive && canvas.current) return renderPage(doc, 1, canvas.current, width);
-      })
-      .catch(() => alive && setFailed(true));
-    return () => {
-      alive = false;
-    };
-  }, [src, width, content]);
-  return failed ? <FilePdf size={40} className="pdf-thumb-fallback" /> : <canvas ref={canvas} className="pdf-thumb" />;
-}
-
-// A PDF block at full width (#1000): its name and size, the current page
-// over the whole width (a click opens the viewer) and paging below it –
-// "3 von 12" with buttons, ← and → on them. The file is only fetched once
-// the block comes near the screen, and only the page shown is drawn, at
-// the block's width (again when that changes). With `pages` ("Alle Seiten",
-// #2001) its pages stand one below the other instead (pdf-pages.tsx).
-// `named={false}`: its name and size stand above it already (a Nextcloud embed).
-export function PdfInline({ src, title, pages = false, named = true }: { src: string; title: string; pages?: boolean; named?: boolean }) {
-  const t = useT();
-  const name = title || "PDF";
-  const box = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [near, setNear] = useState(false);
-  const [doc, setDoc] = useState<PdfDocument | null>(null);
-  const [bytes, setBytes] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [drawn, setDrawn] = useState(false);
-  const [page, setPage] = useState(1);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === "undefined") return setNear(true);
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        setNear(true);
-        observer.disconnect();
-      },
-      { rootMargin: "600px 0px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  // The width in steps of 50 px: resizing does not redraw on every pixel.
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => el.clientWidth && setWidth(Math.max(100, Math.ceil(el.clientWidth / 50) * 50));
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  const content = useFileContent(src);
-  useEffect(() => {
-    if (!near) return;
-    let alive = true;
-    loadPdf(src)
-      .then((loaded) => {
-        if (!alive) return;
-        setFailed(false);
-        setDoc(loaded);
-        // The size of the data pdf.js was given: known without a request.
-        loaded.getDownloadInfo().then(
-          (info) => alive && setBytes(info.length),
-          () => {},
-        );
-      })
-      .catch(() => alive && setFailed(true));
-    return () => {
-      alive = false;
-    };
-  }, [near, src, content]);
-  const total = doc?.numPages ?? 0;
-  const current = total ? Math.min(Math.max(1, page), total) : 1;
-  useEffect(() => {
-    if (!doc || !width || !canvas.current) return;
-    let alive = true;
-    renderPage(doc, current, canvas.current, width)
-      .then(() => alive && setDrawn(true))
-      .catch(() => alive && setFailed(true));
-    return () => {
-      alive = false;
-    };
-  }, [doc, current, width]);
-  const onDrawn = useCallback(() => setDrawn(true), []);
-  const go = (to: number) => {
-    if (total) setPage(Math.min(Math.max(1, to), total));
-  };
-  const keys = (event: ReactKeyboardEvent) => {
-    if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || !(event.target instanceof HTMLButtonElement)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    go(current + (event.key === "ArrowLeft" ? -1 : 1));
-  };
-  const open = () => openPdf(src, name, pages ? 1 : current);
-  const place = <div className="pdf-inline-page" />;
-  return (
-    <div className="pdf-inline" ref={box} onKeyDown={keys} data-state={failed ? "failed" : drawn ? "ready" : "loading"}>
-      <div className="pdf-inline-head">
-        {named && (
-          <>
-            <FilePdf size={18} weight="duotone" className="pdf-inline-icon" aria-hidden />
-            <span className="pdf-inline-name">{name}</span>
-            {bytes !== null && <small className="pdf-inline-size">{sizeText(bytes)}</small>}
-          </>
-        )}
-        <button type="button" className="pdf-inline-open" onClick={open} aria-label={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")} title={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")}>
-          <ArrowsOut size={16} />
-        </button>
-      </div>
-      {failed ? (
-        <p className="pdf-inline-failed">
-          {t("Das PDF ließ sich nicht anzeigen. Du kannst es herunterladen.", "The PDF could not be shown. You can download it.")}{" "}
-          <a href={src} download={name}>
-            {name}
-          </a>
-        </p>
-      ) : pages ? (
-        doc && width ? (
-          <Suspense fallback={place}>
-            <PdfPages doc={doc} width={width} name={name} onOpen={(at) => openPdf(src, name, at)} onDrawn={onDrawn} />
-          </Suspense>
-        ) : (
-          place
-        )
-      ) : (
-        <>
-          <button type="button" className="pdf-inline-page" onClick={open} aria-label={t(`PDF „${name}“ öffnen`, `Open PDF “${name}”`)}>
-            <canvas ref={canvas} className="pdf-inline-canvas" />
-          </button>
-          <div className="pdf-inline-nav">
-            {total > 1 && (
-              <button type="button" onClick={() => go(current - 1)} disabled={current <= 1} aria-label={t("Vorherige Seite", "Previous page")} title={t("Vorherige Seite", "Previous page")}>
-                <CaretLeft size={16} />
-              </button>
-            )}
-            <span className="pdf-inline-count" aria-live="polite">
-              {total ? t(`${current} von ${total}`, `${current} of ${total}`) : " "}
-            </span>
-            {total > 1 && (
-              <button type="button" onClick={() => go(current + 1)} disabled={current >= total} aria-label={t("Nächste Seite", "Next page")} title={t("Nächste Seite", "Next page")}>
-                <CaretRight size={16} />
-              </button>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 // Also a Nextcloud file loaded for the viewers (#1274, lib/nextcloud.ts)
 // and an earlier version of a file (#1659).
 export const fileLink = new RegExp(String.raw`^/api/(files/[\w-]+${VERSION_QUERY}|share/[\w-]+/files/[\w-]+|nextcloud/[0-9a-f]{32}|share/[\w-]+/nextcloud/[0-9a-f]{32})$`);
+// A preview is drawn once it comes near the edge of the screen, or of what
+// scrolls in it (browsers that do not know `scrollMargin` load one as soon as
+// it shows).
+export const THUMBNAIL_NEAR = { rootMargin: "300px 0px", scrollMargin: "300px 0px" };
 // The inline viewers of static PDF blocks at full width, by their element;
 // unmounted once the element has left the page.
 const inlineRoots = new Map<HTMLElement, Root>();
+// The previews not drawn yet, and how to stop waiting for them.
+const undrawn = new Map<HTMLElement, () => void>();
+function onceNear(el: Element, then: () => void) {
+  if (typeof IntersectionObserver === "undefined") return void then();
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    then();
+  }, THUMBNAIL_NEAR);
+  observer.observe(el);
+  return observer;
+}
 // Static PDF blocks (read-only pages, published pages) get their preview:
 // the first page, or at full width (#1000) and with all pages (#2001) the
 // inline viewer.
@@ -355,6 +78,7 @@ function decorate(root: ParentNode, locale: Locale) {
       inlineRoots.delete(host);
       inline.unmount();
     }
+  for (const [canvas, stop] of undrawn) if (!canvas.isConnected) stop();
   for (const block of root.querySelectorAll<HTMLElement>(".pdf-block[data-pdf]:not([data-ready])")) {
     if (block.closest(".ProseMirror")) continue;
     block.dataset.ready = "true";
@@ -368,7 +92,9 @@ function decorate(root: ParentNode, locale: Locale) {
       const inline = createRoot(host);
       inline.render(
         <LocaleProvider locale={locale}>
-          <PdfInline src={src} title={block.dataset.title || "PDF"} pages={display === "pages"} />
+          <Suspense fallback={null}>
+            <PdfInline src={src} title={block.dataset.title || "PDF"} pages={display === "pages"} />
+          </Suspense>
         </LocaleProvider>,
       );
       inlineRoots.set(host, inline);
@@ -376,10 +102,32 @@ function decorate(root: ParentNode, locale: Locale) {
     }
     const canvas = document.createElement("canvas");
     canvas.className = "pdf-thumb";
+    canvas.width = 260;
+    canvas.height = Math.round(260 * Math.SQRT2);
     block.prepend(canvas);
-    loadPdf(src)
-      .then((doc) => renderPage(doc, 1, canvas, 260))
-      .catch(() => canvas.remove());
+    let drawing: Promise<void> | undefined;
+    const draw = () =>
+      (drawing ??= (async () => {
+        const part = await import("./pdf-document").catch(() => null);
+        if (!part) canvas.remove();
+        else {
+          const done = await part.thumbnailTurn();
+          const held = part.borrowPdf(src);
+          await held.doc.then((doc) => part.renderPage(doc, 1, canvas, 260)).catch(() => canvas.remove());
+          held.release();
+          done();
+        }
+        stop();
+      })());
+    const observer = onceNear(canvas, draw);
+    // Printed without having been seen, too.
+    const printed = preparePrint({ element: () => canvas, draw });
+    const stop = () => {
+      observer?.disconnect();
+      printed();
+      undrawn.delete(canvas);
+    };
+    undrawn.set(canvas, stop);
   }
 }
 

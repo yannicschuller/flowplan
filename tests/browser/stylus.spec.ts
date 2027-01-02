@@ -234,3 +234,53 @@ test("a shaky pen stroke with sharp turns has no gaps; a cancel keeps the stroke
   expect(kept.width).toBeGreaterThan(80);
   expect(errors).toEqual([]);
 });
+
+// The running stroke is drawn by itself and written when the pen is lifted;
+// what goes on for longer is saved meanwhile (lib/whiteboard-pen-stroke.ts).
+test("a long stroke reaches others while it is drawn; the page left in the middle keeps it; undo takes one stroke", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "One run covers the pen.");
+  const { wb, at } = await board(page);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  const seen = other.getByLabel("Whiteboard", { exact: true }).locator(".wb-pen path");
+  await expect(other.getByLabel("Whiteboard", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.bringToFront();
+  await boardDraw(wb, "Stift");
+  const strokes = wb.locator(".wb-pen path");
+  const draft = wb.locator("[data-pen-draft] path");
+  const from = at(-150, 0);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 100, from.y + 30, { steps: 8 });
+  await expect(draft).toHaveCount(1);
+  // Saved after a second, without lifting: the other window shows it, this one only its draft.
+  await expect(seen).toHaveCount(1, { timeout: 20_000 });
+  await expect(strokes).toHaveCount(0);
+  await page.mouse.move(from.x + 300, from.y - 30, { steps: 8 });
+  await page.mouse.up();
+  await expect(strokes).toHaveCount(1);
+  await expect(draft).toHaveCount(0);
+  // The finished stroke took the place of the saved one.
+  const width = async (p: Page) => (await p.getByLabel("Whiteboard", { exact: true }).locator(".wb-pen path").first().evaluate((el) => (el as SVGPathElement).getBBox().width));
+  await expect.poll(() => width(other), { timeout: 20_000 }).toBeGreaterThan(295);
+  await expect(seen).toHaveCount(1);
+
+  // Right after it a second one: undo takes only that.
+  await page.mouse.move(from.x, from.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 120, from.y + 80, { steps: 5 });
+  await page.mouse.up();
+  await expect(strokes).toHaveCount(2);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(strokes).toHaveCount(1);
+  await expect.poll(() => width(page)).toBeGreaterThan(295);
+
+  // The page left in the middle of a stroke.
+  await page.mouse.move(from.x, from.y + 120);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 90, from.y + 120, { steps: 5 });
+  await expect(draft).toHaveCount(1);
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(strokes).toHaveCount(2, { timeout: 30_000 });
+});

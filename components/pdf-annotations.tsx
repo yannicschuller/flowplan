@@ -23,7 +23,8 @@ import { fileSubAddress } from "@/lib/file-address";
 import { fileIdOf } from "@/lib/file-cells";
 import { confirmDanger } from "./confirm-dialog";
 import { fileContentChanged, useFileContent } from "./file-content";
-import { PDF_INK_EVENT, renderPage, type PdfDocument } from "./pdf-viewer";
+import { PDF_INK_EVENT, type PdfDocument } from "./pdf-viewer";
+import { useNear, usePageCanvas } from "./pdf-canvas";
 import { PdfPageText } from "./pdf-page-text";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { keepEndInFirstRow } from "@/lib/ink/bar-rows";
@@ -47,9 +48,9 @@ export type PageInk = {
 
 const aspectOf = (size: PageSize | null | undefined) => (size ? `${size.width} / ${size.height}` : undefined);
 
-// One page; drawn once it comes near the visible area. The ink lies over
-// it in page units (PDF points), whatever the zoom. `overlay` lies above
-// the ink (the panel's region lasso).
+// One page; drawn while it is near the visible area (pdf-canvas.ts). The ink
+// lies over it in page units (PDF points), whatever the zoom. `overlay` lies
+// above the ink (the panel's region lasso).
 export function ViewerPage({
   doc,
   number,
@@ -68,35 +69,12 @@ export function ViewerPage({
 }) {
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [visible, setVisible] = useState(number <= 2);
+  const near = useNear(canvas, "800px 0px", number <= 2);
+  usePageCanvas(canvas, { source: doc, page: number, width, near, atOnce: number <= 2 });
+  // The text and the ink stay once the page was near; only its pixels go.
+  const [visible, setVisible] = useState(near);
+  if (near && !visible) setVisible(true);
   const [size, setSize] = useState<PageSize | null>(null);
-  useEffect(() => {
-    const el = canvas.current;
-    if (!el || visible) return;
-    const io = new IntersectionObserver(([entry]) => entry.isIntersecting && setVisible(true), { rootMargin: "800px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [visible]);
-  useEffect(() => {
-    if (!visible || !canvas.current) return;
-    let alive = true;
-    // Drawn aside and copied over when done: after a zoom the page shown
-    // before stays (stretched) until the sharp one is there, no blank flash.
-    const aside = document.createElement("canvas");
-    renderPage(doc, number, aside, width)
-      .then(() => {
-        const el = canvas.current;
-        if (!alive || !el || !aside.width) return;
-        el.width = aside.width;
-        el.height = aside.height;
-        el.getContext("2d")?.drawImage(aside, 0, 0);
-        aside.width = aside.height = 0;
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [doc, number, width, visible]);
   // The page size (for the ink) once the page comes near: large PDFs do
   // not load every page up front.
   useEffect(() => {

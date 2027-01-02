@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Markdown-Export: Ein bereits maskierter senkrechter Strich in formatiertem Text bricht die Tabelle nicht mehr auf.",
+  "en": "Markdown export: an escaped vertical bar in formatted text no longer breaks the table apart.",
+  "fr": "Export Markdown : une barre verticale déjà échappée dans un texte mis en forme ne casse plus le tableau.",
+  "zh": "Markdown 导出：格式化文本中已转义的竖线不再使表格错位。",
+  "issues": []
+}

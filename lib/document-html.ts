@@ -1,6 +1,6 @@
 "use client";
-import { renderFootnotes } from "./footnotes";
-import { applyTextDirections } from "./text-direction";
+import { renderFootnotes } from "./footnotes-shown";
+import { applyTextDirections } from "./text-direction-shown";
 import { captionLabel, type CaptionKind } from "./block-captions";
 import { LOCALE_TAG, tr } from "./locale-tag";
 import { labelMeetingCites } from "./meeting-core";

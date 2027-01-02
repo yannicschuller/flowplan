@@ -188,8 +188,8 @@ const keepAlive = { http: new HttpAgent({ keepAlive: true, maxSockets: 16 }), ht
 // than five minutes (headersTimeout), and Whisper sends them only at the end.
 // `reuse`: over a kept-alive connection – one the service closed in the
 // meantime is retried once on a fresh one.
-async function post(url: URL, fields: [string, string][], audio: Blob, name: string, timeoutMs: number, apiKey = process.env.WHISPER_API_KEY, reuse = false): Promise<WhisperAnswer> {
-  if (!reuse) return await postOnce(url, fields, audio, name, timeoutMs, apiKey, false);
+async function post(url: URL, fields: [string, string][], audio: Blob, name: string, timeoutMs: number, apiKey = process.env.WHISPER_API_KEY, reuse = false, signal?: AbortSignal): Promise<WhisperAnswer> {
+  if (!reuse) return await postOnce(url, fields, audio, name, timeoutMs, apiKey, false, signal);
   try {
     return await postOnce(url, fields, audio, name, timeoutMs, apiKey, true);
   } catch (error) {
@@ -197,7 +197,7 @@ async function post(url: URL, fields: [string, string][], audio: Blob, name: str
     throw error;
   }
 }
-function postOnce(url: URL, fields: [string, string][], audio: Blob, name: string, timeoutMs: number, apiKey: string | undefined, reuse: boolean): Promise<WhisperAnswer> {
+function postOnce(url: URL, fields: [string, string][], audio: Blob, name: string, timeoutMs: number, apiKey: string | undefined, reuse: boolean, signal?: AbortSignal): Promise<WhisperAnswer> {
   const boundary = `----flowplan${randomUUID().replace(/-/g, "")}`;
   const quote = (value: string) => value.replace(/["\r\n\\]/g, "_");
   const head = fields.map(([key, value]) => `--${boundary}\r\nContent-Disposition: form-data; name="${quote(key)}"\r\n\r\n${value}\r\n`).join("");
@@ -213,9 +213,11 @@ function postOnce(url: URL, fields: [string, string][], audio: Blob, name: strin
       if (done) return;
       done = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
       if (error) reject(error);
       else resolvePost(answer!);
     };
+    const stop = () => req.destroy(new Error("cancelled"));
     const send = url.protocol === "https:" ? httpsRequest : httpRequest;
     const req = send(
       url,
@@ -242,6 +244,8 @@ function postOnce(url: URL, fields: [string, string][], audio: Blob, name: strin
     );
     const timer = setTimeout(() => req.destroy(Object.assign(new Error(`no answer within ${Math.round(timeoutMs / 1000)} s`), { code: "TIMEOUT" })), timeoutMs);
     req.on("error", (error) => finish(Object.assign(error, { reused: req.reusedSocket })));
+    if (signal?.aborted) stop();
+    else signal?.addEventListener("abort", stop);
     Readable.fromWeb(body.stream() as never)
       .on("error", (error) => req.destroy(error))
       .pipe(req);
@@ -343,7 +347,12 @@ const queueWaitMs = () => {
   return (Number.isFinite(n) && n > 0 ? Math.min(n, 6 * 60 * 60) : 30 * 60) * 1000;
 };
 export const TRANSCRIBE_BUSY = "Der Transkriptionsdienst ist gerade ausgelastet. Bitte versuche es später noch einmal.";
-export async function withTranscriptionSlot<T>(work: () => Promise<T>): Promise<T> {
+// Nobody waits for the words any more: the work ends where it is.
+const unlessStopped = (signal?: AbortSignal) => {
+  if (signal?.aborted) throw signal.reason instanceof HttpError ? signal.reason : new HttpError(499, "Abgebrochen.");
+};
+export async function withTranscriptionSlot<T>(work: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  unlessStopped(signal);
   const max = whisperConcurrency();
   if (!max) return await work();
   const until = Date.now() + queueWaitMs();
@@ -352,6 +361,7 @@ export async function withTranscriptionSlot<T>(work: () => Promise<T>): Promise<
   while (!(release = await takeSlot("transcription-running", max))) {
     if (Date.now() >= until) throw new HttpError(503, TRANSCRIBE_BUSY);
     await new Promise((r) => setTimeout(r, Math.min(wait, Math.max(0, until - Date.now()))));
+    unlessStopped(signal);
     wait = Math.min(2000, wait * 2);
   }
   try {
@@ -403,8 +413,13 @@ export type TranscribeOptions = {
   // Seconds at the start of this audio that were already counted (the
   // overlap of a meeting's live windows).
   chargedUntil?: number;
+  // Ends the waiting and the request to the service.
+  signal?: AbortSignal;
   // Check the person's longest recording (default: yes).
   checkLength?: boolean;
+  // Before each part of a recording that is sent in parts
+  // (WHISPER_UPLOAD_MAX_MB): how many are done.
+  onPart?: (done: number, total: number) => Promise<void>;
   // Another OpenAI-compatible service than WHISPER_URL (call recordings,
   // #954, lib/calls/transcription.ts): its address, key and model. Only
   // the audio, the model, the language and the response format go there –
@@ -438,8 +453,8 @@ async function transcribeOne(url: URL, provider: WhisperProvider, audio: Blob, n
     if (caption) fields.push(["vad_filter", "true"]);
     return fields;
   };
-  const request = (format: string, bias = true) => post(url, fieldsFor(format, bias), audio, name, timeout, endpoint ? endpoint.apiKey : process.env.WHISPER_API_KEY, caption);
-  const queue = caption ? <R>(work: () => Promise<R>) => work() : withTranscriptionSlot;
+  const request = (format: string, bias = true) => post(url, fieldsFor(format, bias), audio, name, timeout, endpoint ? endpoint.apiKey : process.env.WHISPER_API_KEY, caption, options.signal);
+  const queue = caption ? <R>(work: () => Promise<R>) => work() : <R>(work: () => Promise<R>) => withTranscriptionSlot(work, options.signal);
   let response: WhisperAnswer;
   try {
     response = await queue(async () => {
@@ -451,6 +466,7 @@ async function transcribeOne(url: URL, provider: WhisperProvider, audio: Blob, n
       return answer;
     });
   } catch (error) {
+    unlessStopped(options.signal);
     if (error instanceof HttpError) throw error;
     const e = error as Error & { code?: string; cause?: { code?: string } };
     const code = e.code || e.cause?.code || "";
@@ -512,6 +528,8 @@ export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options
   try {
     const done: { transcript: Transcript; start: number }[] = [];
     for (const [i, part] of parts.entries()) {
+      // Saying how far it is does not stop it.
+      await options.onPart?.(i, parts.length).catch(() => {});
       const partName = parts.length > 1 ? name.replace(/(\.\w+)?$/, (ext) => `-${i + 1}${ext || ""}`) : name;
       done.push({ transcript: await transcribeOne(url, provider, part.blob, partName, options), start: part.start });
     }
@@ -612,9 +630,18 @@ export async function storeTranscribeChunk(user: Identity, input: { uploadId: st
   return { ok: true, received: have.size, bytes: total };
 }
 
+// Given up before its words came: the chunks go now, and no longer count as
+// one of the person's open uploads.
+export async function discardTranscribeUpload(user: Identity, uploadId: string) {
+  if ((await readUploadMeta(uploadId))?.userId !== user.id) return false;
+  await parts().remove(uploadId);
+  await releaseStaged("transcribe", uploadId);
+  return true;
+}
+
 // Puts the chunks together and transcribes the whole recording; the chunks
 // are removed in any case.
-export async function finishTranscribeUpload(user: Identity, input: { uploadId: string; pageId: string; parts: number; name: string; type: string; seconds?: number }) {
+export async function finishTranscribeUpload(user: Identity, input: { uploadId: string; pageId: string; parts: number; name: string; type: string; seconds?: number }, signal?: AbortSignal) {
   const meta = UPLOAD_ID.test(input.uploadId) ? await readUploadMeta(input.uploadId) : null;
   if (!meta || meta.userId !== user.id || meta.pageId !== input.pageId) throw new HttpError(404, "Aufnahme nicht gefunden.");
   try {
@@ -628,7 +655,7 @@ export async function finishTranscribeUpload(user: Identity, input: { uploadId: 
       chunks.push(new Uint8Array(chunk));
     }
     const audio = new Blob(chunks as BlobPart[], { type: input.type });
-    return await transcribe(audio, input.name, { user, durationHint: input.seconds });
+    return await transcribe(audio, input.name, { user, durationHint: input.seconds, signal });
   } finally {
     await parts().remove(input.uploadId);
     await releaseStaged("transcribe", input.uploadId);

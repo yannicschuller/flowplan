@@ -13,6 +13,7 @@ import { OLD_COPY, offlineCopyHint, type OfflineCopyHint, type OfflineRunStatus 
 import { settingsHash } from "@/lib/settings-sections";
 import { BUILD_META } from "@/lib/stale-copy";
 import { useT } from "./i18n";
+import { setOfflineCopy } from "./page-rows";
 import {
   OFFLINE_CHANGED,
   OFFLINE_SYNC,
@@ -43,7 +44,9 @@ export function useOfflineRefresh(userId: string, online: boolean) {
     let stopped = false;
     const load = () =>
       void offlineMarker().then((m) => {
-        if (!stopped) setMarker(m?.user === userId ? m : null);
+        if (stopped) return;
+        setOfflineCopy(!!m);
+        setMarker(m?.user === userId ? m : null);
       });
     // Runs when the copy is older than minAge; one attempt per minute at most.
     const run = async (minAge: number) => {

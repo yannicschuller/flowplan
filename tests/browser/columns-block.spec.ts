@@ -33,7 +33,7 @@ async function setup(page: Page, title: string) {
 const box = async (page: Page, selector: string, index: number) => (await page.locator(selector).nth(index).boundingBox())!;
 // Whether a PDF card's preview is drawn at its size. A canvas is 300 px wide
 // before anything is drawn on it, so its width alone says nothing; the
-// drawing sets the page's aspect ratio (components/pdf-viewer.tsx
+// drawing sets the page's aspect ratio (components/pdf-document.tsx
 // renderPage), and with it the card's final height.
 const drawn = (canvas: HTMLCanvasElement) => canvas.style.aspectRatio !== "" && canvas.getBoundingClientRect().height > 0;
 

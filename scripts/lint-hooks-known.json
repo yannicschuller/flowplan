@@ -67,9 +67,6 @@
     "components/link-preview.tsx": {
       "exhaustive-deps": 1
     },
-    "components/linked-database.tsx": {
-      "exhaustive-deps": 1
-    },
     "components/mail/mail-reader.tsx": {
       "exhaustive-deps": 1
     },
@@ -136,9 +133,6 @@
     "components/virtual-rows.tsx": {
       "exhaustive-deps": 1
     },
-    "components/whiteboard/embed.tsx": {
-      "exhaustive-deps": 1
-    },
     "components/whiteboard/rack-card.tsx": {
       "exhaustive-deps": 1
     },
@@ -155,7 +149,7 @@
       "exhaustive-deps": 1
     },
     "components/whiteboard/whiteboard.tsx": {
-      "exhaustive-deps": 2
+      "exhaustive-deps": 1
     },
     "components/workspace-app.tsx": {
       "exhaustive-deps": 8

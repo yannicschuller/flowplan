@@ -11,7 +11,7 @@
 // (workspace-app.tsx), with the ink code. Tape (#814, sheet-tapes.tsx):
 // strips over the handwriting, tapped to reveal; their sheet can become
 // image occlusion flashcards (tape-cards.tsx).
-import { postUpload } from "@/lib/upload-progress";
+import { isCancelled } from "@/lib/progress-fetch";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
@@ -30,6 +30,7 @@ import {
   ArrowCounterClockwise,
   Bandaids,
   Cards,
+  CircleNotch,
   DotsThree,
   Eye,
   EyeSlash,
@@ -45,6 +46,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { useOnce } from "../use-once";
 import { choiceKeys } from "../choice-keys";
 import { FileSrcContext, fileSrc } from "../ink/ink-picture";
 import { shareFileUrl, shareNotebookUrl, type ShareGuest } from "../share-guest";
@@ -60,7 +62,7 @@ import { convertSelection } from "../ink/convert";
 import { PaperSvg, PdfBackground } from "./paper";
 import { PaperDialog, type PaperScope } from "./paper-dialog";
 import { takeNotebookImport } from "./pending-import";
-import { loadPdf } from "../pdf-viewer";
+import { loadPdf } from "../pdf-document";
 import { SheetPdfLinks } from "../pdf-links";
 import { pdfOutline, pdfPageSheet, type PdfDocLike, type PdfPlace } from "@/lib/pdf-links";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -81,7 +83,6 @@ import {
   type PaperOverride,
 } from "@/lib/notebook-paper";
 import type { NotebookPayload, NotebookSheet } from "@/lib/notebook";
-import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { Select } from "../select";
 import { stepZoom } from "@/lib/pinch-zoom";
 import { usePinchZoom } from "./use-pinch-zoom";
@@ -400,14 +401,18 @@ export default function NotebookView({
     },
     [apply, onError, ownStep, pageId, guest],
   );
+  // One sheet per press: until it is there, the buttons say that it comes.
+  const { busy: adding, run: addOnce } = useOnce();
   const addSheet = useCallback(
-    async (after: string | null, place: Place = { after }) => {
-      const answer = await run({ action: "notebook.sheet.add", ...place });
-      const created = answer?.created?.[0];
-      if (created) setShowNew(created);
-    },
-    [run],
+    (after: string | null, place: Place = { after }) =>
+      addOnce(async () => {
+        const answer = await run({ action: "notebook.sheet.add", ...place });
+        const created = answer?.created?.[0];
+        if (created) setShowNew(created);
+      }),
+    [addOnce, run],
   );
+  const addIcon = (size: number) => (adding ? <CircleNotch size={size} className="spin" aria-hidden /> : <Plus size={size} />);
   const duplicate = async (sheetId: string) => {
     // The copy is made from what is saved.
     await sync.flush();
@@ -640,16 +645,13 @@ export default function NotebookView({
   const attachPdf = async (file: File) => {
     if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) return onError(t("Bitte ein PDF wählen.", "Please choose a PDF."));
     if (needsConnection()) return;
-    setBusy(t("PDF wird hochgeladen …", "Uploading PDF …"));
     try {
       const uploaded = await uploadToPage(pageId, file);
       if (uploaded.mime !== "application/pdf") throw new Error(t("Bitte ein PDF wählen.", "Please choose a PDF."));
       const answer = await run({ action: "notebook.attach", fileId: uploaded.id });
       if (answer) openPdfPanel(fileUrl(uploaded.id), file.name);
     } catch (e) {
-      onError((e as Error).message || t("Das PDF konnte nicht hochgeladen werden. Versuche es noch einmal.", "The PDF could not be uploaded. Try again."));
-    } finally {
-      setBusy("");
+      if (!isCancelled(e)) onError((e as Error).message || t("Das PDF konnte nicht hochgeladen werden. Versuche es noch einmal.", "The PDF could not be uploaded. Try again."));
     }
   };
   const importPdf = useCallback(
@@ -667,15 +669,9 @@ export default function NotebookView({
         return;
       }
       if (needsConnection()) return;
-      setBusy(t("PDF wird hochgeladen …", "Uploading PDF …"));
       try {
         await sync.flush();
-        const form = new FormData();
-        form.append("pageId", pageId);
-        form.append("file", file);
-        const response = await postUpload(form, { headers: idempotencyHeaders() });
-        const uploaded = await response.json();
-        if (!response.ok) throw new Error(uploaded.error || t("Das PDF konnte nicht hochgeladen werden. Versuche es noch einmal.", "The PDF could not be uploaded. Try again."));
+        const uploaded = await uploadToPage(pageId, file);
         if (uploaded.mime !== "application/pdf") throw new Error(t("Bitte ein PDF wählen.", "Please choose a PDF."));
         const doc = await loadPdf(uploaded.url);
         const count = Math.min(doc.numPages, room);
@@ -694,7 +690,7 @@ export default function NotebookView({
         const first = answer?.created?.[0];
         if (first) setShowNew(first);
       } catch (e) {
-        onError((e as Error).message || t("Das PDF konnte nicht importiert werden.", "The PDF could not be imported."));
+        if (!isCancelled(e)) onError((e as Error).message || t("Das PDF konnte nicht importiert werden.", "The PDF could not be imported."));
       } finally {
         setBusy("");
       }
@@ -710,7 +706,6 @@ export default function NotebookView({
     current: () => currentRef.current,
     canEdit,
     onError,
-    onBusy: setBusy,
     onPdf: (file) => void importPdf(file),
     onClip: canEdit && !guest ? (clip, sheetId, at) => void insertClip(clip, sheetId, at) : undefined,
     refuse: guest ? t("Hochladen ist für Gäste nicht möglich.", "Uploading is not available to guests.") : undefined,
@@ -727,7 +722,7 @@ export default function NotebookView({
       const bytes = Uint8Array.from(atob(png.slice(png.indexOf(",") + 1)), (c) => c.charCodeAt(0));
       // An upload that fails is said in the dialog, which keeps the answer.
       const picture = await preparePicture(new File([bytes], `${t("Diagramm", "Diagram")}.png`, { type: "image/png" }));
-      const uploaded = await uploadToPage(pageId, picture.file);
+      const uploaded = await insert.upload(picture.file);
       const natural = { width: (picture.width || 800) * 0.75, height: (picture.height || 600) * 0.75 };
       insert.place(sheetId, { file: uploaded.id }, natural, { x: box.x + box.w / 2, y: box.y + box.h + natural.height / 2 + 12 });
     },
@@ -745,9 +740,8 @@ export default function NotebookView({
   const insertClip = useCallback(
     async (clip: PdfClip, sheetId = currentRef.current, at: { x: number; y: number } | null = null) => {
       if (!sheetId || guest) return false;
-      setBusy(t("Bild wird hochgeladen …", "Uploading picture …"));
       try {
-        const uploaded = await uploadToPage(pageId, new File([clip.blob], clipFileName(clip.title, clip.page), { type: "image/png" }));
+        const uploaded = await insertRef.current.upload(new File([clip.blob], clipFileName(clip.title, clip.page), { type: "image/png" }));
         const pdf = pdfFileId(clip.src);
         insertRef.current.place(
           sheetId,
@@ -758,13 +752,11 @@ export default function NotebookView({
         );
         return true;
       } catch (e) {
-        onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden. Versuche es noch einmal.", "The picture could not be uploaded. Try again."));
+        if (!isCancelled(e)) onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden. Versuche es noch einmal.", "The picture could not be uploaded. Try again."));
         return false;
-      } finally {
-        setBusy("");
       }
     },
-    [guest, onError, pageId, t],
+    [guest, onError, t],
   );
   const placeOf = (choice: string): Place => (choice === "start" ? { at: "start" } : choice.startsWith("after:") ? { after: choice.slice(6) } : { after: null });
   const insertRef = useRef(insert);
@@ -1076,8 +1068,10 @@ export default function NotebookView({
                 aria-haspopup="menu"
                 aria-expanded={menu === "add"}
                 onClick={() => setMenu(menu === "add" ? null : "add")}
+                disabled={adding}
+                aria-busy={adding || undefined}
               >
-                <Plus size={18} />
+                {addIcon(18)}
               </button>
               {menu === "add" && (
                 <InkMenu label={t("Blatt hinzufügen", "Add sheet")} className="notebook-menu" close={() => setMenu(null)}>
@@ -1353,8 +1347,8 @@ export default function NotebookView({
               })}
             </ol>
             {canEdit && (
-              <button type="button" className="notebook-thumb-add" onClick={() => void addSheet(null)}>
-                <Plus size={16} /> {t("Blatt am Ende", "Sheet at the end")}
+              <button type="button" className="notebook-thumb-add" disabled={adding} aria-busy={adding || undefined} onClick={() => void addSheet(null)}>
+                {addIcon(16)} {t("Blatt am Ende", "Sheet at the end")}
               </button>
             )}
           </nav>
@@ -1393,11 +1387,11 @@ export default function NotebookView({
                   style={{ width, aspectRatio: `${size.width} / ${size.height}` }}
                 >
                   {sheet.background ? (
-                    <PdfBackground src={fileUrl(sheet.background.file)} page={sheet.background.page} width={width} eager={index < 2} text={!sheet.tapes?.some((tape) => !revealed.has(tape.id))} />
+                    <PdfBackground src={fileUrl(sheet.background.file)} page={sheet.background.page} width={width} eager={index < 2} keep={!index} text={!sheet.tapes?.some((tape) => !revealed.has(tape.id))} />
                   ) : (
                     <>
                       <PaperSvg layout={look.layout!} />
-                      {look.layout?.image && <PaperImageLayer image={look.layout.image} size={size} width={width} eager={index < 2} />}
+                      {look.layout?.image && <PaperImageLayer image={look.layout.image} size={size} width={width} eager={index < 2} keep={!index} />}
                     </>
                   )}
                   <InkLayer
@@ -1474,8 +1468,8 @@ export default function NotebookView({
               );
             })}
             {canEdit && (
-              <button type="button" className="notebook-add-end" onClick={() => void addSheet(null)}>
-                <Plus size={18} /> {t("Blatt hinzufügen", "Add sheet")}
+              <button type="button" className="notebook-add-end" disabled={adding} aria-busy={adding || undefined} onClick={() => void addSheet(null)}>
+                {addIcon(18)} {t("Blatt hinzufügen", "Add sheet")}
               </button>
             )}
           </div>

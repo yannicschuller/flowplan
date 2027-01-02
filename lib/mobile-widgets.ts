@@ -321,10 +321,12 @@ export function capped<T extends Record<string, unknown>>(data: T, limit = MAX_W
 export const rank: Record<string, number> = { viewer: 1, editor: 2, owner: 3 };
 // Where the person may capture to: databases (a record) and documents (a
 // sub page, or a task appended to the page).
+export const MAX_CAPTURE_TARGETS = 2000;
 export async function captureTargetList(user: Identity) {
-  const readable = await readablePages(user, ["database", "document"], 400);
+  // The apps search in this list: a page left out cannot be found there.
+  const readable = await readablePages(user, ["database", "document"], MAX_CAPTURE_TARGETS);
   const titles = new Map(readable.filter((p) => !p.encrypted && !p.pinLocked).map((p) => [p.id, p.title || untitled()]));
-  const targets = (await filterAsync(readable, async (p) => !p.encrypted && !p.pinLocked && !p.locked && !p.journal_date && rank[await pageRole(user, p) || ""] >= 2)).slice(0, 200);
+  const targets = (await filterAsync(readable, async (p) => !p.encrypted && !p.pinLocked && !p.locked && !p.journal_date && rank[await pageRole(user, p) || ""] >= 2));
   const { chapterBook } = await import("./library-capture");
   // A chapter of a library says its book before the space (#2071).
   return await mapAsync(targets, async (p) => {

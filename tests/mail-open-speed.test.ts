@@ -10,7 +10,7 @@ import { FakeMailServer } from "./helpers/fake-mail-server";
 import { setTestRootsForTesting, startTlsClient } from "../lib/mail/tls";
 import { ImapClient } from "../lib/mail/imap";
 import { parseMessage } from "../lib/mail/mime";
-import { decodeTransfer, fetchAttachment, fetchForReading, readingPlan } from "../lib/mail/partial";
+import { ATTACHMENT_PIECE, decodeTransfer, fetchAttachment, fetchForReading, readingPlan } from "../lib/mail/partial";
 import { parseBodyStructure, parseResponse, readResponse, type BodyPart } from "../lib/mail/imap-parser";
 import { memoryPipe, StreamReader, utf8, type ByteStream } from "../lib/mail/transport";
 import { CommandQueue } from "../lib/mail-app/command-queue";
@@ -158,8 +158,17 @@ test("a large message opens without its big attachment; the attachment comes on 
   assert.equal(pdf.section, "2");
   assert.ok(Math.abs(pdf.size - attachment.length) < attachment.length * 0.01, `size ${pdf.size}`);
 
-  const downloaded = await fetchAttachment(imap, uid, pdf);
+  assert.equal(pdf.encodedSize, base64Lines(attachment).length);
+
+  // In pieces: each one FETCH, so other work goes in between.
+  const shares: number[] = [];
+  const asked = fake.log.length;
+  const downloaded = await fetchAttachment((partial) => imap.fetchBody(uid, { section: pdf.section, partial }), pdf, { onProgress: (done, total) => shares.push(done / total) });
   assert.ok(downloaded && Buffer.from(downloaded).equals(attachment), "the attachment, decoded");
+  const pieces = fake.log.slice(asked).filter((line) => /FETCH/.test(line));
+  assert.equal(pieces.length, Math.ceil(pdf.encodedSize / ATTACHMENT_PIECE));
+  assert.equal(shares.length, pieces.length);
+  assert.deepEqual([shares.at(-1), shares], [1, [...shares].sort((a, b) => a - b)]);
 
   // Forwarding takes the whole message.
   const whole = await fetchForReading(imap, uid, { full: true });
@@ -167,6 +176,35 @@ test("a large message opens without its big attachment; the attachment comes on 
   const full = await parseMessage(whole!.raw);
   assert.equal(full.attachments.find((a) => a.filename === "plaene.pdf")?.content.length, attachment.length);
   await imap.logout();
+});
+
+test("an attachment in pieces: whole whatever size the server gives, given up in between, gone in between", async () => {
+  const content = new Uint8Array(2 * ATTACHMENT_PIECE + 10).map((_, i) => i % 251);
+  const of = (size: number, encodedSize: number) => {
+    let asked = 0;
+    const piece = async ([from, length]: [number, number]) => (asked++, content.slice(0, size).slice(from, from + length));
+    return { piece, file: { encoding: "binary", encodedSize }, asked: () => asked };
+  };
+  for (const size of [content.length, 2 * ATTACHMENT_PIECE, 5, 0])
+    for (const said of [size, size - 3, size + 3, 0]) {
+      const { piece, file } = of(size, said);
+      const shares: number[] = [];
+      const got = await fetchAttachment(piece, file, { onProgress: (done, total) => shares.push(done / total) });
+      assert.ok(got && Buffer.from(got).equals(Buffer.from(content.slice(0, size))), `${size}, said to be ${said}`);
+      assert.ok(shares.every((s) => s <= 1));
+    }
+  // Exactly as large as said: no question too many.
+  const exact = of(content.length, content.length);
+  await fetchAttachment(exact.piece, exact.file);
+  assert.equal(exact.asked(), 3);
+  // NIL instead of an empty answer behind the end; before it the mail is gone.
+  const nil = of(2 * ATTACHMENT_PIECE, 2 * ATTACHMENT_PIECE);
+  assert.equal((await fetchAttachment(async (r) => (r[0] >= 2 * ATTACHMENT_PIECE ? null : nil.piece(r)), nil.file))?.length, 2 * ATTACHMENT_PIECE);
+  assert.equal(await fetchAttachment(async (r) => (r[0] ? null : exact.piece(r)), exact.file), null);
+  const stop = new AbortController();
+  const given = of(content.length, content.length);
+  await assert.rejects(fetchAttachment(given.piece, given.file, { signal: stop.signal, onProgress: () => stop.abort() }));
+  assert.equal(given.asked(), 1);
 });
 
 test("a small message comes whole in one FETCH, without asking for its structure first", { skip: !server }, async () => {

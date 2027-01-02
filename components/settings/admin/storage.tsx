@@ -26,6 +26,8 @@ import { InstanceMove } from "./instance-move";
 import { SftpBackup, SftpSpaceRow } from "./sftp-backup";
 import { BackupCatalog, RestoreConfirm } from "./backup-catalog";
 import { backupNow } from "./backup-now";
+import { BackupRunning } from "./backup-run";
+import { RestoreProgress, useRestore } from "../../restore-progress";
 import { InstanceStorageChart } from "../previews";
 import { SECTION_TABS } from "@/lib/settings-tabs";
 import { SettingsTabs } from "../settings-tabs";
@@ -156,7 +158,7 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
       actions={
         <ConfirmButton
           className="button primary compact"
-          disabled={status.state === "saving"}
+          disabled={status.state === "saving" || !!backup.run}
           state={confirmOf(status)}
           done={t("Gesichert", "Backed up")}
           onClick={() =>
@@ -176,6 +178,9 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
         </ConfirmButton>
       }
     >
+      {(status.state === "saving" || backup.run) && (
+        <BackupRunning found={backup.run ?? null} bucket={backup.target === "s3"} onEnd={status.state === "saving" ? undefined : () => void onChange()} />
+      )}
       {(note || status.state === "error") && (
         <p className="setting-row admin-note" role="status">
           {note} <SaveState status={status} errorOnly />
@@ -296,23 +301,19 @@ function InstanceBackup() {
 function Restore({ pending, instanceName, onChange, onError }: { pending: AdminData["restorePending"]; instanceName: string; onChange: () => Promise<void>; onError: (message: string) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  const restore = useRestore("instance");
   // Asked before the upload: the server stages the file as soon as it is there.
   const [file, setFile] = useState<File | null>(null);
   const upload = async (chosen: File) => {
     setFile(null);
-    setBusy(true);
     try {
-      const r = await fetch(`/api/admin/instance-backup?name=${encodeURIComponent(chosen.name)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: chosen,
-      });
-      if (!r.ok) throw new Error(serverMessage((await r.json()).error));
+      const staged = await restore.start(chosen, { url: `/api/admin/instance-backup?name=${encodeURIComponent(chosen.name)}&background=1`, fields: { target: "instance" } });
+      if (!staged) return;
       await onChange();
+      restore.say(t("Wiederherstellung vorgemerkt – wird beim nächsten Neustart übernommen", "Restore staged – applied on the next restart"), "info", () => {});
     } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setBusy(false);
+      const text = (e as Error).message;
+      restore.say(text, "error", () => onError(text));
     }
   };
   return (
@@ -380,15 +381,20 @@ function Restore({ pending, instanceName, onChange, onError }: { pending: AdminD
             className="button danger"
             accept=".zip,.dump,.enc"
             inputLabel={t("Instanzsicherung hochladen", "Upload instance backup")}
-            disabled={busy}
+            disabled={!!restore.stage}
             onFiles={([chosen]) => setFile(chosen)}
           >
             <UploadSimple size={16} aria-hidden />
-            {busy ? t("Sicherung wird geprüft …", "Checking backup …") : t("Sicherung auswählen", "Choose backup")}
+            {t("Sicherung auswählen", "Choose backup")}
           </FileButton>
         </SettingRow>
       )}
-      {file && <RestoreConfirm choice={{ name: file.name }} instanceName={instanceName} busy={busy} onClose={() => setFile(null)} onConfirm={() => upload(file)} />}
+      {restore.stage && (
+        <div className="setting-row wide">
+          <RestoreProgress stage={restore.stage} checking={t("Sicherung wird geprüft …", "Checking backup …")} onCancel={restore.cancel} />
+        </div>
+      )}
+      {file && <RestoreConfirm choice={{ name: file.name }} instanceName={instanceName} busy={false} onClose={() => setFile(null)} onConfirm={() => upload(file)} />}
     </DangerZone>
   );
 }

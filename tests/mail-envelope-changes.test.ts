@@ -145,17 +145,18 @@ test("a draft saved before the account's folders are known asks for them first",
 });
 
 test("news that do not stop: the folder is synced again after a pause, never left waiting in IDLE", async (t) => {
-  const { MailRuntime } = await import("../components/mail/runtime");
+  const { MailRuntime, listKey } = await import("../components/mail/runtime");
   const runtime = new MailRuntime({ relay: "/x", ai: false, oauth: {}, connections: 4, dailyMb: 0 } as never, "me");
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const abort = new AbortController();
-  const dirty = new Set(["one"]);
+  const inbox = listKey("one", "INBOX");
+  const dirty = new Set([inbox]);
   let syncs = 0;
   let waiting = 0;
   const client = {
     idle: async () => {
       waiting++;
-      assert.equal(dirty.has("one"), false, "IDLE does not tell of these news again");
+      assert.equal(dirty.has(inbox), false, "IDLE does not tell of these news again");
       abort.abort();
     },
   };
@@ -165,7 +166,10 @@ test("news that do not stop: the folder is synced again after a pause, never lef
     exclusive: (_account: string, work: (client: unknown) => Promise<unknown>) => work(client),
     ensureSelected: async () => undefined,
     // Each of the first six syncs hears of more while it runs.
-    syncFolder: async () => void (++syncs <= 6 && dirty.add("one")),
+    syncFolder: async () => {
+      if (++syncs <= 6) dirty.add(inbox);
+      return { rest: Promise.resolve() };
+    },
   });
   const { generation, watch } = runtime as unknown as { generation: number; watch(id: string, generation: number, signal: AbortSignal): Promise<void> };
   const done = watch.call(runtime, "one", generation, abort.signal);

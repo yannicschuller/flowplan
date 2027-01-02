@@ -19,6 +19,9 @@ Object.assign(globalThis, {
   Event: win.Event,
   MouseEvent: win.MouseEvent,
   KeyboardEvent: win.KeyboardEvent,
+  matchMedia: win.matchMedia.bind(win),
+  requestAnimationFrame: win.requestAnimationFrame.bind(win),
+  cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
 });
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const React = await import("react");

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { formProof } from "./form-proof";
+import { holdRequests } from "./held-upload";
 
 test("public forms accept file uploads, enforce limits and ignore injected file references", async ({
   page,
@@ -85,7 +86,24 @@ test("public forms accept file uploads, enforce limits and ignore injected file 
     path: `test-results/form-files-verification/${testInfo.project.name}-form.png`,
     fullPage: true,
   });
-  await form.getByRole("button", { name: "Antwort senden" }).click();
+  // Cancelled on its way: the form stands as it was, and nothing was sent.
+  const sending = await holdRequests(form, `**/api/forms/${token}`);
+  const send = form.getByRole("button", { name: "Antwort senden" });
+  await send.click();
+  await expect(form.getByRole("progressbar", { name: "Hochladen von „cv.pdf“" })).toBeVisible({ timeout: 30_000 });
+  await sending.arrived(1);
+  await form.getByRole("button", { name: "Hochladen von „cv.pdf“ abbrechen" }).click();
+  await expect(form.getByRole("progressbar")).toHaveCount(0);
+  await sending.ended(1);
+  await expect(form.locator(".survey-nav")).toBeVisible();
+  await expect(form.getByRole("textbox", { name: "Name" })).toHaveValue("Kim");
+  await expect(group.getByRole("listitem")).toHaveCount(1);
+  await expect(form.locator("form").getByRole("alert")).toHaveCount(0);
+  await expect(send).toBeEnabled();
+  expect((await read()).rows).toHaveLength(0);
+  await sending.release();
+
+  await send.click();
   await expect(
     form.getByRole("heading", { name: "Vielen Dank!" }),
   ).toBeVisible();

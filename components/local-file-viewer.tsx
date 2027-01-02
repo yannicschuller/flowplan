@@ -34,7 +34,7 @@ export function useLocalFileViewer() {
         const src = URL.createObjectURL(blob);
         return setShown({ ...view, src, name, from, release: () => URL.revokeObjectURL(src) });
       }
-      const { holdPdf } = await import("./pdf-viewer");
+      const { holdPdf } = await import("./pdf-document");
       if (alive.current) setShown({ ...view, name, from, ...holdPdf(blob) });
     },
     [setShown],

@@ -12,11 +12,14 @@ import { loadView } from "@/components/load-view";
 import { LinkedDatabase } from "@/lib/document-schema";
 import type { Page, User, Role } from "@/lib/types";
 import type { DatabaseData } from "./database-view";
-import { api, ApiError, PageIcon } from "./ui";
+import { api, ApiError, apiWithTag, PageIcon } from "./ui";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { LoadState } from "./load-state";
 import { ViewSkeleton } from "./skeleton";
 import { useEditorEditable } from "./editor-editable";
+import { useInstantChanges } from "./use-instant-changes";
+import { usePacedReload } from "./use-paced-reload";
+import { useUnlockWatch } from "./use-unlock-watch";
 import { linkedDatabaseAccess, readingAllows } from "@/lib/embed-access";
 import { unresolvedThisRecord } from "@/lib/this-record";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-options";
@@ -52,7 +55,8 @@ type LinkedData = DatabaseData & {
 // The server's own no (no access any more, the database gone), unlike an
 // answer that did not come or a session that ended.
 const refused = (error: unknown) => error instanceof ApiError && error.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status);
-function LinkedDatabaseView({
+const MESSAGE_MS = 10_000;
+export function LinkedDatabaseView({
   node,
   extension,
   deleteNode,
@@ -66,6 +70,8 @@ function LinkedDatabaseView({
     hostRow = context().rowId,
     block = String(node.attrs.id);
   const [data, setData] = useState<LinkedData | null>(null),
+    // Of a change or the title: goes with the next one or after a while
+    // (MESSAGE_MS), not with a reload that comes meanwhile.
     [error, setError] = useState(""),
     // Why the database itself did not come; null while it loads.
     [failed, setFailed] = useState<unknown>(null);
@@ -100,33 +106,64 @@ function LinkedDatabaseView({
         hostLocked: data.hostLocked,
       })
     : null;
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(() => setError(""), MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [error]);
   const lockedRef = useRef(false);
   lockedRef.current = !!access?.reading;
+  const { shown, run } = useInstantChanges(data, { id: context().userId, name: context().members.find((m) => m.id === context().userId)?.name ?? "" });
   const sequence = useRef(0),
-    busy = useRef(false),
-    alive = useRef(true);
-  async function load() {
-    if (busy.current) return;
+    // Changes on their way to the server, one after the other: each answer
+    // brings the data, one overtaken by the next would take its change back.
+    busy = useRef(0),
+    sending = useRef<Promise<unknown>>(Promise.resolve()),
+    // Asked for while a change was on its way: loaded after it.
+    missed = useRef(false),
+    alive = useRef(true),
+    // The ETag of the data shown (unchanged, the server sends nothing).
+    tag = useRef<string | null>(null);
+  async function read() {
+    if (busy.current) {
+      missed.current = true;
+      return;
+    }
     const request = ++sequence.current;
     try {
       const url = linkedUrl(host, block, hostRow);
       // The first answer may have been loaded with the document (components/linked-preload.ts).
-      const next = await (takeLinked<LinkedData>(url) ?? api<LinkedData>(url));
+      const next = await (takeLinked<LinkedData>(url) ?? apiWithTag<LinkedData>(url, tag.current));
       if (alive.current && request === sequence.current) {
-        setData(next);
+        if (next) {
+          setData(next.data);
+          tag.current = next.tag;
+        }
         setFailed(null);
-        setError("");
       }
-      return next;
     } catch (error) {
       if (alive.current && request === sequence.current) {
         // Whatever is open in it (a record, a cell being typed in) stays
         // over a failed refresh; the next one brings it up to date.
-        if (refused(error)) setData(null);
+        if (refused(error)) {
+          setData(null);
+          setError("");
+          tag.current = null;
+        }
         setFailed(error);
       }
     }
   }
+  // The views are kept in the document: as it has them now, changed here or
+  // by somebody else, but not in the data yet.
+  const behind = !!data && String(node.attrs.version) !== String(data.database.version);
+  const load = usePacedReload(read, {
+    pages: [String(node.attrs.source), ...Object.keys(data?.related ?? {})],
+    // A failed refresh is tried again soon: what it was asked for is missing.
+    // So is a block the server does not know yet (409), but not a database
+    // one may not see (any more).
+    settled: data ? !behind && failed === null : refused(failed) && (failed as ApiError).status !== 409,
+  });
   useEffect(() => {
     alive.current = true;
     // A new block: asked for once the server has it.
@@ -135,17 +172,27 @@ function LinkedDatabaseView({
         if (alive.current) void load();
       });
     else void load();
-    const timer = setInterval(() => {
-      if (navigator.onLine && document.visibilityState === "visible") void load();
-    }, 2500);
     window.addEventListener("focus", load);
     return () => {
       alive.current = false;
       sequence.current++;
-      clearInterval(timer);
       window.removeEventListener("focus", load);
     };
-  }, [host, hostRow, block]);
+  }, [host, hostRow, block, load]);
+  // The text around it may be written again (or no longer): whether its
+  // views may be changed comes with the data. And the document's views.
+  useEffect(() => {
+    if (!tag.current) return;
+    const timer = setTimeout(() => void load(), 300);
+    return () => clearTimeout(timer);
+  }, [editorEditable, load]);
+  useEffect(() => {
+    if (!behind) return;
+    const timer = setTimeout(() => void load(), 300);
+    return () => clearTimeout(timer);
+  }, [behind, node.attrs.version, load]);
+  // Behind a protection or a journal PIN: closed as soon as the unlock ends.
+  useUnlockWatch(data, load);
   // Shown in the page: its "+ Eigenschaft" can offer this database's
   // properties for formulas, relations and rollups (#853).
   const sourceId = data?.page.id,
@@ -169,13 +216,14 @@ function LinkedDatabaseView({
       await load();
       return created;
     }
-    busy.current = true;
+    busy.current++;
     ++sequence.current;
     setError("");
-    try {
+    const send = async () => {
       const current = context();
       const response = await api<{
         data: LinkedData;
+        tag?: string;
         state: string;
         result: unknown;
       }>("/api/command", {
@@ -189,10 +237,29 @@ function LinkedDatabaseView({
         mutation,
       });
       current.receive(response.state);
-      if (alive.current) setData(response.data);
+      if (alive.current) {
+        setData(response.data);
+        tag.current = response.tag ?? null;
+      }
       return response.result;
+    };
+    try {
+      return await run({ ...mutation, pageId: data.page.id }, () => {
+        const turn = sending.current.then(send);
+        sending.current = turn.catch(() => {});
+        return turn;
+      });
+    } catch (error) {
+      // Refused, often because of somebody else's change: only a change that
+      // went through brings the data with it.
+      missed.current = true;
+      throw error;
     } finally {
-      busy.current = false;
+      busy.current--;
+      if (!busy.current && missed.current) {
+        missed.current = false;
+        void load();
+      }
     }
   }
   const current = context();
@@ -276,6 +343,7 @@ function LinkedDatabaseView({
             onNamed={(title) => {
               setNaming(false);
               setNamed(title);
+              setError("");
             }}
             onError={setError}
           />
@@ -298,7 +366,13 @@ function LinkedDatabaseView({
       {error && (
         <div className="linked-database-error" role="status">
           {error}
-          <button className="button compact" onClick={() => void load()}>
+          <button
+            className="button compact"
+            onClick={() => {
+              setError("");
+              void load();
+            }}
+          >
             {t("Erneut laden", "Reload")}
           </button>
         </div>
@@ -329,7 +403,7 @@ function LinkedDatabaseView({
       {data && access && (
         <div className="linked-database-body">
           <DatabaseView
-            data={data}
+            data={shown ?? data}
             page={data.page}
             userId={current.userId}
             members={current.members}

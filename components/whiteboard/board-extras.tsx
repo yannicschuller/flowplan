@@ -20,8 +20,10 @@ import {
   PuzzlePiece,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { openPdf, primePdf } from "../pdf-viewer";
+import { primePdf } from "../pdf-document";
+import { openPdf } from "../pdf-viewer";
 import { PdfPagesDialog, type PdfPagesChoice } from "./pdf-pages-dialog";
+import { isCancelled, type Watch } from "@/lib/progress-fetch";
 import { currentPage, steppedPage, storedPages } from "@/lib/whiteboard-pdf-pages";
 import { Minimap } from "./minimap";
 import { FramesPanel } from "./frames-panel";
@@ -118,7 +120,7 @@ export type BoardApi = {
   slides: WhiteboardItem[];
   showSlide: (index: number) => void;
   insertDrafts: (drafts: Draft[]) => WhiteboardItem[];
-  upload: (file: File) => Promise<{ url: string }>;
+  upload: (file: File, watch?: Watch) => Promise<{ url: string }>;
   onError: (message: string) => void;
   openSize: (id: string) => void;
   dock: boolean;
@@ -594,15 +596,18 @@ export function useBoardExtras(api: BoardApi) {
     setEmbedOpen(false);
     setPdfPick({ file, at });
   };
-  const placePdf = async ({ pages, separate, doc }: PdfPagesChoice) => {
+  const placePdf = async ({ pages, separate, doc }: PdfPagesChoice, watch: Watch) => {
     const pick = pdfPick;
-    if (!pick) return;
+    if (!pick) return false;
     try {
-      const { url } = await api.upload(pick.file);
-      primePdf(url, doc);
       const count = doc.numPages;
       const first = await doc.getPage(pages[0] || 1);
       const view = first.getViewport({ scale: 1 });
+      const { url } = await api.upload(pick.file, watch);
+      if (watch.signal.aborted) return false;
+      // Nothing is waited for from here on: closed now, the dialog would
+      // destroy the document kept for the address.
+      primePdf(url, doc);
       // The page's own proportions below the bar.
       const width = 360;
       const height = Math.round(28 + (width * view.height) / Math.max(1, view.width));
@@ -629,8 +634,10 @@ export function useBoardExtras(api: BoardApi) {
         place({ type: "embed", src: url, text, page: pages[0] || 1, ...(stored ? { pages: stored } : {}), x: at.x - w / 2, y: at.y - h / 2, w, h });
       }
       setPdfPick(null);
+      return true;
     } catch (e) {
-      api.onError((e as Error).message);
+      if (!isCancelled(e) && !watch.signal.aborted) api.onError((e as Error).message);
+      return false;
     }
   };
   // A template keeps the folded branches of mind maps (not in the view).

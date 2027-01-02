@@ -22,6 +22,7 @@ import { flushOpenDocuments } from "@/lib/document-flush";
 import { useLocale, useT } from "./i18n";
 import { AiProviderFooter, DeviceAiChip, useAiRoute } from "./ai-context";
 import { Modal } from "./ui";
+import { useFollowText } from "./use-follow-text";
 
 export type AiSummaryTarget = {
   pageId: string;
@@ -128,6 +129,7 @@ function AiSummaryBody({ target }: { target: AiSummaryTarget }) {
     return () => controller.current?.abort();
   }, [run]);
   const preview = useMemo(() => aiMarkdownToHtml(answer), [answer]);
+  const follow = useFollowText<HTMLDivElement>(answer, phase === "running");
   const tasks = useMemo(() => (phase === "done" ? parseSummary(answer).tasks : []), [answer, phase]);
   const insertable = phase === "done" && !!answer.trim() && target.kind !== "database" && aiCanInsert(target.pageId, target.rowId);
   const insert = (markdown: string, place: "top" | "caret") => {
@@ -156,7 +158,7 @@ function AiSummaryBody({ target }: { target: AiSummaryTarget }) {
           </span>
         </p>
       )}
-      <div className={`ai-preview${phase === "running" ? " streaming" : ""}`} aria-live="polite" aria-busy={phase === "running"}>
+      <div className={`ai-preview${phase === "running" ? " streaming" : ""}`} aria-live="polite" aria-busy={phase === "running"} {...follow}>
         {answer ? (
           <div dangerouslySetInnerHTML={{ __html: preview }} />
         ) : phase === "running" ? (

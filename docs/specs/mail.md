@@ -243,11 +243,16 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   background work still waiting, after the command running now; the folder
   counts are one STATUS task each; reconnect once on a lost connection),
   the encrypted device cache (`lib/mail/cache.ts`, keys derived from the vault
-  key with HKDF), SEARCH ALL + the newest 50 per page, snippets from the
-  first 600 bytes of the first text part, IDLE in the folder shown (else the
+  key with HKDF), the newest 50 per page by position (`FETCH n:* (UID
+  FLAGS)`, never the numbers of the whole folder; cached older ones are
+  checked with `UID SEARCH UID`), then as tasks of their own conversations,
+  the unread count (ESEARCH COUNT where the server has it) and snippets from
+  the first 600 bytes of the first text part, IDLE in the folder shown (else the
   inbox; STATUS of the inbox every two minutes), sending through the undo
   queue (`lib/mail-app/send-queue.ts`), a copy appended to Sent unless the
-  provider files it, drafts appended to Drafts while writing. Locking clears
+  provider files it, drafts appended to Drafts while writing (4 s after a
+  pause; with more than 1 MB of attachments 30 to 60 s apart, and at once on
+  closing or leaving). Locking clears
   the key, contents, tokens and connections; the mails waiting in their undo
   time go out first.
 - **Opening** (`lib/mail/partial.ts`): from memory (the last 20 parsed) or

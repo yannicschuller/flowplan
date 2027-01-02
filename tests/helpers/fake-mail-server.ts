@@ -209,6 +209,10 @@ export class FakeMailServer {
   smtpPort = 0;
   // LIST is refused: the client does not learn the account's folders.
   refusesList = false;
+  // More the server can: "ESEARCH" (counts), "THREAD=REFERENCES".
+  extensions: string[] = [];
+  // Holds back the answer to a command until the promise is settled.
+  hold: ((command: string) => Promise<void> | undefined) | null = null;
   private servers: Server[] = [];
   private sockets = new Set<Socket>();
   // What the client sent (commands without their literals), for a failing test to show.
@@ -306,7 +310,7 @@ export class FakeMailServer {
           known = selected.messages.length;
           write(`* ${known} EXISTS${CRLF}`);
         }
-        this.run(command, {
+        const answer = () => this.run(command, {
           write,
           authed: () => authed,
           login: (ok) => (authed = ok),
@@ -321,6 +325,9 @@ export class FakeMailServer {
           },
           end: () => socket.end(),
         });
+        const held = this.hold?.(command.text);
+        if (held) void held.then(answer);
+        else answer();
       } catch {
         write(`${command.tag} BAD failed${CRLF}`);
       }
@@ -399,7 +406,7 @@ export class FakeMailServer {
       case "LOGIN": {
         const good = args[0] === this.user && args[1] === this.password;
         s.login(good);
-        return good ? ok("[CAPABILITY IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE LIST-EXTENDED ENABLE] logged in") : s.write(`${tag} NO [AUTHENTICATIONFAILED] wrong${CRLF}`);
+        return good ? ok(`[CAPABILITY ${["IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE LIST-EXTENDED ENABLE", ...this.extensions].join(" ")}] logged in`) : s.write(`${tag} NO [AUTHENTICATIONFAILED] wrong${CRLF}`);
       }
       case "AUTHENTICATE": {
         const decoded = Buffer.from(String(args[1] ?? ""), "base64").toString("utf8").split("\u0000");
@@ -451,8 +458,8 @@ export class FakeMailServer {
         return s.idle(tag);
     }
     if (!box) return s.write(`${tag} BAD select first${CRLF}`);
-    const max = Math.max(0, ...box.messages.map((m) => m.uid));
-    const bySet = (set: string) => box.messages.filter((m) => (uidMode ? inSet(m.uid, set, max) : inSet(seqOf(m), set, box.messages.length)));
+    const max = box.messages.reduce((n, m) => Math.max(n, m.uid), 0);
+    const bySet = (set: string) => box.messages.filter((m, i) => inSet(uidMode ? m.uid : i + 1, set, uidMode ? max : box.messages.length));
     switch (name) {
       case "SEARCH": {
         // One search key at `list[i]`: its test and the index after it.
@@ -497,8 +504,24 @@ export class FakeMailServer {
           }
           return (m) => tests.every((t) => t(m));
         };
-        const hits = box.messages.filter(allOf(args));
+        const counted = String(args[0]).toUpperCase() === "RETURN";
+        const hits = box.messages.filter(allOf(counted ? args.slice(2) : args));
+        if (counted) {
+          s.write(`* ESEARCH (TAG "${tag}") UID COUNT ${hits.length}${CRLF}`);
+          return ok();
+        }
         s.write(`* SEARCH${hits.map((m) => ` ${uidMode ? m.uid : seqOf(m)}`).join("")}${CRLF}`);
+        return ok();
+      }
+      case "THREAD": {
+        // By the first message each one refers to.
+        const groups = new Map<string, number[]>();
+        for (const message of box.messages.filter((m) => inSet(m.uid, String(args[3]), max))) {
+          const { headers } = parseMime(message.raw);
+          const root = (headers.get("references") ?? headers.get("message-id") ?? "").split(/\s/)[0];
+          groups.set(root, [...(groups.get(root) ?? []), message.uid]);
+        }
+        s.write(`* THREAD ${[...groups.values()].map((uids) => `(${uids.join(" ")})`).join("")}${CRLF}`);
         return ok();
       }
       case "FETCH": {

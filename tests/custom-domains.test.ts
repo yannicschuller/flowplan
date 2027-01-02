@@ -177,6 +177,8 @@ test("routing under a verified domain: the publication and nothing else", async 
   assert.deepEqual(route("/robots.txt"), { kind: "rewrite", path: "/api/domains/robots" });
   assert.deepEqual(route("/_next/static/chunks/app.js"), { kind: "next" });
   assert.deepEqual(route("/fonts.css"), { kind: "next" });
+  // The texts of the visitor's language: the server draws the page in it.
+  assert.deepEqual(route("/i18n/fr"), { kind: "next" });
   assert.deepEqual(route(`/api/share/${t}/files/${child}`), { kind: "next" });
   assert.deepEqual(route(`/api/share/${t}`), { kind: "next" });
   assert.deepEqual(route(`/api/share/${t}/live`), { kind: "next" });

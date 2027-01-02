@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import { loadView } from "@/components/load-view";
 import { ViewBoundary } from "@/components/view-fallback";
 import { Clock, Plus, SquaresFour, Trash } from "@phosphor-icons/react";
-import { api, ApiError, Modal } from "./ui";
+import { api, ApiError, apiIfChanged, Modal } from "./ui";
 import { VersionChanges } from "./version-changes";
 import { LoadState } from "./load-state";
 import { RecordSkeleton } from "./skeleton";
@@ -20,6 +20,7 @@ import { PlaceholderMenu, editorIn } from "./placeholder-menu";
 import type { SaveStatus } from "@/lib/save-status";
 import { isPendingRow, onPendingChange, sendPendingNow } from "@/lib/offline-pending";
 import { offlineRowGeneration } from "./offline-uploads";
+import { liveOpenFor } from "@/lib/live-state";
 import { documentKey, forgetDocumentLinks, publishDocumentLinks } from "@/lib/page-layout-prefs-client";
 import type { PagePlace } from "./synced-block";
 const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false });
@@ -29,6 +30,9 @@ type RowDocumentData = {
   generation: string;
   snapshots: { id: string; created_at: string; kind?: string }[];
 };
+// The timed reload of an open record, and with its live channel open.
+const RELOAD_MS = 8000;
+const LIVE_RELOAD_MS = 60_000;
 // A record made offline (#370) starts with an empty document of its own,
 // kept on this device. The server creates it blank with the same
 // generation when the record is sent, so the editor goes on unchanged.
@@ -122,22 +126,23 @@ export default function RowDocument({
     setFailed(null);
     setAttempt((n) => n + 1);
   };
+  // Unchanged (304) the answer is the same object: nothing to keep or show.
+  const answered = useRef<RowDocumentData | null>(null);
   // `visit`: the record was just opened – it counts for the person's own
   // quick search (#243); the reloads every few seconds do not.
   const refresh = useCallback(async (visit = false) => {
-    const next = await api<RowDocumentData>(
-      `/api/pages/${pageId}/rows/${rowId}`,
-      undefined,
-      visit ? { "X-Flowplan-Visit": "1" } : {},
-    );
+    const next = await apiIfChanged<RowDocumentData>(`/api/pages/${pageId}/rows/${rowId}`, visit ? { "X-Flowplan-Visit": "1" } : {});
+    if (next === answered.current) return;
+    answered.current = next;
     const cache = appCache();
     cache.set(rowKey(pageId, rowId), next, { policy: recordCachePolicy(cache, pageId) });
+    // The text is the editor's; only the versions are taken from here.
     setData((previous) =>
-      previous?.generation === next.generation
-        ? { ...previous, snapshots: next.snapshots }
-        : next,
+      previous?.generation !== next.generation ? next : JSON.stringify(previous.snapshots) === JSON.stringify(next.snapshots) ? previous : { ...previous, snapshots: next.snapshots },
     );
   }, [pageId, rowId]);
+  const statusNow = useRef(status);
+  statusNow.current = status;
   useEffect(() => {
     if (creating) return;
     if (pending) {
@@ -151,7 +156,8 @@ export default function RowDocument({
     // a tab left open would ask every 8 s for ever, which also looked like
     // probing to the security monitor (#535).
     const lost = (e: unknown) => {
-      if (!(e instanceof ApiError) || (e.status !== 404 && e.status !== 403)) return false;
+      // Not on the word of a proxy while the server restarts (#284).
+      if (!(e instanceof ApiError) || e.transient || (e.status !== 404 && e.status !== 403)) return false;
       clearInterval(timer);
       setGone(true);
       return true;
@@ -170,10 +176,17 @@ export default function RowDocument({
           if (shown.current && navigator.onLine && !(e instanceof TypeError)) onError(e.message);
         },
       );
-    // A hidden tab does not ask (#383).
+    // A hidden tab does not ask (#383). While the editor's live channel is
+    // open it brings the text by itself: then only now and then, for the
+    // versions and a record deleted elsewhere.
+    let last = Date.now();
     const timer = setInterval(() => {
-      if (navigator.onLine && document.visibilityState !== "hidden") void refresh().then(() => setFailed(null), lost);
-    }, 8000);
+      if (!navigator.onLine || document.visibilityState === "hidden") return;
+      const upToDate = liveOpenFor(pageId, rowId) && statusNow.current !== "reloading" && statusNow.current !== "retrying";
+      if (upToDate && Date.now() - last < LIVE_RELOAD_MS) return;
+      last = Date.now();
+      void refresh().then(() => setFailed(null), lost);
+    }, RELOAD_MS);
     void load();
     // Back online: the record loads by itself.
     const back = () => shown.current && void load();
@@ -182,7 +195,12 @@ export default function RowDocument({
       clearInterval(timer);
       window.removeEventListener("online", back);
     };
-  }, [refresh, onError, pending, rowId, creating, attempt]);
+  }, [refresh, onError, pending, pageId, rowId, creating, attempt]);
+  // The editor found a newer generation (a version restored elsewhere): it
+  // waits for this record's new text.
+  useEffect(() => {
+    if (status === "reloading") void refresh().catch(() => {});
+  }, [status, refresh]);
   // The editor of a record made offline: it saves once the record exists.
   const draft = useMemo(
     () =>

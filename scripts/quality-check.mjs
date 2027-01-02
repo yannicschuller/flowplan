@@ -21,6 +21,10 @@
 // comes within 1 KB of its budget the check prints a warning (it does not
 // fail): measure, trim if something slipped in, otherwise move `measuredKb`
 // to the new value and add a line to the history below.
+//
+// Style sheets: nothing shows before those in the page's HTML are there, and
+// app/layout.tsx puts the same ones on every page (BUDGET.cssKb, gzip). The
+// sheet of a feature that loads on demand belongs in that feature's component.
 import { createRequire } from "node:module";
 import { request as playwrightRequest } from "@playwright/test";
 import { launchChromium } from "./chromium.mjs";
@@ -167,6 +171,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2027-01-01: a settings section at 1117.6 KB, 1.6 KB over its budget; its value was still that of 2026-12-30. The combined interface changes (#2060, #2063, #2069: one sheet for every menu on phones, menus with a second level, focus that returns to what opened a menu, warnings before typed input is lost) add 15 to 20 KB to the signed-in pages, spread over more than 200 components; no library came in. The sign-in pages had grown by 10 KB with them, because the PDF host of the root layout carried the menus: those load with the first menu now (components/pdf-viewer.tsx), and the two pages are back at 269.4 KB.
 // 2027-01-01: document 1652.9, database 1293.1, workflow 1341.5, settings 1095.4 and instance 1094.8 KB, 2 to 6 KB over their budgets; main was at 1637.3, 1277.9, 1327.0, 1081.4 and 1080.9. The same combined changes with the keyboard, names and states of every control (#2024 to #2027, #2033) add about 15 KB (1 %) to every signed-in page; no library came in. Every signed-in page was measured again: home 1053.0, settings section 1127.4, monitoring 1115.9, push status 1103.8 KB. Sign-in is at 270.1 KB (main: 273.0).
 // 2027-01-01: every signed-in page about 5 KB smaller, the budgets lowered with it: moving a page (components/move-page-dialog.tsx), comparing versions (version-changes.tsx) and a record over the page (related-record.tsx) load when they first open.
+// 2027-01-01: sign-in and sign-up at 235.5 KB (280.4 before): reading and drawing a PDF (components/pdf-document.tsx) and with it the schema library were in the root layout through the PDF host; they load where a PDF is drawn. Radix dialog 1.3.8 and menu 2.3.3 add 7.5 KB to every page: the signed-in ones were at 2 % over their last values, a shared document at 489.6 KB (491.5 now, the PDF part is a file of its own). Measured again: document 1683.1, workflow 1362.4, home 1072.4, settings 1114.9, settings section 1147.1, instance 1114.3, monitoring 1135.5, push status 1123.3 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -190,9 +195,9 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // workspace-app.tsx EDITOR_IDLE_MARK).
 const IDLE_PRELOAD_MARK = "flowplan:editor-idle-preload";
 const PAGES = [
-  { path: "/login", measuredKb: 278.0, budgetKb: 280 },
-  { path: "/register", measuredKb: 278.0, budgetKb: 280 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1649.2 },
+  { path: "/login", measuredKb: 235.5, budgetKb: 238 },
+  { path: "/register", measuredKb: 235.5, budgetKb: 238 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1683.1 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
@@ -218,7 +223,9 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1291.7 },
+  // 1317.2 on 2027-01-01 (0.18.0): changes shown before the server answers,
+  // records in windows, the button property and colours in the calendar.
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1317.2 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -228,28 +235,34 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1336.9, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1362.4, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, measuredKb: 1048.4, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1090.8, ready: ".sv-side-home a:visible" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1122.8, ready: ".settings-detail .setting-group" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 1072.4, ready: ".home-grid" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1114.9, ready: ".sv-side-home a:visible" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1147.1, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1090.2, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1114.3, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1111.4, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1135.5, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1099.2, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1123.3, ready: "#relay" },
+  // The same document for a reader with a link, last as it publishes the
+  // page: no editor, board or form (tests/lazy-parts.test.ts).
+  { path: sharedDocument, name: "shared document", measuredKb: 491.5 },
 ];
-const BUDGET = { jsKb: 255, lcpMs: 2500 };
+// cssKb: measured 2027-01-01, 278.2 KB on the public pages and 284.6 KB
+// signed in, without KaTeX's sheet (20 KB) and those of the monitoring and
+// the import (6 KB), which were on every page before.
+const BUDGET = { jsKb: 255, cssKb: 290, lcpMs: 2500 };
 // Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.
 const JS_HEADROOM = 0.02;
 const JS_WARN_KB = 1;
 // `budgetKb`: a limit set by hand, tighter than the headroom (sign-in and
-// sign-up grew with Radix dialog 1.3.8, menu 2.3.3, 2027-01-01).
+// sign-up, 2027-01-01).
 const jsBudgetOf = (entry) => entry.budgetKb ?? (entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
 const LOCALE = "de-DE";
 // --------------------------------------------------------------------------
@@ -276,6 +289,12 @@ async function launch() {
   process.exit(1);
 }
 
+async function sharedDocument(ids, api, origin) {
+  const answer = await api.post("/api/command", { headers: { origin }, data: { action: "page.publish", pageId: ids.documentId, enabled: true } });
+  if (!answer.ok()) throw new Error(`quality: could not publish the document (${answer.status()})`);
+  return `/share/${(await (await api.get(`/api/pages/${ids.documentId}`)).json()).page.public_token}`;
+}
+
 async function checkPage(browser, base, path, vp, options = {}) {
   const context = await browser.newContext({
     viewport: vp.viewport,
@@ -300,8 +319,10 @@ async function checkPage(browser, base, path, vp, options = {}) {
     } catch {}
   });
   const sizes = [];
+  const styles = [];
   page.on("requestfinished", (request) => {
-    if (request.resourceType() === "script") sizes.push(request.sizes().then((s) => ({ url: request.url(), size: s.responseBodySize })).catch(() => ({ url: request.url(), size: 0 })));
+    const list = { script: sizes, stylesheet: styles }[request.resourceType()];
+    if (list) list.push(request.sizes().then((s) => ({ url: request.url(), size: s.responseBodySize })).catch(() => ({ url: request.url(), size: 0 })));
   });
   const response = await page.goto(base + path, { waitUntil: "load" });
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
@@ -321,6 +342,8 @@ async function checkPage(browser, base, path, vp, options = {}) {
         .map((entry) => entry.name);
     }, IDLE_PRELOAD_MARK),
   );
+  const html = (await response?.text().catch(() => "")) ?? "";
+  const cssBytes = (await Promise.all(styles)).filter((s) => html.includes(new URL(s.url).pathname)).reduce((a, b) => a + b.size, 0);
   const jsBytes = (await Promise.all(sizes)).filter((s) => !ahead.has(s.url)).reduce((a, b) => a + b.size, 0);
 
   const overflow = await page.evaluate(() => {
@@ -366,22 +389,23 @@ async function checkPage(browser, base, path, vp, options = {}) {
   }, AXE_TAGS);
 
   await context.close();
-  return { status: response?.status() ?? 0, jsKb: jsBytes / 1024, lcp, overflow, hiddenFocus, violations };
+  return { status: response?.status() ?? 0, jsKb: jsBytes / 1024, cssKb: cssBytes / 1024, lcp, overflow, hiddenFocus, violations };
 }
 
 function report(rows, budget) {
   const failures = [];
   const warnings = [];
-  console.log(`\n${"page".padEnd(34)} ${"width".padStart(5)} ${"JS KB".padStart(7)} ${"LCP ms".padStart(7)}  axe  aria-hidden  overflow`);
+  console.log(`\n${"page".padEnd(34)} ${"width".padStart(5)} ${"JS KB".padStart(7)} ${"CSS KB".padStart(7)} ${"LCP ms".padStart(7)}  axe  aria-hidden  overflow`);
   for (const { path, vp, r, jsBudget } of rows) {
     const limit = jsBudget ?? budget.jsKb;
     console.log(
-      `${path.padEnd(34)} ${vp.name.padStart(5)} ${r.jsKb.toFixed(1).padStart(7)} ${Math.round(r.lcp).toString().padStart(7)}  ${String(r.violations.length).padStart(3)}  ${String(r.hiddenFocus.length).padStart(11)}  ${r.overflow ? r.overflow.scrollWidth + "px" : "–"}`,
+      `${path.padEnd(34)} ${vp.name.padStart(5)} ${r.jsKb.toFixed(1).padStart(7)} ${r.cssKb.toFixed(1).padStart(7)} ${Math.round(r.lcp).toString().padStart(7)}  ${String(r.violations.length).padStart(3)}  ${String(r.hiddenFocus.length).padStart(11)}  ${r.overflow ? r.overflow.scrollWidth + "px" : "–"}`,
     );
     const where = `${path} @ ${vp.name}px`;
     if (r.status >= 400) failures.push(`${where}: HTTP ${r.status}`);
     if (r.jsKb > limit) failures.push(`${where}: ${r.jsKb.toFixed(1)} KB JavaScript (gzip), budget ${limit} KB`);
     else if (r.jsKb > limit - JS_WARN_KB) warnings.push(`${where}: ${r.jsKb.toFixed(1)} KB JavaScript (gzip), within ${JS_WARN_KB} KB of the budget ${limit} KB – trim, or move its measuredKb in scripts/quality-check.mjs`);
+    if (r.cssKb > budget.cssKb) failures.push(`${where}: ${r.cssKb.toFixed(1)} KB style sheets before the first paint (gzip), budget ${budget.cssKb} KB`);
     if (!(r.lcp > 0)) failures.push(`${where}: no largest-contentful-paint entry`);
     else if (r.lcp > budget.lcpMs) failures.push(`${where}: LCP ${Math.round(r.lcp)} ms, budget ${budget.lcpMs} ms`);
     if (r.overflow) failures.push(`${where}: page is ${r.overflow.scrollWidth}px wide in a ${r.overflow.width}px viewport (${r.overflow.offenders.join(", ")})`);
@@ -393,7 +417,7 @@ function report(rows, budget) {
     console.error(`\nquality: ${failures.length} problem(s)\n  - ${failures.join("\n  - ")}`);
     return false;
   }
-  console.log(`\nquality: all ${rows.length} checks within budget (JavaScript within each page's budget, LCP ≤ ${budget.lcpMs} ms, no serious axe findings).`);
+  console.log(`\nquality: all ${rows.length} checks within budget (JavaScript within each page's budget, style sheets ≤ ${budget.cssKb} KB, LCP ≤ ${budget.lcpMs} ms, no serious axe findings).`);
   return true;
 }
 
@@ -409,9 +433,8 @@ async function main() {
     const api = await playwrightRequest.newContext({ baseURL: server.origin, extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" } });
     const ids = await seedAccount(api, server.origin);
     const storageState = await api.storageState();
-    await api.dispose();
     for (const entry of PAGES) {
-      const path = typeof entry.path === "function" ? entry.path(ids) : entry.path;
+      const path = typeof entry.path === "function" ? await entry.path(ids, api, server.origin) : entry.path;
       const options = {
         storageState: entry.signedIn ? storageState : undefined,
         // The workspace renders on the client: wait for the page tree.
@@ -429,6 +452,7 @@ async function main() {
         rows.push({ path: entry.name ? `${entry.name} (${path.slice(0, 18)}…)` : path, vp, jsBudget: jsBudgetOf(entry), r: await checkPage(browser, server.origin, path, vp, options) });
       }
     }
+    await api.dispose();
   } finally {
     await browser.close();
     await server.stop();

@@ -12,7 +12,7 @@
 // - A backslash escapes the next character: "\$" is a literal dollar that
 //   never opens or closes a formula (inside a formula it stays LaTeX).
 // - No formula spans a blank line or is longer than MAX_MATH_LENGTH.
-import { MAX_MATH_LENGTH } from "./math-render-lazy";
+import { MAX_MATH_LENGTH } from "./math-length";
 
 export type DollarMath = {
   // Offsets in the text: from the opening "$" to after the closing one.

@@ -53,9 +53,9 @@ The `…` menu at the top right of every page starts like the page tree's own me
 | Archive | [More](/archive-and-upkeep#archiving-pages). |
 | Move to trash | Removes the page with its sub-pages; restorable. |
 
-Clicking a page's icon opens the picker for an emoji, an icon or your own picture; **Add cover** appears when the pointer is over the title (always on a phone). **Next to the title** under **Settings → Appearance & language → Page icon** puts the icon small beside the title instead of large above it, and **Add cover** in a narrow row above. The icon size (small, medium, large) applies above the title; beside it, it matches a title line.
+Clicking a page's icon opens the picker for emoji, icon or your own picture; **Add cover** appears when the pointer is over the title (always on a phone). **Next to the title** under **Settings → Appearance & language → Page icon** puts the icon small beside the title instead of large above it, and **Add cover** in a narrow row above. The icon size (small, medium, large) applies above the title; beside it, it matches a title line.
 
-**Removing old cover images**: a replaced or removed cover stays selectable under **Change cover → Existing image**. Images nothing in the workspace uses any more carry **Not used** and a **Move to trash** button: the image goes to the [trash](#trash) under **Deleted files**, **Undo** brings it back, as in [Media](/media-and-files#deleting-media), with edit rights. [Encrypted spaces](/encrypted-spaces) have no covers. {since=0.11.0}
+**Removing old cover images**: a replaced or removed cover stays selectable under **Change cover → Existing image**. Images the workspace no longer uses carry **Not used** and a **Move to trash** button: the image goes to the [trash](#trash) under **Deleted files**, **Undo** brings it back, as in [Media](/media-and-files#deleting-media), with edit rights. [Encrypted spaces](/encrypted-spaces) have no covers. {since=0.11.0}
 
 **Pictures from the image library**: when the [image library](/configuration-integrations#image-library) is set up, **Change cover …** has an **Image library** tab for pictures (or **Random** to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.15.0}
 
@@ -78,13 +78,13 @@ Right-clicking a page in the page tree or favourites (a long press on a phone) o
 - Dragging a page that is part of a selection takes every selected page along: onto a page or record as its sub-pages, before or after it in line, onto a database as [records](/databases#move-a-page-into-a-database), after a summary of the changes. Into a database, **Move** asks: **As records** (the default) or **As sub-pages**. {since=0.13.3}
 - Actions on a selection take up to **1000 pages at a time**, all or nothing; above that they are disabled. **Copy links** works for any number. {since=0.12.3}
 - **Move** searches destinations and shows the five used last ([keys](/keyboard-shortcuts#move-page)). {since=0.13.3}
-- **Moving** to another workspace takes sub-pages, database records and files along. Shares with groups or people who are not members there are dropped. Databases with relations to databases staying behind have to be detached first.
+- **Moving** to another workspace takes sub-pages, database records and files along. Shares with groups or people who aren't members there are dropped. Databases with relations to databases staying behind have to be detached first.
 - **Moved to another space** (or workspace), pages keep the [tags and properties of the whole workspace](/page-tags#scope-workspace-or-space). If they (or their sub-pages and the records of their databases) carry tags or properties that apply **only in their current space**, a step **Bring tags and properties along** asks for each one:
-  - **Map** to a tag or a property of the same type at the destination – the one with the same name is suggested if there is one,
-  - **Copy to “destination”** – a tag or property of its own in the destination space, with all values (the default when there is nothing of the same name there; if the name is taken there, the copy gets the old space's name added, e.g. “Phase (Sales)”),
+  - **Map** to a tag or a property of the same type at the destination – one with the same name is suggested,
+  - **Copy to “destination”** – a tag or property of its own in the destination space, with all values (the default when nothing there has the same name; if the name is taken, the copy gets the old space's name added, e.g. “Phase (Sales)”),
   - **Remove** – the values are lost then.
 
-  Without this choice nothing moves, not by drag and drop, not when moving several pages, not through the API: values are never dropped silently. **Undo** brings the pages back with their tags. The originals in the old space stay.
+  Without this choice nothing moves, not by drag and drop, not when moving several pages, not through the API. **Undo** brings the pages back with their tags. The originals in the old space stay.
 
 > [!NOTE]
 > Moved pages keep their address: links work as long as the reader has access in the new workspace.
@@ -103,14 +103,14 @@ Spaces and sub-spaces have the same menu: `…` next to the name, right click or
 - switch the visibility between open (all members) and private,
 - **Who has access** (workspace owners): add, change or remove the permissions of [groups](/workspaces-and-permissions#groups) and people, {since=0.13.0}
 - **Duplicate space**: an independent copy of all active pages, records and attachments; comments, versions and shares are not copied,
-- **Git export** (only for the owner of the space, when the administration has switched it on): push the space into a Git repository daily or weekly, see [Git export of a space](/markdown-git-export#git-export-of-a-space),
+- **Git export** (only for the owner of the space, if the administration switched it on): push the space into a Git repository daily or weekly, see [Git export of a space](/markdown-git-export#git-export-of-a-space),
 - move it to the trash. The last active space stays until there is another one.
 
 **Space for new pages** {since=0.17.1}: **Settings → Spaces** sets which space your new pages preselect. **Automatic**: the open page's.
 
 ### Order of spaces
 
-Workspace owners decide in which order the spaces appear in the sidebar, the same for every member:
+Workspace owners set the order of the spaces in the sidebar, the same for every member:
 
 - **Drag**: grab a space by its header and drop it above or below another. A blue line shows where it lands.
 - **Keyboard and phone**: **Move up** or **Move down** in the space's menu. Screen readers announce the new position.
@@ -127,12 +127,12 @@ Other members see it within a few seconds. The same order applies wherever you c
 
 A click on a space's name collapses or expands its pages, as with **Favourites** and **Collections**; the arrow in front of a page shows or hides its sub-pages. On phones and tablets the icon counts as the arrow too, the title opens the page. {since=0.18.0} Pages with sub-pages start collapsed. On a phone **Favourites** and **Collections** do too. {since=0.12.1} The small arrow beside the navigation at the top (Search, Home, Inbox, My tasks …) folds it into one row of icons. {since=0.11.4}
 
-Flowplan remembers what you expanded and collapsed, in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.
+Flowplan remembers what you expanded and collapsed in your account, per workspace, on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.
 
 - **Open page:** opening a page expands its space and the pages above it so it is visible; nothing else collapses. This lasts for the visit: after a reload, what you expanded yourself is open, and the way to the open page.
 - **Expand all / Collapse all:** in a space's **…** menu under **More**, for all pages of the space.
 - While filtering the page tree, everything with matches is open.
-- Deleted pages and spaces drop out of what is remembered.
+- Deleted pages and spaces are forgotten.
 
 ### Tabs in the sidebar {since=0.14.3}
 
@@ -146,7 +146,7 @@ On phones: **Meetings** and **My tasks** as chips, the filter behind the magnifi
 
 Right-click a page with sub-pages (a long press on a phone) or `⋯` on the open page → **More → Focus in sidebar**: the page tree then shows only this page and its sub-pages, the page itself at the top and always expanded.
 
-- Above the tree, **←** goes up one level, and the path shows where you are: a click on a page above focuses it, a click on the space shows the whole tree. **×** (or <kbd>Esc</kbd> in the tree) ends the focus.
+- Above the tree, **←** goes up one level, and the path shows where you are: click a page above to focus it, the space for the whole tree. **×** (or <kbd>Esc</kbd> in the tree) ends the focus.
 - Opening a page outside the branch (via search, a link or back/forward) shows the whole tree again, with a short note and **Focus again**.
 - Flowplan remembers the focus per workspace on this device, also after reloading. Drag and drop works within the branch.
 - Browsing one place: the [document list](/tabs-and-split-view#document-list). {since=0.14.1}
@@ -155,10 +155,10 @@ Right-click a page with sub-pages (a long press on a phone) or `⋯` on the open
 
 Deleted pages and spaces end up in the **Trash** at the bottom of the sidebar, deleted [database records](/databases) below them under **Deleted records**. Files deleted from [Media](/media-and-files#deleting-media) are listed under **Deleted files**. Publications, share links and (for spaces) forms stay off after restoring; before a page with a [public link](/sharing#links-with-their-own-permissions) Flowplan asks. {since=0.18.0}
 
-- **Restore** brings a page back with the sub-pages that were deleted together with it. Sub-pages that were already in the trash before stay there – with their own retention period.
-- **Delete permanently** next to a page deletes it together with its sub-pages in the trash. The dialog names the page and how many sub-pages go with it. You need the same right as for deleting it: editing the page. Sub-pages you may not edit stay in the trash on their own.
-- **Empty trash** deletes everything in the trash you may delete: pages you may edit, spaces you manage and deleted records you may edit. The dialog shows the counts first. Pages from other people's private spaces and pages you can only read are left untouched.
+- **Restore** brings a page back with the sub-pages that were deleted together with it. Sub-pages already in the trash before stay there – with their own retention period.
+- **Delete permanently** next to a page deletes it with its sub-pages in the trash. The dialog names the page and how many sub-pages go with it. You need the same right as for deleting it: editing the page. Sub-pages you may not edit stay in the trash on their own.
+- **Empty trash** deletes everything there you may delete: pages and records you may edit, and spaces you manage. The dialog shows the counts first. Other people's private spaces and pages you can only read are left untouched.
 - Deleted permanently are the page with its content, versions, comments and inline comments, for databases the properties, views and records, plus uploaded files, favorites, publications, share links, notifications and search results. Links then point to a deleted page. Only a [backup](/storage-and-backups) restores it. File names stay in the [activity log](/administration#activity-log).
-- After **30 days** in the trash everything is deleted permanently by itself – pages, spaces, records, files and [templates](/templates#your-own-templates). The line at the top names the period, and every page shows how many days it has left. Admins change the period under [Limits & retention](/administration#limits-retention) (0 = never automatically).
+- After **30 days** in the trash everything is deleted permanently – pages, spaces, records, files and [templates](/templates#your-own-templates). The line at the top names the period, every page its days left. Admins change the period under [Limits & retention](/administration#limits-retention) (0 = never automatically).
 
-Right after deleting, Flowplan shows a notice at the bottom such as “‘Notes’ moved to the trash” with **Undo**, for about six seconds, longer while the pointer or the focus rests on it. **Undo** or ++⌘ Z++ (outside text fields) brings the page back with its sub-pages and opens it again. The same goes for moving pages in the page tree and for several pages at once.
+Right after deleting, Flowplan shows a notice at the bottom such as “‘Notes’ moved to the trash” with **Undo**, for about six seconds, longer while the pointer or focus is on it. **Undo** or ++⌘ Z++ (outside text fields) brings the page back with its sub-pages and opens it again. The same goes for moving pages in the page tree and for several pages at once.

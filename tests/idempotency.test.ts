@@ -301,7 +301,8 @@ test("offline queue replay: the queued change goes with the key of the failed at
 });
 
 test("widget actions through the route: one record per tap, the device's own scope", async () => {
-  const { deviceToken } = await registerMobileDevice(owner.user, sha(owner.cookie), { installationId: randomUUID(), platform: "ios" });
+  const installationId = randomUUID();
+  let { deviceToken } = await registerMobileDevice(owner.user, sha(owner.cookie), { installationId, platform: "ios" });
   const ctx = { params: Promise.resolve({ action: "action" }) };
   const tap = (key: string, title = "Call Anna") =>
     widgets.POST(
@@ -323,6 +324,18 @@ test("widget actions through the route: one record per tap, the device's own sco
   assert.equal(await rowCount(), before + 1);
   assert.equal((await tap(key, "Other title")).status, 422);
   assert.ok((await one<{ scope: string }>("SELECT scope FROM idempotency_keys WHERE key=?", key))!.scope.startsWith("d:"));
+  // The app was started again meanwhile (a new entry with a new token): what
+  // it sends once more is still known.
+  const old = deviceToken;
+  ({ deviceToken } = await registerMobileDevice(owner.user, sha(owner.cookie), { installationId, platform: "ios" }));
+  assert.notEqual(deviceToken, old);
+  const again = await tap(key);
+  assert.equal(again.headers.get("Idempotent-Replayed"), "true");
+  assert.equal(await rowCount(), before + 1);
+  // Another app of the same person is not meant by it.
+  ({ deviceToken } = await registerMobileDevice(owner.user, sha(owner.cookie), { installationId: randomUUID(), platform: "ios" }));
+  assert.equal((await tap(key)).headers.get("Idempotent-Replayed"), null);
+  assert.equal(await rowCount(), before + 2);
   // The data refresh only reads: no key is kept.
   const dataKey = randomUUID();
   await widgets.POST(

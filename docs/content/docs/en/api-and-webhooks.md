@@ -13,7 +13,7 @@ With personal API tokens, scripts, n8n or Home Assistant access Flowplan; webhoo
 Under **Settings → API & AI assistants** you create tokens: with a name, **Read only**, **Read and write** or **Browser extension only**, **Valid** without limit or for 30 days, 90 days or 1 year {since=0.18.0}. The token is shown only once, later just its beginning. A **Read only** token cannot write, restore backups or upload files.
 
 - **Browser extension only:** for the [browser extension](/browser-extension). The token only reaches /api/clipper/targets and /api/clipper/save; everywhere else it counts as no token.
-- **Marketplace check:** a tick when you create the token, off by default (not for **Browser extension only** tokens). The token then reaches the [import check](/marketplace#checking-an-import) of marketplace packages (`POST /api/marketplace/check`) – also as a **Read only** token, because the check keeps nothing. The permission never allows a real import; that still needs a **Read and write** token. Without the permission `/api/marketplace/check` answers 403.
+- **Marketplace check:** a tick when you create the token, off by default (not for **Browser extension only** tokens). The token then reaches the [import check](/marketplace#checking-an-import) of marketplace packages (`POST /api/marketplace/check`) – also as a **Read only** token, because the check keeps nothing. It never allows a real import, which needs a **Read and write** token. Without the permission `/api/marketplace/check` answers 403.
 
 {since=0.17.1} ChatGPT [connects by signing in](/mcp#connect-by-signing-in).
 
@@ -33,7 +33,7 @@ curl -X POST https://flowplan.example.com/api/command \
   -d '{"action":"row.create","pageId":"<database ID>","cells":{"title":"From Home Assistant"}}'
 ```
 
-**Markdown export** also works with a read token, since it only reads – e.g. for a cron job that pushes the export into a Git repository (or let Flowplan do it, see [Markdown export and Git](/markdown-git-export)):
+**Markdown export** also works with a read token, e.g. for a cron job that pushes the export into a Git repository (or let Flowplan do it, see [Markdown export and Git](/markdown-git-export)):
 
 ```bash
 curl -sf -X POST https://flowplan.example.com/api/markdown-export \
@@ -45,7 +45,7 @@ Instead of `pageId`, `spaceId` exports a whole [space](/export#export-a-whole-sp
 
 **Block links:** `GET /api/pages/{pageId}/blocks/{blockId}` returns the title and the start of a block's text (with `?row=` for records), `GET /api/blocks?workspace=…&q=…` searches headings and blocks, and the `block.ids` action gives the blocks of an older document their ids.
 
-{since=0.14.1} **Large databases:** `GET /api/pages/{pageId}?rows=slim` sends a database's records without what each one repeats or leaves empty (no `page_id`, no empty texts, `access` only when not `inherit` …), plus `rowsCursor`; with `&rowsSince=<cursor>` the answer has only what changed since (`rowsDelta`: changed records and the IDs of removed ones), or all records again when the cursor is too old. `GET /api/pages/{pageId}/rows?view=…&offset=…&limit=…` gives a view's records in windows, with its filters, sorts and search `q` applied on the server; `select=ids`, `all=1` and `format=csv` cover every record. Without `rows`, `GET /api/pages/{pageId}` keeps its full shape.
+{since=0.14.1} **Large databases:** `GET /api/pages/{pageId}?rows=slim` sends a database's records without what each one repeats or leaves empty (no `page_id`, no empty texts, `access` only when not `inherit` …), plus `rowsCursor`; with `&rowsSince=<cursor>` the answer has only what changed since (`rowsDelta`: changed records and the IDs of removed ones), or all records again when the cursor is too old. `GET /api/pages/{pageId}/rows?view=…&offset=…&limit=…` gives a view's records in windows, with its filters, sorts and search `q` applied on the server; `select=ids`, `all=1` and `format=csv` cover every record. With `all=1&limit=…` (up to 10,000) all records come in parts; each answer but the last has `next`, which goes into the following request as `after` {since=0.18.0}. Without `rows`, `GET /api/pages/{pageId}` keeps its full shape.
 
 Tokens never get administrator rights and cannot create further tokens. You can revoke them at any time in the same list; blocked accounts lose their tokens automatically.
 
@@ -53,7 +53,7 @@ To connect Claude, ChatGPT or other AI assistants, use the [MCP server](/mcp) wi
 
 ## Idempotency-Key: retries without doubles
 
-A request can fail without an answer – the connection drops, a proxy times out – although Flowplan already applied it. So that a script can simply try again, every changing request takes the header `Idempotency-Key`: one key per logical action (e.g. a UUID v4, 8–128 characters of `A–Z a–z 0–9 _ -`), sent again **unchanged** with every retry of that action.
+A request can fail without an answer (connection lost, proxy timeout) although Flowplan applied it. So that a script can try again, every changing request takes the header `Idempotency-Key`: one key per logical action (e.g. a UUID v4, 8–128 characters of `A–Z a–z 0–9 _ -`), sent **unchanged** with every retry.
 
 ```bash
 KEY=$(uuidgen)
@@ -64,16 +64,16 @@ curl -X POST https://flowplan.example.com/api/command \
 # The same request with the same key again: no second comment.
 ```
 
-- **First request:** applied; the key is stored with the answer. For `POST /api/command` this happens in the same transaction as the change – either both or neither.
+- **First request:** applied; the key is stored with the answer. For `POST /api/command` this happens in the same transaction as the change.
 - **Same key, same request** (method, path and body): the stored answer with the same status, marked with `Idempotent-Replayed: true`. Nothing is applied again.
 - **Same key, different request:** `422` (`code: idempotency_key_reused`).
 - **First request still running:** `409` with `Retry-After` (`code: idempotency_in_progress`) – wait and send again with the same key.
-- **Answers with secrets** (a new API token, a feed address, an access password) and answers larger than 64 KB are not stored: a repeat gets `409` (`code: idempotency_already_applied`) instead of the secret a second time.
+- **Answers with secrets** (a new API token, a feed address, an access password) and answers larger than 64 KB are not stored: a repeat gets `409` (`code: idempotency_already_applied`).
 - An invalid key gives `400` (`code: idempotency_key_invalid`). A failed request (4xx, 5xx) keeps no key – after fixing the cause it can be sent again with the same key.
 
-Keys belong to whoever sends them: to the person for the web app, to the API token, or to the app installation (widgets, Shortcuts, share sheet). The same key of another token or person is a different key. Keys expire after 24 hours. Requests without the header work as before.
+Keys belong to whoever sends them: to the person for the web app, to the API token, or to the app installation (widgets, Shortcuts, share sheet). The same key of another sender is a different key. Keys expire after 24 hours. Requests without the header work as before.
 
-The header is accepted by `POST /api/command`, uploads (`/api/upload`), imports, webhooks, time reports, issue sync, the browser extension's `/api/clipper/save` and the actions of the mobile apps; the [OpenAPI document](/openapi) marks these operations (`x-idempotent`). The web app, the mobile apps (widgets, Shortcuts, share sheet, notification buttons, changes queued offline) and the generated SDKs send a key with every change on their own and keep it when they retry – a double click, a tap with a weak signal or a reconnect never applies a change twice.
+The header is accepted by `POST /api/command`, uploads (`/api/upload`), imports, webhooks, time reports, issue sync, the browser extension's `/api/clipper/save` and the actions of the mobile apps; the [OpenAPI document](/openapi) marks these operations (`x-idempotent`). The web app, the mobile apps (widgets, Shortcuts, share sheet, notification buttons, changes queued offline) and the generated SDKs send a key with every change on their own and keep it when they retry: a double click, a weak signal or a reconnect never applies a change twice.
 
 ## Importing tickets from other tools {since=0.16.0}
 
@@ -114,7 +114,7 @@ Mapping another tool's export: subject → the title, `status` → the Status pr
 
 ## Webhooks
 
-Webhooks have their own section: **Settings → Webhooks** (group “Connections”, owners only). Owners of a workspace create webhooks there with **Create webhook**: an address, events and optionally a single database. The list shows each webhook with its format, last delivery and events. Every webhook has a page of its own (`/#settings/webhooks/<id>`) with the cards **Target** (format, address, database, credentials for Slack/Matrix), **Events** (one switch per event), **Message** (chat formats only), **Preview** and – for an existing webhook – **Delivery** with **Send test message**; **Save changes** saves it, and it is deleted in the **Danger zone** with **Delete webhook …**. The secret key appears once above the list after creating.
+Workspace owners (only they) create webhooks under **Settings → Webhooks** (group “Connections”) with **Create webhook**: an address, events and optionally a single database. Every webhook has a page of its own (`/#settings/webhooks/<id>`) with the cards **Target** (format, address, database, credentials for Slack/Matrix), **Events** (one switch per event), **Message** (chat formats only), **Preview** and – for an existing webhook – **Delivery** with **Send test message**; **Save changes** saves it, **Delete webhook …** in the **Danger zone** deletes it. The secret key appears once above the list after creating.
 
 Stored credentials (the token for Slack or Matrix) never go to a new address: if you change the address or the format of a webhook with a token, enter the token again, otherwise it isn't saved.
 
@@ -148,7 +148,7 @@ The test message from the settings arrives with the event `test`.
 
 ### Check the signature
 
-The header `X-Flowplan-Signature: sha256=<hex>` is the HMAC-SHA256 signature of the body with the secret key that is shown once when the webhook is created:
+The header `X-Flowplan-Signature: sha256=<hex>` is the HMAC-SHA256 signature of the body with the webhook's secret key:
 
 ```js
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -159,9 +159,9 @@ const valid = timingSafeEqual(Buffer.from(expected), Buffer.from(req.headers["x-
 ### Delivery
 
 - Answers with status 2xx count as delivered; otherwise Flowplan retries up to six times with growing intervals.
-- The list under **Settings → Webhooks** shows each webhook's format, last delivery or last error and its events.
+- The list under **Settings → Webhooks** shows each webhook's format, events, last delivery and the last error with its time.
 - Only public HTTPS addresses are allowed. For services in the same network (Home Assistant, n8n) the administrators set `FLOWPLAN_WEBHOOK_ALLOW_PRIVATE=true`.
-- **Send test message** in the list or on the webhook's page (card **Delivery**) sends a sample message right away and shows the result; it is not retried. Below the last delivery the list also shows the last error and when it happened.
+- **Send test message** in the list or on the webhook's page (card **Delivery**) sends a sample message right away and shows the result; it is not retried.
 
 ### Create webhooks via the API
 
@@ -210,7 +210,7 @@ sig = hmac.new(secret.encode(), f"{ts}.{body}".encode(), hashlib.sha256).hexdige
 urllib.request.urlopen(urllib.request.Request(url, body.encode(), {"Content-Type": "application/json", "X-Flowplan-Timestamp": ts, "X-Flowplan-Signature": "sha256=" + sig}))
 ```
 
-For services that cannot sign there is the deliberately chosen **Token only** mode (at most 10 calls a minute). A workflow's HTTP node sends an outgoing `Idempotency-Key: <run>:<node>:<iteration>`, so retries do not act twice at the receiver.
+For services that cannot sign there is the **Token only** mode (at most 10 calls a minute). A workflow's HTTP node sends an outgoing `Idempotency-Key: <run>:<node>:<iteration>`, so retries do not act twice at the receiver.
 
 ## Incoming chat webhooks {since=0.15.0}
 
