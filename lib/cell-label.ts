@@ -142,9 +142,16 @@ export function linkedTitle(target: { cells: Record<string, unknown> }, database
   const first = fields?.[0];
   const value = first ? target.cells[first.id] : undefined;
   if (!first || value === undefined || value === null) return cellText(target.cells.title);
-  // Titled by a linked record, and so on (also in a circle).
-  return AS_WRITTEN.has(first.type) || depth > 5 ? cellText(value) : labelOf(first, value, { ...ctx, fields }, depth + 1);
+  // Titled by a linked record, and so on (also in a circle: no name).
+  return AS_WRITTEN.has(first.type) ? cellText(value) : depth > 5 ? "" : labelOf(first, value, { ...ctx, fields }, depth + 1);
 }
+// What linkedTitle() needs for the records of a database read as a page
+// (GET /api/pages/{id}), also for those titled by a linked record.
+export type DatabasePage = { database: { fields: Field[] }; rows: { id: string; cells: Record<string, unknown>; role?: string }[]; related?: CellLabelContext["related"]; relatedSchemas?: CellLabelContext["schemas"] };
+export const pageTitles = (databaseId: string, data: DatabasePage): Pick<CellLabelContext, "related" | "schemas"> => ({
+  related: { ...data.related, [databaseId]: data.rows },
+  schemas: { ...data.relatedSchemas, [databaseId]: data.database.fields },
+});
 function labelOf(field: Field, value: unknown, ctx: CellLabelContext, depth: number): string {
   const t = ctx.t || ((_de: string, en: string) => en);
   if (isEmptyValue(value, field.type)) return "";

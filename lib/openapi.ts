@@ -1519,9 +1519,14 @@ export const commandActions: ActionDoc[] = [
     action: "property.target",
     summary: "What a relation of a page can point to",
     description:
-      "The records of a database you may read, with icon and title, and its properties you see: for choosing the values of a page's relation and the property of a rollup over it. Changes nothing.",
+      "The records of a database you may read, with icon and title, and its properties you see: for choosing the values of a page's relation and the property of a rollup over it. `related` and `relatedSchemas` (by database) name records titled by a linked record: those linked records with their titles, as far as you may read them. Changes nothing.",
     input: z.object({ action: z.literal("property.target"), workspaceId: uuid, databaseId: uuid }),
-    result: z.object({ fields: z.array(z.object({}).passthrough()), rows: z.array(z.object({ id: uuid }).passthrough()) }),
+    result: z.object({
+      fields: z.array(z.object({}).passthrough()),
+      rows: z.array(z.object({ id: uuid }).passthrough()),
+      related: z.record(uuid, z.array(z.object({ id: uuid }).passthrough())),
+      relatedSchemas: z.record(uuid, z.array(z.object({}).passthrough())),
+    }),
   },
   {
     action: "tag.scope",

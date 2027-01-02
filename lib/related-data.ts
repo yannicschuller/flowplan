@@ -141,10 +141,17 @@ export async function relatedForRows(
     return { fields: schema.fields, rows: ids ? ids.flatMap((id) => store.rows.get(id) ?? []) : [...store.rows.values()] };
   }
   const linkedBy = (field: Field, of: readonly Some[]) => of.flatMap((r) => (Array.isArray(r.cells[field.id]) ? (r.cells[field.id] as string[]) : []));
+  // Records for their names: one titled by a linked record needs that one, and
+  // so on (also in a circle, lib/cell-label.ts linkedTitle).
+  async function loadNamed(databaseId: string, ids: readonly string[], depth = 0) {
+    const linked = await load(databaseId, ids);
+    const title = linked?.fields[0];
+    if (linked && title?.type === "relation" && title.relationPage && depth < 5) await loadNamed(title.relationPage, linkedBy(title, linked.rows), depth + 1);
+  }
   const computes = computesAll(fields, only);
   for (const field of fields)
     if ((field.type === "rollup" || field.type === "progress") && (computes || only!.has(field.id))) work.push({ databaseId: root.id, fields, field, rows });
-  for (const field of named) if (field.type === "relation" && field.relationPage) await load(field.relationPage, linkedBy(field, rows));
+  for (const field of named) if (field.type === "relation" && field.relationPage) await loadNamed(field.relationPage, linkedBy(field, rows));
   // Each property of a record once: rollups may lead back in a circle.
   const done = new Set<string>();
   while (work.length) {
@@ -166,7 +173,7 @@ export async function relatedForRows(
       if (linked && target) work.push({ databaseId: relation.relationPage, fields: linked.fields, field: target, rows: linked.rows });
       // The records a listed relation points to, for their names (#1945).
       if (linked && target?.type === "relation" && target.relationPage && listsValues(field))
-        await load(target.relationPage, linkedBy(target, linked.rows));
+        await loadNamed(target.relationPage, linkedBy(target, linked.rows));
     }
   }
   const related: Record<string, Row[]> = {};
@@ -178,7 +185,8 @@ export async function relatedForRows(
 // through relations, all their cells and their legacy text. The view needs
 // of a related database its records (the relation picker offers all of
 // them), their titles and icons (chips, filters, groups, charts: the
-// property "title" and the first one), and the properties its rollups read
+// property "title" and the first one; of a title that is a relation, the
+// records of that database as well), and the properties its rollups read
 // – followed through formulas and rollups of the related database, as
 // lib/database.ts computedCells() does, into further databases only where a
 // rollup leads there. The root database's own records come separately
@@ -210,8 +218,9 @@ export async function relatedForView(
   relatedSchemas[root.id] = own.fields;
   // The cells needed per related database ('' for none: the records only).
   const needs = new Map<string, Set<string> | typeof ALL>();
-  // `shown`: a rollup lists the property's values, so those of a relation
-  // need the names of the records it points to (#1945).
+  // `shown`: the property's values are listed (by a rollup, #1945) or name
+  // the record ("title"), so those of a relation need the names of the records
+  // it points to.
   const work: [databaseId: string, wanted: string | typeof ALL, shown?: boolean][] = [];
   const named = new Set<string>();
   // A property of a database and what it reads in turn.
@@ -236,7 +245,7 @@ export async function relatedForView(
   const computes = computesAll(ownFields, asked);
   for (const field of ownFields) {
     if (field.type === "relation" && field.relationPage && (!asked || asked.has(field.id))) {
-      work.push([field.relationPage, "title"]);
+      work.push([field.relationPage, "title", true]);
       if (field.relationPage === root.id) ownRows = true;
     }
     if (field.type === "rollup" && (computes || asked?.has(field.id))) expand(ownFields, root.id, field);
@@ -247,8 +256,8 @@ export async function relatedForView(
     if (!schema) continue;
     if (shown && !named.has(`${databaseId}:${String(wanted)}`)) {
       named.add(`${databaseId}:${String(wanted)}`);
-      const field = schema.fields.find((f) => f.id === wanted);
-      if (field?.type === "relation" && field.relationPage) work.push([field.relationPage, "title"]);
+      const field = wanted === "title" ? schema.fields[0] : schema.fields.find((f) => f.id === wanted);
+      if (field?.type === "relation" && field.relationPage) work.push([field.relationPage, "title", true]);
       if (field?.type === "relation" && field.relationPage === root.id) ownRows = true;
     }
     // The root's records are sent whole.

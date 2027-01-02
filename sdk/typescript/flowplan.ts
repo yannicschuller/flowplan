@@ -3547,7 +3547,7 @@ export type CommandPropertySaveResult = {
   id: string;
 };
 
-/** What a relation of a page can point to. The records of a database you may read, with icon and title, and its properties you see: for choosing the values of a page's relation and the property of a rollup over it. Changes nothing. */
+/** What a relation of a page can point to. The records of a database you may read, with icon and title, and its properties you see: for choosing the values of a page's relation and the property of a rollup over it. `related` and `relatedSchemas` (by database) name records titled by a linked record: those linked records with their titles, as far as you may read them. Changes nothing. */
 export type CommandPropertyTarget = {
   action: "property.target";
   workspaceId: string;
@@ -3562,6 +3562,13 @@ export type CommandPropertyTargetResult = {
     id: string;
     [key: string]: unknown;
   }[];
+  related: Record<string, {
+    id: string;
+    [key: string]: unknown;
+  }[]>;
+  relatedSchemas: Record<string, {
+    [key: string]: unknown;
+  }[]>;
 };
 
 /** Change the scope of a tag (whole workspace or one space). Workspace owners. `spaceId: null` makes a space's tag one of the whole workspace (same-named tags of other spaces are refused with 409 unless `mergeSameName` folds them into it). A space's id limits it to that space: pages and database records outside it that carry the tag are refused with 409 (`resolve: "block"`, the default), get a tag of the same name in their own space (`resolve: "copy"`) or lose it (`resolve: "remove"`). See where it is used first with meta.usage. property.scope {workspaceId, propertyId, spaceId, resolve?, mergeSameName?} does the same for page properties (merging needs the same type). */
