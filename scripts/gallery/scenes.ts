@@ -5163,7 +5163,7 @@ const pages: Scene[] = [
     id: "admin-backup-running",
     group: "Admin",
     title: "Backups – a run going on",
-    covers: ["components/settings/admin/backup-run.tsx", "components/settings/admin/storage.tsx"],
+    covers: ["components/settings/admin/backup-run.tsx", "components/settings/admin/storage.tsx", "app/backup-restore.css"],
     steps: async (page, ctx) => {
       await page.route("**/api/admin/backups?job=1", async (route) => {
         const response = await route.fetch();
@@ -7639,7 +7639,7 @@ const databaseScenes: Scene[] = [
     id: "contacts-carddav",
     group: "Databases",
     title: "Contacts: subscribe as address book (CardDAV)",
-    covers: ["components/contacts.tsx"],
+    covers: ["components/contacts.tsx", "app/contacts.css"],
     steps: async (page, ctx) => {
       const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Address book" });
       await ctx.open(`#page=${id}`);

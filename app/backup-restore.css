@@ -381,6 +381,9 @@
     padding: 8px 0;
     border-bottom: 1px solid var(--border);
   }
+  .backup-table tr:last-child {
+    border-bottom: 0;
+  }
   .backup-table td {
     border: 0;
     padding: 0;

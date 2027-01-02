@@ -563,3 +563,11 @@
   font-size: var(--text-md);
   cursor: pointer;
 }
+@media (max-width: 767.98px), (pointer: coarse) {
+  .carddav-property-list {
+    row-gap: 0;
+  }
+  .caldav-sync label.carddav-property {
+    min-height: var(--control-touch);
+  }
+}

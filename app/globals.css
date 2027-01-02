@@ -47628,6 +47628,11 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .home-widget.card .home-widget-head h2 svg {
   color: var(--secondary);
 }
+/* A button in the heading ("New page") does not make it higher than the
+   headings of the cards beside it. */
+.home-widget.card .home-widget-head > .text-button:not(.home-more) {
+  margin-block: -5px;
+}
 .home-widget-head .home-more {
   margin-left: auto;
 }
