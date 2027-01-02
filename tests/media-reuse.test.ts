@@ -15,7 +15,7 @@ import type { Identity } from "../lib/types";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-media-reuse-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
-const { all, one, run, id } = await import("../lib/db");
+const { all, one, run, id, transaction } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { mediaLibrary } = await import("../lib/media-library");
@@ -349,6 +349,58 @@ test("media.toRecord and media.toPage use the existing file", async () => {
   assert.equal(await pageUsesFile(wid, target, fid), true);
   // Not into a page the person may only read.
   await assert.rejects(command(viewer, { action: "media.toPage", fileId: fid, pageId: target }));
+});
+
+test("a Files property takes a reused file, keeps it when it changes, and the record takes it along", async () => {
+  const { transferRows } = await import("../lib/row-transfer");
+  const { recordToPage } = await import("../lib/record-to-page");
+  const database = async (title: string) => {
+    const pid = await page(title, team, "database");
+    const { version } = (await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", pid))!;
+    await command(owner, {
+      action: "database.update",
+      pageId: pid,
+      version,
+      fields: [
+        { id: "title", name: "Name", type: "text" },
+        { id: "media", name: "Anhänge", type: "files" },
+      ],
+      views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
+    });
+    return pid;
+  };
+  const mediaOf = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells).media as string[];
+  const first = await database("Angebote");
+  const second = await database("Aufträge");
+  const made = await upload(owner, first, "foto.png", "same photo");
+  const again = await upload(owner, second, "foto.png", "same photo");
+  assert.equal(again.id, made.id);
+  // The same file uploaded to a second database, first alone, then with another.
+  const { id: row } = (await command(owner, { action: "row.create", pageId: second, cells: { title: "Auftrag" } })) as { id: string };
+  const save = async (media: string[]) => {
+    const { version } = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row))!;
+    await command(owner, { action: "row.update", pageId: second, rowId: row, version, cells: { media } });
+  };
+  await save([again.url]);
+  const plan = await upload(owner, second, "plan.txt", "a plan");
+  await save([again.url, plan.url]);
+  assert.deepEqual(await mediaOf(row), [again.url, plan.url]);
+  // A file of a page that never linked it stays refused.
+  const elsewhere = await upload(owner, first, "fremd.txt", "not linked");
+  await assert.rejects(save([elsewhere.url]), /gehört nicht zu dieser Datenbank/);
+
+  // Copied to another database: files of its own there.
+  const third = await database("Ablage");
+  await transferRows(owner, second, { rowIds: [row], targetPageId: third, mode: "copy" });
+  const copied = (await one<{ id: string }>("SELECT id FROM rows WHERE page_id=?", third))!;
+  const copies = await mediaOf(copied.id);
+  assert.equal(copies.length, 2);
+  for (const url of copies) assert.equal((await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", url.split("/").pop()!))?.page_id, third);
+
+  // Turned into a page: the same.
+  await transaction(() => recordToPage(owner, second, row, { spaceId: team, parentId: null, keepProperties: true }), owner);
+  const turned = await all<{ name: string }>("SELECT f.name FROM files f JOIN pages p ON p.id=f.page_id WHERE p.title='Auftrag' ORDER BY f.name");
+  assert.deepEqual(turned.map((f) => f.name), ["foto.png", "plan.txt"]);
 });
 
 test("a reused file shows on links and publications of the page that shows it, and nowhere else", async () => {
