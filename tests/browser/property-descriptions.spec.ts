@@ -38,10 +38,12 @@ test("a description shows at the name of a property and of a view", async ({ pag
   const tip = page.locator(".description-tip");
   if (phone) {
     await page.goto(`/#page=${id}&row=${row}`);
-    await page.getByRole("button", { name: "Notizen", exact: true }).tap();
+    // In the record: a page of that name may stand in the sidebar.
+    const name = page.locator(".record-dialog-phone").getByRole("button", { name: "Notizen", exact: true });
+    await name.tap();
     await expect(tip).toContainText("Was beim Update zu tun ist");
     // The next tap closes it.
-    await page.getByRole("button", { name: "Notizen", exact: true }).dispatchEvent("pointerdown", { bubbles: true });
+    await name.dispatchEvent("pointerdown", { bubbles: true });
     await expect(tip).toHaveCount(0);
     return;
   }
