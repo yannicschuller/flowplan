@@ -7,6 +7,10 @@ import { pageErrors } from "./engines";
 // the search over them – never an unpublished page –, the drawer on
 // phones, the publisher's switch, and a whole space published from its
 // menu (lib/space-publication.ts).
+// An answer made up by the test (page.route) has to reach the page: in Safari
+// the service worker asks itself, past it.
+test.use({ serviceWorkers: "block" });
+
 async function setup(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });

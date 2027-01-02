@@ -105,7 +105,19 @@ export function FocusBar({
         </span>
       )}
       {goal > 0 && progress >= 1 && <span className="focus-done">{t("Ziel erreicht 🎉", "Goal reached 🎉")}</span>}
-      <button type="button" className="icon-button" aria-label={t("Fokusmodus beenden", "Exit focus mode")} onClick={() => (keepPlace(), onClose())}>
+      {/* The press itself must not take the focus from the text: with an
+          on-screen keyboard the bar then drops to the window's end, away from
+          under a mouse or trackpad, and the click went nowhere. */}
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={t("Fokusmodus beenden", "Exit focus mode")}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
+          onClose();
+        }}
+      >
         <X size={16} />
       </button>
     </div>

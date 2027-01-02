@@ -61,7 +61,8 @@ test("a click on a sheet's picture opens or selects the sheet", async ({ page },
 
   const controls = page.getByRole("toolbar", { name: "Notizbuch" });
   const strip = page.getByRole("navigation", { name: "Blattübersicht" });
-  if (!(await strip.isVisible())) await controls.getByRole("button", { name: "Blattübersicht" }).click();
+  // It opens by itself in a window this wide, a moment after the sheets.
+  await expect(strip).toBeVisible();
   // Held a moment, as a hand does.
   const picture = { position: { x: 50, y: 50 }, delay: 80 };
   await strip.locator(".notebook-thumb").nth(1).click(picture);

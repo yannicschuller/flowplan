@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Schnellsuche in Firefox: Buchstaben, die aus mehreren Tasten entstehen, gehen nicht mehr verloren, zum Beispiel ein „é“ über die Akzenttaste sowie Chinesisch, Japanisch und Koreanisch.",
+  "en": "Quick search in Firefox: letters that take several keys are no longer lost, for example an “é” typed with the accent key, or Chinese, Japanese and Korean.",
+  "fr": "Recherche rapide dans Firefox : les lettres composées de plusieurs touches ne se perdent plus, par exemple un « é » saisi avec la touche d’accent, ou le chinois, le japonais et le coréen.",
+  "zh": "Firefox 中的快速搜索：需要多次按键才能输入的字符不再丢失，例如用重音键输入的“é”，以及中文、日文和韩文。",
+  "issues": [
+    2154
+  ]
+}

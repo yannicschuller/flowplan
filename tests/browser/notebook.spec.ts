@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { pageErrors, penStroke } from "./engines";
+import { pageErrors, penStroke, touchDrag } from "./engines";
 import { fakeIosKeyboard, keyboard } from "./ios-keyboard";
 import { keepInstanceAi } from "./instance-ai";
 import { readFileSync } from "node:fs";
@@ -77,7 +77,8 @@ test("notebook: add and reorder sheets, write with the pen, reload, change paper
 
   // Back to the first through the overview, then write on it with the pen; it saves itself.
   const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
-  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Blattübersicht" }).click();
+  // It opens by itself in a window this wide, a moment after the sheets.
+  await expect(thumbs).toBeVisible();
   await thumbs.getByRole("button", { name: "Blatt 1", exact: true }).click();
   await expect(controls.getByText("Blatt 1 von 2")).toBeVisible();
   const box = (await sheet(page, 0).boundingBox())!;
@@ -135,13 +136,50 @@ test("notebook: add and reorder sheets, write with the pen, reload, change paper
   expect(errors).toEqual([]);
 });
 
+// Dropped right after the only move over the sheet, before the line that marks
+// the place is drawn: the sheet stayed where it was.
+test("a sheet dragged quickly in the strip lands where it was let go", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The strip beside the sheets is the desktop's.");
+  const errors = pageErrors(page);
+  const { create, command } = await setup(page);
+  const id = await create(`Flott ${Date.now()}`, "notebook");
+  await command({ action: "notebook.sheet.add", pageId: id });
+  await openNotebook(page, id, 2);
+  const order = async () => (await (await page.request.get(`/api/pages/${id}`)).json()).notebook.sheets.map((s: { id: string }) => s.id);
+  const [first, second] = await order();
+  const thumbs = page.getByRole("navigation", { name: "Blattübersicht" }).locator(".notebook-thumb");
+  await expect(thumbs).toHaveCount(2);
+  const drop = (from: number, to: number, share: number) =>
+    thumbs.evaluateAll(
+      async (all, { from, to, share }) => {
+        const dataTransfer = new DataTransfer();
+        const box = all[to].getBoundingClientRect();
+        const say = (el: Element, type: string) =>
+          el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientX: box.x + 40, clientY: box.y + box.height * share }));
+        say(all[from], "dragstart");
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        say(all[to], "dragover");
+        say(all[to], "drop");
+        say(all[from], "dragend");
+      },
+      { from, to, share },
+    );
+  await drop(0, 1, 0.8);
+  await expect.poll(order).toEqual([second, first]);
+  // Into the upper half: before it, so here back to the beginning.
+  await expect(thumbs.first()).not.toHaveClass(/is-dragging/);
+  await drop(1, 0, 0.2);
+  await expect.poll(order).toEqual([first, second]);
+  expect(errors).toEqual([]);
+});
+
 test("the notebook's menus by keyboard: arrows, Escape, and the ink tools keep still", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Keys on the desktop layout.");
   const { create } = await setup(page);
   const tools = await openNotebook(page, await create(`Heft Tasten ${Date.now()}`, "notebook"));
   const controls = page.getByRole("toolbar", { name: "Notizbuch" });
   const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
-  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Blattübersicht" }).click();
+  await expect(thumbs).toBeVisible();
   for (const button of [controls.getByRole("button", { name: "Weitere Aktionen" }), thumbs.getByRole("button", { name: "Aktionen für Blatt 1" })]) {
     await button.focus();
     await page.keyboard.press("Enter");
@@ -167,7 +205,7 @@ test("a sheet's menu: about eight entries, the rarer ones under \"Mehr\", deleti
   await command({ action: "notebook.sheet.add", pageId: id, count: 1 });
   await openNotebook(page, id, 2);
   const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
-  if (!(await thumbs.isVisible())) await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Blattübersicht" }).click();
+  await expect(thumbs).toBeVisible();
   const button = thumbs.getByRole("button", { name: "Aktionen für Blatt 1" });
   const menu = page.getByRole("menu", { name: "Blatt 1", exact: true });
   const level = page.getByRole("menu", { name: "Mehr", exact: true });
@@ -221,7 +259,8 @@ test("a sheet's menu stays in a low window, its first and its last entry to be s
   await openNotebook(page, id, 8);
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
   const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
-  if (!(await thumbs.isVisible())) await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Blattübersicht" }).click();
+  // (Closed at first: the window is narrower than 1100 px.)
+  await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Blattübersicht" }).click();
   const button = thumbs.getByRole("button", { name: "Aktionen für Blatt 4" });
   const menu = page.getByRole("menu", { name: "Blatt 4", exact: true });
   for (const top of [300, 346, 380, 560]) {
@@ -262,7 +301,7 @@ test("a PDF becomes a notebook: one sheet per page, ink on top, exported again",
 
   // Write on page 2.
   const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
-  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Blattübersicht" }).click();
+  await expect(thumbs).toBeVisible();
   await thumbs.getByRole("button", { name: "Blatt 2", exact: true }).click();
   await expect(controls.getByText("Blatt 2 von 3")).toBeVisible();
   const box = (await sheet(page, 1).boundingBox())!;
@@ -504,7 +543,8 @@ test("a sheet added and one deleted elsewhere show in the open notebook; writing
   await command({ action: "notebook.sheet.delete", pageId: id, sheetId: first });
   await expect(page.locator(".notebook-sheet")).toHaveCount(1, { timeout: 30_000 });
   await expect(sheet(page, 0)).toHaveAttribute("data-sheet", created[0]);
-  await sheet(page, 0).scrollIntoViewIfNeeded();
+  // (Not scrolled into view: Firefox puts the middle of a sheet taller than
+  // the window there, and its beginning under the bars.)
   const box = (await sheet(page, 0).boundingBox())!;
   await penStroke(page, path({ x: box.x + 100, y: box.y + 150 }, { x: box.x + 300, y: box.y + 160 }));
   await expect(strokes(sheet(page, 0))).toHaveCount(1);
@@ -737,14 +777,7 @@ test("phones: a tool's panel is a sheet with the tool's name; a tap beside, back
   await expectSheet(page, panel("Stift"), "Stift");
   const handle = (await page.locator(".modal-sheet > .sheet-handle").boundingBox())!;
   const x = handle.x + handle.width / 2;
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: handle.y + 4, id: 1 }] });
-  for (let i = 1; i <= 12; i++) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: handle.y + 4 + i * 40, id: 1 }] });
-    await page.waitForTimeout(20);
-  }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await cdp.detach();
+  await touchDrag(page, { x, y: handle.y + 4 }, { x, y: handle.y + 484 });
   await expect(panel("Stift")).toHaveCount(0);
 
   // A favourite of another tool: the same sheet with that tool's name.
@@ -786,12 +819,8 @@ test("phones: a colour of one's own is picked in the pen's sheet, above the keyb
   await expect(picker).toBeInViewport({ ratio: 1 });
   // Across the colour area downwards: the colour changes, the sheet stays.
   const area = (await picker.getByRole("slider", { name: "Sättigung und Helligkeit" }).boundingBox())!;
-  const cdp = await page.context().newCDPSession(page);
   const x = area.x + area.width * 0.7;
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: area.y + 10, id: 1 }] });
-  for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: area.y + 10 + i * 12, id: 1 }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await cdp.detach();
+  await touchDrag(page, { x, y: area.y + 10 }, { x, y: area.y + 82 });
   await expect(panel.getByText("#1F1F1F")).toHaveCount(0);
   await expectSheet(page, panel, "Stift");
 
@@ -995,7 +1024,13 @@ test("page overview: bookmark, filter, select and delete with undo, contents, pr
   // Space turns the sheet, but presses a button of the bar that has the focus.
   await page.keyboard.press("Space");
   await expect(show.locator(".notebook-presentation-count")).toHaveText("3 / 6");
-  await show.getByRole("button", { name: "Vorheriges Blatt" }).focus();
+  // Brought there by the keyboard: a button that only got the focus from a
+  // script does not count as that in Firefox (:focus-visible).
+  const back = show.getByRole("button", { name: "Vorheriges Blatt" });
+  await expect(async () => {
+    await page.keyboard.press("Tab");
+    await expect(back).toBeFocused({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press("Enter");
   await expect(show.locator(".notebook-presentation-count")).toHaveText("2 / 6");
   await page.keyboard.press("Escape");
@@ -1022,10 +1057,10 @@ test("notebook: shapes snap when holding, stay editable, and the ruler straighte
   for (const p of ring.slice(1)) await page.mouse.move(p.x, p.y, { steps: 8 });
   await page.waitForTimeout(800);
   await page.mouse.up();
-  await expect(page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("status")).toHaveText("Gespeichert", { timeout: 10_000 });
-  let data = await (await page.request.get(`/api/pages/${id}`)).json();
+  // ("Gespeichert" stands there from the start: what the server has decides.)
+  const data = await (await page.request.get(`/api/pages/${id}`)).json();
   const surface = data.notebook.sheets[0].id;
-  expect(data.notebook.sheets[0].ink.pages[surface][0].shape.kind).toBe("rect");
+  await expect.poll(async () => (await (await page.request.get(`/api/pages/${id}`)).json()).notebook.sheets[0].ink?.pages?.[surface]?.[0]?.shape?.kind, { timeout: 10_000 }).toBe("rect");
   // The lasso picks it with a tap; the bar fills it.
   await tools.getByRole("radio", { name: "Lasso" }).click();
   await page.mouse.click(box.x + 190, box.y + 102);
