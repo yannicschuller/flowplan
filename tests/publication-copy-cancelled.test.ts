@@ -71,10 +71,15 @@ test("sent again while the cancelled copy is still being made, it is copied", as
   const first = command(copy, left.signal, key);
   setTimeout(() => left.abort());
   const second = command(copy, new AbortController().signal, key);
-  assert.equal((await first).status, 499);
+  const cancelled = await first;
   const stays = await second;
   assert.equal(stays.status, 200);
-  assert.ok((await pages()).includes((await stays.json()).id));
+  const copied = (await stays.json()).id;
+  assert.ok((await pages()).includes(copied));
+  // On PostgreSQL the second may reserve the key before the first: then the
+  // first has nothing of its own, its answer names the second's copy.
+  if (cancelled.headers.get("idempotent-replayed") === "true") assert.equal((await cancelled.json()).id, copied);
+  else assert.equal(cancelled.status, 499);
   assert.equal((await pages()).length, before + 1);
   // Without a key as well, nothing stays.
   const gone = new AbortController();
