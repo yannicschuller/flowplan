@@ -660,6 +660,11 @@ export type Field = {
       type?: string;
     })[];
   };
+  /** Since 0.18.0, relations: the order in which the app shows the linked database's records in the picker and in cells, by one of its properties (`field`). Display only: the value keeps the order in which the records were linked. Left out without an error where the property does not exist or is hidden from you. */
+  pickerSort?: {
+    field: string;
+    direction: "asc" | "desc";
+  };
   /** Since 0.18.0, relations: also list the linked records below the record's sub-pages */
   showWithSubPages?: boolean;
   relationField?: string;
@@ -5391,6 +5396,11 @@ export type CommandDatabaseUpdate = {
         /** The property's type when the condition was set; written by the server. */
         type?: string;
       })[];
+    };
+    /** Since 0.18.0, relations: the order in which the app shows the linked database's records in the picker and in cells, by one of its properties (`field`). Display only: the value keeps the order in which the records were linked. Left out without an error where the property does not exist or is hidden from you. */
+    pickerSort?: {
+      field: string;
+      direction: "asc" | "desc";
     };
     /** Since 0.18.0, relations: also list the linked records below the record's sub-pages */
     showWithSubPages?: boolean;

@@ -221,6 +221,9 @@ export type Field = {
   // – the conditions its picker opens with, on properties of the linked
   // database.
   pickerFilter?: import("./relation-default-filter").PickerFilter;
+  // "relation": "Reihenfolge" (#2137, lib/relation-sort.ts) – how its picker
+  // and its cells show the linked database's records.
+  pickerSort?: import("./relation-sort").PickerSort;
   // "relation": "Bei den Unterseiten zeigen" (#2013, lib/linked-sub-pages.ts)
   // – its records also show below the sub-pages of the record.
   showWithSubPages?: boolean;

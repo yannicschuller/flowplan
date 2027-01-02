@@ -391,3 +391,47 @@ test("the picker opens with the filter set on the property", async ({ page }, in
   expect(errors).toEqual([]);
   for (const id of [orders, customers]) await command({ action: "page.delete", pageId: id });
 });
+
+// #2137: the order kept in the relation's settings, for the picker and the cell.
+test("the picker and the cell follow the order set on the property", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { command, rows, customers, orders, order } = await setup(page, `reihenfolge${info.project.name}${Date.now()}`, [{ id: "number", name: "Nummer", type: "number" }]);
+  const made: string[] = [];
+  for (const [title, number] of [["Maerz", 3], ["Januar", 1], ["Februar", 2]] as const) made.push((await command({ action: "row.create", pageId: customers, cells: { title, number } })).id);
+  const schema = async () => (await (await page.request.get(`/api/pages/${orders}`)).json()).database;
+  const stored = async () => (await rows(orders)).find((r) => r.id === order)!;
+  await command({ action: "row.update", pageId: orders, rowId: order, version: (await stored()).version, cells: { customer: [made[0], made[1]] } });
+
+  // Phones show the table's records as cards, without the column heads.
+  if (info.project.name === "desktop") {
+    await page.goto(`/#page=${orders}`);
+    const skip = page.getByRole("button", { name: "Überspringen" });
+    if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();
+    const links = page.locator(".data-table .relation-links a");
+    await expect(links).toHaveText(["Maerz", "Januar"]);
+    await page.locator(".data-table th").getByRole("button", { name: "Kunde" }).click();
+    const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
+    await dialog.getByLabel("Reihenfolge nach").selectOption("Nummer");
+    await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(links).toHaveText(["Januar", "Maerz"]);
+  } else {
+    const { fields, views, version } = await schema();
+    await command({ action: "database.update", pageId: orders, version, views, fields: fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, pickerSort: { field: "number", direction: "asc" } } : f)) });
+  }
+  expect((await schema()).fields.find((f: { id: string }) => f.id === "customer").pickerSort).toEqual({ field: "number", direction: "asc" });
+  await page.goto("about:blank");
+  await page.goto(`/#page=${orders}&row=${order}`);
+  const skip = page.getByRole("button", { name: "Überspringen" });
+  if (info.project.name !== "desktop" && (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false))) await skip.click();
+  await page.getByRole("dialog", { name: /^Eintrag „/ }).getByRole("button", { name: /^Kunde: .*, ändern$/ }).click();
+  const names = page.locator(".relation-picker .relation-options label").filter({ hasText: /^(Januar|Februar|Maerz)$/ });
+  await expect(names).toHaveText(["Januar", "Februar", "Maerz"]);
+  // Only what is shown is sorted.
+  expect((await stored()).cells.customer).toEqual([made[0], made[1]]);
+  expect(errors).toEqual([]);
+  await page.goto("about:blank");
+  for (const id of [orders, customers]) await command({ action: "page.delete", pageId: id });
+});

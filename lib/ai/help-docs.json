@@ -17647,14 +17647,15 @@
     "– Eigenschaft hinzufügen → Relation und die Zieldatenbank wählen.",
     "– Optional in beide Richtungen: Die Zieldatenbank erhält eine Gegen-Eigenschaft, Änderungen werden auf beiden Seiten gepflegt.",
     "– In der Zelle Einträge suchen und verknüpfen; mehrere Verknüpfungen lassen sich einzeln entfernen oder gemeinsam leeren.",
-    "Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (Notizen · Bereiche). Über Bereiche hinweg folgt der Bereich (Notizen · Familie). Andere Datenbankauswahlen ebenso. {since=0.11.6}",
+    "Die Zieldatenbanken sind nach Bereichen gruppiert. Bei gleichem Titel steht die übergeordnete Seite dahinter (Notizen · Bereiche), über Bereiche hinweg der Bereich (Notizen · Familie). Andere Datenbankauswahlen ebenso. {since=0.11.6}",
     "{since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten „Beispiel-Stiftung“ in Kunden erstellen, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank; dein Eintrag bleibt offen. Nicht in Formularen, offline oder ohne Recht, dort Einträge zu erstellen.",
-    "{since=0.17.0} Filtern unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa Status: Aktiv, mit denselben Bedingungen wie die Filter einer Ansicht. Mehrere Bedingungen gelten zusammen. Schon verknüpfte Einträge, die nicht passen, stehen darunter. Der Filter gilt, bis du die Auswahl schließt; nicht in Formularen und offline.",
-    "{since=0.17.0} Soll die Auswahl schon gefiltert aufgehen, setze in den Einstellungen der Relation Filter beim Auswählen, etwa Typ: Workshop oder ein Datum in Dieser Monat. Beim Auswählen lässt er sich ändern oder entfernen. Bedingungen auf Eigenschaften, die jemand nicht sehen darf, wirken für diese Person nicht. Eine andere Zieldatenbank löscht den Filter.",
+    "{since=0.17.0} Filtern unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa Status: Aktiv, wie die Filter einer Ansicht, bis du die Auswahl schließt. Alle Bedingungen müssen passen; andere schon verknüpfte Einträge stehen darunter. Nicht in Formularen und offline.",
+    "{since=0.17.0} Filter beim Auswählen in den Einstellungen der Relation öffnet die Auswahl schon gefiltert, etwa nach Typ: Workshop oder einem Datum in Dieser Monat; beim Auswählen änderbar. Bedingungen auf verborgene Eigenschaften wirken für die betroffene Person nicht. Eine andere Zieldatenbank löscht ihn.",
+    "Die Auswahl zeigt Einträge, wie sie angelegt wurden, die Zelle, wie du sie verknüpft hast, unabhängig von Ansichten. {since=0.18.0} Reihenfolge in den Einstellungen der Relation sortiert beides nach einer Eigenschaft der Zieldatenbank, etwa Monate nach Nummer; leere Werte zuletzt.",
     "{since=0.17.1} In der Tabelle bleibt die Liste offen, bis du daneben klickst. Im geöffneten Eintrag sind Relationen Links.",
     "Datenbanksuche und Relationsfilter kennen die Namen verknüpfter Einträge.",
-    "In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst. {since=0.11.5}",
-    "Verknüpfte Einträge zeigen ihr Symbol. Ein Klick öffnet ihn als Fenster über der Tabelle. In Datenbank öffnen wechselt in die Datenbank des Eintrags."
+    "In beide Richtungen ändert jedes Verknüpfen und Lösen auch den anderen Eintrag. Dafür musst du ihn und seine Gegen-Eigenschaft bearbeiten dürfen. {since=0.11.5}",
+    "Verknüpfte Einträge zeigen ihr Symbol. Ein Klick öffnet sie als Fenster über der Tabelle, In Datenbank öffnen wechselt in ihre Datenbank."
    ]
   },
   {
@@ -17675,7 +17676,7 @@
    "heading": "KI-Eigenschaften",
    "anchor": "ki-eigenschaften",
    "paragraphs": [
-    "Ist die KI eingeschaltet, kann eine Eigenschaft ihren Wert aus einem Auftrag an die KI beziehen – etwa eine Zusammenfassung oder eine Kategorie aus anderen Eigenschaften. Alles dazu unter KI in Datenbanken."
+    "Mit eingeschalteter KI kann eine Eigenschaft ihren Wert aus einem Auftrag an die KI beziehen, etwa eine Zusammenfassung anderer Eigenschaften: KI in Datenbanken."
    ]
   },
   {
@@ -17684,7 +17685,7 @@
    "heading": "Formeln",
    "anchor": "formeln",
    "paragraphs": [
-    "Im Eigenschaftsdialog den Typ Formel wählen. Der Editor bietet 58 Funktionen mit Suche und Beispielen, Vorschläge beim Tippen und eine Live-Vorschau an einem Eintrag.",
+    "Im Eigenschaftsdialog den Typ Formel wählen. Der Editor bietet 58 Funktionen mit Suche und Beispielen, Vorschläge beim Tippen und eine Live-Vorschau.",
     "round(prop(\"Aufwand\") * prop(\"Stundensatz\"), 2)",
     "if(prop(\"Erledigt\"), \"✓\", concat(format(dateBetween(prop(\"Fällig\"), today(), \"days\")), \" Tage\"))",
     "– Bezüge mit prop(\"Name\") bleiben beim Umbenennen der Eigenschaft gültig.",
@@ -40741,11 +40742,11 @@
    "heading": "Properties in calendar events",
    "anchor": "properties-in-calendar-events",
    "paragraphs": [
-    "What events in calendar apps show besides the title – in the subscription, over CalDAV and in the calendar sync – is set under Configure view → Events in calendar apps of a calendar or timeline view:",
+    "What events show besides the title – in the subscription, over CalDAV and in the calendar sync – is set under Configure view → Events in calendar apps of a calendar or timeline view:",
     "– In the event title: pick properties, order them with the arrows or by dragging and choose a style: [POST] Title, #POST Title or Title (POST). Several values go together ([POST, Review]), empty ones are left out.",
     "– In the description: a line per property (Status: In progress), optionally the record's text (shortened; the calendar sync carries it anyway), then the link.",
-    "Everyone sees only the properties they may read. When you rename an event in the calendar, the record gets the new title without the added part; the description's lines never reach the document. When a property changes, the event is updated.",
-    "{since=0.14.2} Location and attendees apply to the calendar sync with a CalDAV calendar only: a text or URL property becomes the event's location, both ways. Add attendees is off until you switch it on; then the addresses of e-mail, person or relation properties become attendees and your calendar account the organizer – your calendar server may send them invitations. People count only if you may see members' addresses; at most 100, invalid ones skipped. Replies don't change the list; only those you remove in Flowplan leave the event."
+    "Everyone sees only the properties they may read. Renaming an event in the calendar gives the record the new title without the added part; the description's lines never reach the document. A changed property updates the event.",
+    "{since=0.14.2} Location and attendees apply to the calendar sync with a CalDAV calendar only: a text or URL property becomes the event's location, both ways. Add attendees is off until you switch it on; then the addresses of e-mail, person or relation properties become attendees and your calendar account the organizer – your calendar server may send them invitations. People count only if you may see members' addresses; at most 100, invalid ones skipped. Replies don't change the list; only removing them in Flowplan does."
    ]
   },
   {
@@ -40756,15 +40757,16 @@
    "paragraphs": [
     "– Add property → Relation and choose the target database.",
     "– Optionally in both directions: the target database gets a counterpart property, and changes are kept in sync on both sides.",
-    "– In the cell, search for records and link them; several links can be removed one by one or cleared together.",
-    "The list of target databases is grouped by space. When a title exists twice, the parent page (Notes · Areas) or, across spaces, the space (Notes · Family) follows it. {since=0.11.6}",
+    "– In the cell, search for records and link them; remove links one by one or together.",
+    "Target databases are grouped by space. After a title that exists twice stands the parent page (Notes · Areas) or, across spaces, the space (Notes · Family). {since=0.11.6}",
     "{since=0.16.0} To link a missing record, type its title and choose Create “Example Foundation” in Customers at the bottom (or press Enter when nothing matches). It is linked at once; your record stays open. Not in forms, offline, or without create rights there.",
-    "{since=0.17.0} Filter below the search narrows the list by the target database's properties until you close the picker; all conditions must match. Linked records that don't match stay below. Not in forms or offline.",
-    "{since=0.17.0} Filter when choosing in the relation's settings opens the picker already filtered, for example by Type: Workshop or a date in This month. You can change or remove it while choosing. Conditions on properties someone may not see don't apply. Another target database clears it.",
+    "{since=0.17.0} Filter below the search narrows the list by the target database's properties until you close the picker; all conditions must match. Other linked records stay below. Not in forms or offline.",
+    "{since=0.17.0} Filter when choosing in the relation's settings opens the picker already filtered, such as by Type: Workshop or a date in This month; changeable while choosing. Conditions on hidden properties don't apply. Another target database clears it.",
+    "The picker lists records as they were created, a cell as you linked them, regardless of views. {since=0.18.0} Order in the relation's settings sorts both by a property of the target database, such as months by number; empty values last.",
     "{since=0.17.1} In a table the list stays open until you click elsewhere. In an opened record relations are links.",
     "Database search and relation filters know linked records by name.",
-    "In both directions, every link and unlink also changes the record on the other side. This needs edit rights on the linked record and its counterpart property. {since=0.11.5}",
-    "Linked records show their icon. A click opens it over the table. Open in database switches to the record's own database."
+    "In both directions, every link and unlink also changes the other record. This needs edit rights on it and its counterpart property. {since=0.11.5}",
+    "Linked records show their icon. A click opens them over the table, Open in database in their own database."
    ]
   },
   {
@@ -40776,7 +40778,7 @@
     "– Create a relation first.",
     "– Add property → Rollup, then choose the relation and a property of the target database.",
     "– Choose a calculation – 22 are available, depending on the type: original values, unique values, count, empty/not empty (also as a percentage), sum, average, median, minimum, maximum, range, checked/unchecked, earliest and latest date, date range.",
-    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range take the property's currency and unit. {since=0.17.1} Values from databases someone may not read are not loaded for that person."
+    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range take the property's currency and unit. {since=0.17.1} Values from databases someone may not read are not loaded."
    ]
   },
   {
@@ -40785,7 +40787,7 @@
    "heading": "AI properties",
    "anchor": "ai-properties",
    "paragraphs": [
-    "When AI is switched on, a property can take its value from an instruction to the AI. See AI in databases."
+    "With AI on, an instruction can fill a property: AI in databases."
    ]
   },
   {

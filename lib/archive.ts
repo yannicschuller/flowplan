@@ -483,7 +483,7 @@ async function addDatabaseVersions(
     if (!stored) continue;
     const version = archivedVersion(stored);
     // Picker filters (#1709) as in the current schema: only what they see.
-    if (version.html.includes('"pickerFilter"')) {
+    if (version.html.includes('"pickerFilter"') || version.html.includes('"pickerSort"')) {
       const payload = JSON.parse(version.html) as { database?: { fields?: Field[] } };
       if (payload.database?.fields) payload.database.fields = await readablePickerFilters(user, payload.database.fields);
       version.html = JSON.stringify(payload);

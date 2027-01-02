@@ -7655,6 +7655,8 @@ const databaseScenes: Scene[] = [
     devices: ["desktop"],
     covers: [
       "components/relation-default-filter.tsx",
+      "components/relation-sort-setting.tsx",
+      "lib/relation-sort.ts",
       "components/relation-filter-bar.tsx",
       "components/database-view.tsx",
       "lib/relation-default-filter.ts",
@@ -7673,7 +7675,9 @@ const databaseScenes: Scene[] = [
       };
       await condition("Status", "Active");
       await condition("Country", "Germany");
-      await setting.scrollIntoViewIfNeeded();
+      const order = page.getByRole("group", { name: "Order", exact: true });
+      await order.getByLabel("Order by").selectOption({ label: "Country" });
+      await order.scrollIntoViewIfNeeded();
     },
   },
   // The picker of such a relation, just opened (also on phones).
@@ -7681,12 +7685,12 @@ const databaseScenes: Scene[] = [
     id: "record-relation-default-filter",
     group: "Databases",
     title: "Relation picker – opened with the property's filter",
-    covers: ["components/cell-input.tsx", "components/use-relation-filter.ts", "lib/relation-default-filter.ts"],
+    covers: ["components/cell-input.tsx", "components/use-relation-filter.ts", "lib/relation-default-filter.ts", "lib/relation-order.ts"],
     steps: async (page, ctx) => {
       const { orders, order } = await relationFilterExample(ctx);
       const { database: db } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
       const pickerFilter = { kind: "group", join: "and", rules: [{ kind: "condition", field: "status", op: "eq", value: "Active" }] };
-      await ctx.command({ action: "database.update", pageId: orders, version: db.version, views: db.views, fields: db.fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, pickerFilter } : f)) });
+      await ctx.command({ action: "database.update", pageId: orders, version: db.version, views: db.views, fields: db.fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, pickerFilter, pickerSort: { field: "title", direction: "desc" } } : f)) });
       await ctx.open(`#page=${orders}&row=${order}`);
       await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
       await page.locator(".relation-picker").getByText("· 3 matches").waitFor();

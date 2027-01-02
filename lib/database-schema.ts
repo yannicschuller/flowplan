@@ -78,6 +78,11 @@ export const field = z.object({
     .describe(
       "Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.",
     ),
+  // "Reihenfolge" (#2137, lib/relation-sort.ts).
+  pickerSort: z
+    .object({ field: z.string().min(1).max(500), direction: z.enum(["asc", "desc"]) })
+    .optional()
+    .describe("Since 0.18.0, relations: the order in which the app shows the linked database's records in the picker and in cells, by one of its properties (`field`). Display only: the value keeps the order in which the records were linked. Left out without an error where the property does not exist or is hidden from you."),
   // "Bei den Unterseiten zeigen" (#2013, lib/linked-sub-pages.ts).
   showWithSubPages: z.boolean().optional().describe("Since 0.18.0, relations: also list the linked records below the record's sub-pages"),
   relationField: z.string().optional(),

@@ -31,6 +31,7 @@ import { TagCellInput } from "./tag-cell-input";
 import { OptionInput, type CreateOption } from "./option-picker";
 import { isMultiPerson, personIds } from "@/lib/person-values";
 import { PageIcon } from "./ui";
+import type { RelationOrder } from "@/lib/relation-order";
 import { searchRelation } from "@/lib/relation-search";
 import { useRelationFilter, type RelationFilterSource } from "./use-relation-filter";
 import { ClockCounterClockwise, Cube, Eye, PencilSimple, Plus } from "@phosphor-icons/react";
@@ -171,6 +172,7 @@ function CellInputBody({
   optionPicker,
   relationCreate,
   relationFilter,
+  relationOrder,
   keep = false,
   describedBy,
   autoComplete,
@@ -192,6 +194,8 @@ function CellInputBody({
   // The filter in a relation's picker (#1694). Left out for forms and shared
   // records, whose readers do not see the related database itself.
   relationFilter?: RelationFilterSource;
+  // The order set on a relation (#2137): its records as the picker lists them.
+  relationOrder?: RelationOrder;
   // A formatted text property (#126, lib/inline-markdown.ts) edited with
   // its formatting. Left out for the title, page properties and forms
   // (answers are plain text; the server escapes them).
@@ -360,7 +364,7 @@ function CellInputBody({
       <RelationPicker
         key={f.id}
         name={f.name}
-        rows={related[f.relationPage || ""]}
+        rows={relationOrder?.rows ?? related[f.relationPage || ""]}
         value={Array.isArray(value) ? (value as string[]) : []}
         disabled={disabled}
         single={!!f.parent}

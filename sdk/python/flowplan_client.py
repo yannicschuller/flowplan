@@ -437,6 +437,7 @@ Field = TypedDict("Field", {
     "formula": str,
     "relationPage": str,
     "pickerFilter": dict[str, Any],  # Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.
+    "pickerSort": dict[str, Any],  # Since 0.18.0, relations: the order in which the app shows the linked database's records in the picker and in cells, by one of its properties (`field`). Display only: the value keeps the order in which the records were linked. Left out without an error where the property does not exist or is hidden from you.
     "showWithSubPages": bool,  # Since 0.18.0, relations: also list the linked records below the record's sub-pages
     "relationField": str,
     "rollupField": str,

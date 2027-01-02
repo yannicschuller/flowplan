@@ -121,21 +121,23 @@ Jede Person sieht nur Eigenschaften, die sie lesen darf. Benennst du einen Termi
 
 :::
 
-Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (**Notizen · Bereiche**). Über Bereiche hinweg folgt der Bereich (**Notizen · Familie**). Andere Datenbankauswahlen ebenso. {since=0.11.6}
+Die Zieldatenbanken sind nach Bereichen gruppiert. Bei gleichem Titel steht die übergeordnete Seite dahinter (**Notizen · Bereiche**), über Bereiche hinweg der Bereich (**Notizen · Familie**). Andere Datenbankauswahlen ebenso. {since=0.11.6}
 
 {since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten **„Beispiel-Stiftung“ in Kunden erstellen**, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank; dein Eintrag bleibt offen. Nicht in Formularen, offline oder ohne Recht, dort Einträge zu erstellen.
 
-{since=0.17.0} **Filtern** unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa **Status: Aktiv**, mit denselben Bedingungen wie die [Filter einer Ansicht](/databases#filtern-sortieren-gruppieren). Mehrere Bedingungen gelten zusammen. Schon verknüpfte Einträge, die nicht passen, stehen darunter. Der Filter gilt, bis du die Auswahl schließt; nicht in Formularen und offline.
+{since=0.17.0} **Filtern** unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa **Status: Aktiv**, wie die [Filter einer Ansicht](/databases#filtern-sortieren-gruppieren), bis du die Auswahl schließt. Alle Bedingungen müssen passen; andere schon verknüpfte Einträge stehen darunter. Nicht in Formularen und offline.
 
-{since=0.17.0} Soll die Auswahl schon gefiltert aufgehen, setze in den Einstellungen der Relation **Filter beim Auswählen**, etwa **Typ: Workshop** oder ein Datum in **Dieser Monat**. Beim Auswählen lässt er sich ändern oder entfernen. Bedingungen auf Eigenschaften, die jemand nicht sehen darf, wirken für diese Person nicht. Eine andere Zieldatenbank löscht den Filter.
+{since=0.17.0} **Filter beim Auswählen** in den Einstellungen der Relation öffnet die Auswahl schon gefiltert, etwa nach **Typ: Workshop** oder einem Datum in **Dieser Monat**; beim Auswählen änderbar. Bedingungen auf verborgene Eigenschaften wirken für die betroffene Person nicht. Eine andere Zieldatenbank löscht ihn.
+
+Die Auswahl zeigt Einträge, wie sie angelegt wurden, die Zelle, wie du sie verknüpft hast, unabhängig von Ansichten. {since=0.18.0} **Reihenfolge** in den Einstellungen der Relation sortiert beides nach einer Eigenschaft der Zieldatenbank, etwa Monate nach Nummer; leere Werte zuletzt.
 
 {since=0.17.1} In der Tabelle bleibt die Liste offen, bis du daneben klickst. Im geöffneten Eintrag sind Relationen Links.
 
 Datenbanksuche und Relationsfilter kennen die Namen verknüpfter Einträge.
 
-In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst. {since=0.11.5}
+In beide Richtungen ändert jedes Verknüpfen und Lösen auch den anderen Eintrag. Dafür musst du ihn und seine Gegen-Eigenschaft bearbeiten dürfen. {since=0.11.5}
 
-Verknüpfte Einträge zeigen ihr Symbol. Ein Klick öffnet ihn als Fenster über der Tabelle. **In Datenbank öffnen** wechselt in die Datenbank des Eintrags.
+Verknüpfte Einträge zeigen ihr Symbol. Ein Klick öffnet sie als Fenster über der Tabelle, **In Datenbank öffnen** wechselt in ihre Datenbank.
 
 ## Rollups
 
@@ -151,11 +153,11 @@ Frühestes und spätestes Datum über **Erstellt am** oder **Bearbeitet am** erg
 
 ## KI-Eigenschaften
 
-Ist die [KI](/ai) eingeschaltet, kann eine Eigenschaft ihren Wert aus einem Auftrag an die KI beziehen – etwa eine Zusammenfassung oder eine Kategorie aus anderen Eigenschaften. Alles dazu unter [KI in Datenbanken](/ai-actions#ki-in-datenbanken).
+Mit eingeschalteter [KI](/ai) kann eine Eigenschaft ihren Wert aus einem Auftrag an die KI beziehen, etwa eine Zusammenfassung anderer Eigenschaften: [KI in Datenbanken](/ai-actions#ki-in-datenbanken).
 
 ## Formeln
 
-Im Eigenschaftsdialog den Typ **Formel** wählen. Der Editor bietet 58 Funktionen mit Suche und Beispielen, Vorschläge beim Tippen und eine Live-Vorschau an einem Eintrag.
+Im Eigenschaftsdialog den Typ **Formel** wählen. Der Editor bietet 58 Funktionen mit Suche und Beispielen, Vorschläge beim Tippen und eine Live-Vorschau.
 
 ```
 round(prop("Aufwand") * prop("Stundensatz"), 2)

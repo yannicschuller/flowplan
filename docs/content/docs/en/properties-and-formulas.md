@@ -102,14 +102,14 @@ Filters and sorting of a view that use a hidden property work on empty values fo
 
 ## Properties in calendar events {since=0.13.0}
 
-What events in calendar apps show besides the title – in the [subscription, over CalDAV](/views#subscribe-to-a-calendar) and in the [calendar sync](/views#sync-with-google-calendar-or-outlook) – is set under **Configure view → Events in calendar apps** of a calendar or timeline view:
+What events show besides the title – in the [subscription, over CalDAV](/views#subscribe-to-a-calendar) and in the [calendar sync](/views#sync-with-google-calendar-or-outlook) – is set under **Configure view → Events in calendar apps** of a calendar or timeline view:
 
 - **In the event title**: pick properties, order them with the arrows or by dragging and choose a style: `[POST] Title`, `#POST Title` or `Title (POST)`. Several values go together (`[POST, Review]`), empty ones are left out.
 - **In the description**: a line per property (`Status: In progress`), optionally the record's text (shortened; the calendar sync carries it anyway), then the link.
 
-Everyone sees only the properties they may read. When you rename an event in the calendar, the record gets the new title without the added part; the description's lines never reach the document. When a property changes, the event is updated.
+Everyone sees only the properties they may read. Renaming an event in the calendar gives the record the new title without the added part; the description's lines never reach the document. A changed property updates the event.
 
-{since=0.14.2} **Location and attendees** apply to the [calendar sync](/views#sync-with-google-calendar-or-outlook) with a CalDAV calendar only: a text or URL property becomes the event's location, both ways. **Add attendees** is off until you switch it on; then the addresses of e-mail, person or relation properties become attendees and your calendar account the organizer – **your calendar server may send them invitations**. People count only if you may see members' addresses; at most 100, invalid ones skipped. Replies don't change the list; only those you remove in Flowplan leave the event.
+{since=0.14.2} **Location and attendees** apply to the [calendar sync](/views#sync-with-google-calendar-or-outlook) with a CalDAV calendar only: a text or URL property becomes the event's location, both ways. **Add attendees** is off until you switch it on; then the addresses of e-mail, person or relation properties become attendees and your calendar account the organizer – **your calendar server may send them invitations**. People count only if you may see members' addresses; at most 100, invalid ones skipped. Replies don't change the list; only removing them in Flowplan does.
 
 ## Relations
 
@@ -117,25 +117,27 @@ Everyone sees only the properties they may read. When you rename an event in the
 
 1. **Add property → Relation** and choose the target database.
 2. Optionally **in both directions**: the target database gets a counterpart property, and changes are kept in sync on both sides.
-3. In the cell, search for records and link them; several links can be removed one by one or cleared together.
+3. In the cell, search for records and link them; remove links one by one or together.
 
 :::
 
-The list of target databases is grouped by space. When a title exists twice, the parent page (**Notes · Areas**) or, across spaces, the space (**Notes · Family**) follows it. {since=0.11.6}
+Target databases are grouped by space. After a title that exists twice stands the parent page (**Notes · Areas**) or, across spaces, the space (**Notes · Family**). {since=0.11.6}
 
 {since=0.16.0} To link a missing record, type its title and choose **Create “Example Foundation” in Customers** at the bottom (or press Enter when nothing matches). It is linked at once; your record stays open. Not in forms, offline, or without create rights there.
 
-{since=0.17.0} **Filter** below the search narrows the list by the target database's properties until you close the picker; all conditions must match. Linked records that don't match stay below. Not in forms or offline.
+{since=0.17.0} **Filter** below the search narrows the list by the target database's properties until you close the picker; all conditions must match. Other linked records stay below. Not in forms or offline.
 
-{since=0.17.0} **Filter when choosing** in the relation's settings opens the picker already filtered, for example by **Type: Workshop** or a date in **This month**. You can change or remove it while choosing. Conditions on properties someone may not see don't apply. Another target database clears it.
+{since=0.17.0} **Filter when choosing** in the relation's settings opens the picker already filtered, such as by **Type: Workshop** or a date in **This month**; changeable while choosing. Conditions on hidden properties don't apply. Another target database clears it.
+
+The picker lists records as they were created, a cell as you linked them, regardless of views. {since=0.18.0} **Order** in the relation's settings sorts both by a property of the target database, such as months by number; empty values last.
 
 {since=0.17.1} In a table the list stays open until you click elsewhere. In an opened record relations are links.
 
 Database search and relation filters know linked records by name.
 
-In both directions, every link and unlink also changes the record on the other side. This needs edit rights on the linked record and its counterpart property. {since=0.11.5}
+In both directions, every link and unlink also changes the other record. This needs edit rights on it and its counterpart property. {since=0.11.5}
 
-Linked records show their icon. A click opens it over the table. **Open in database** switches to the record's own database.
+Linked records show their icon. A click opens them over the table, **Open in database** in their own database.
 
 ## Rollups
 
@@ -147,11 +149,11 @@ Linked records show their icon. A click opens it over the table. **Open in datab
 
 :::
 
-Earliest and latest date over **Created at** or **Edited at** give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range take the property's currency and unit. {since=0.17.1} Values from databases someone may not read are not loaded for that person.
+Earliest and latest date over **Created at** or **Edited at** give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range take the property's currency and unit. {since=0.17.1} Values from databases someone may not read are not loaded.
 
 ## AI properties
 
-When [AI](/ai) is switched on, a property can take its value from an instruction to the AI. See [AI in databases](/ai-actions#ai-in-databases).
+With [AI](/ai) on, an instruction can fill a property: [AI in databases](/ai-actions#ai-in-databases).
 
 ## Formulas
 

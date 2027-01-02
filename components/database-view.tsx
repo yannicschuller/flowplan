@@ -438,9 +438,11 @@ import {
 import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
 import { RelationFilterBar } from "./relation-filter-bar";
+import { relationOrder } from "@/lib/relation-order";
 import { relationFilterFields } from "@/lib/relation-matching-schema";
 import { initialPickerFilter } from "@/lib/relation-default-filter";
 import { RelationDefaultFilter } from "./relation-default-filter";
+import { RelationSortSetting } from "./relation-sort-setting";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
@@ -836,6 +838,17 @@ function DatabaseViewBody({
     () => ({ ...data.related, [page.id]: data.rows }),
     [data.related, data.rows, page.id],
   );
+  // The records of each relation with an order of its own (#2137).
+  const relationOrders = useMemo(
+    () =>
+      new Map(
+        data.database.fields
+          .filter((f) => f.type === "relation" && f.pickerSort)
+          .map((f) => [f.id, relationOrder(f, related, { ...data.relatedSchemas, [page.id]: data.database.fields }, { members })]),
+      ),
+    [data.database.fields, data.relatedSchemas, related, members, page.id],
+  );
+  const relationOrderOf = (f: Field) => relationOrders.get(f.id);
   // The databases a relation can link, grouped by space (#520).
   const linkableDatabases = useMemo(() => pages.filter((p) => p.kind === "database" && !p.deleted_at), [pages]);
   const linkableGroups = useDatabaseGroups(linkableDatabases, { pages });
@@ -4148,7 +4161,8 @@ function DatabaseViewBody({
         </span>
       );
     if (f.type === "relation" || f.type === "rollup") {
-      const ids = Array.isArray(v) ? (v as string[]) : [];
+      const linked = Array.isArray(v) ? (v as string[]) : [];
+      const ids = relationOrderOf(f)?.ids(linked) ?? linked;
       const nameOf = (target: Row | undefined) => (target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available"));
       // Each related record links to its own entry.
       return (
@@ -4289,10 +4303,11 @@ function DatabaseViewBody({
     if (isFormattedText(f, fields)) return <span className="record-value-text"><InlineText value={cellText(v)} links={false} /></span>;
     if (f.type === "date") return typeof v === "string" ? formatFieldDate(v, f) : null;
     const linkedPage = listedDatabase(f, labelContext);
-    if (f.type === "relation" || (f.type === "rollup" && linkedPage && Array.isArray(v) && v.length))
+    const linked = Array.isArray(v) ? (v as string[]) : [];
+    if (f.type === "relation" || (f.type === "rollup" && linkedPage && linked.length))
       return (
         <span className="record-value-links">
-          {(Array.isArray(v) ? (v as string[]) : []).map((rid) => {
+          {(relationOrderOf(f)?.ids(linked) ?? linked).map((rid) => {
             const target = related[linkedPage || ""]?.find((x) => x.id === rid);
             return target ? (
               // Opens the linked record, as in the table (#1942); beside it the row edits.
@@ -4449,6 +4464,7 @@ function DatabaseViewBody({
             optionPicker={optionPicker(f)}
             relationCreate={relationCreate(f)}
             relationFilter={relationFilter(f)}
+            relationOrder={relationOrderOf(f)}
             onChange={(next, from) => {
               const result = updateCell(r, f, next, from);
               if (closes) done();
@@ -5529,6 +5545,7 @@ function DatabaseViewBody({
                   optionPicker={optionPicker(f)}
                   relationCreate={relationCreate(f)}
                   relationFilter={relationFilter(f)}
+                  relationOrder={relationOrderOf(f)}
                   onCancel={() => closeCell(r.id, f.id, groupKey)}
                 />
               </InlineCellEditor>
@@ -5788,6 +5805,7 @@ function DatabaseViewBody({
         onCancel={done}
         relationCreate={relationCreate(f)}
         relationFilter={relationFilter(f)}
+        relationOrder={relationOrderOf(f)}
         upload={uploadFile}
         files={data.files}
         formatted={isFormattedText(f, fields)}
@@ -7513,6 +7531,7 @@ function DatabaseViewBody({
                         optionPicker={optionPicker(f)}
                         relationCreate={relationCreate(f)}
                         relationFilter={relationFilter(f)}
+                        relationOrder={relationOrderOf(f)}
                       />
                     ),
                   document: (
@@ -8700,6 +8719,7 @@ function DatabaseViewBody({
               related={related}
               relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
               relationFilter={relationFilter(fields.find((f) => f.id === bulkField)!)}
+              relationOrder={relationOrderOf(fields.find((f) => f.id === bulkField)!)}
               onChange={setBulkValue}
               upload={editable ? uploadFile : undefined}
               files={data.files}
@@ -9092,12 +9112,13 @@ function DatabaseViewBody({
                   e.target.value === "@ai"
                     ? { ...f, type: AI_OUTPUT_TYPES.includes(f.type) ? f.type : "text", parent: undefined, ai: { prompt: f.ai?.prompt || "" } }
                     : e.target.value === "@parent"
-                    ? { ...f, type: "relation", parent: true, relationPage: page.id, pickerFilter: undefined, showWithSubPages: undefined, ai: undefined }
+                    ? { ...f, type: "relation", parent: true, relationPage: page.id, pickerFilter: undefined, pickerSort: undefined, showWithSubPages: undefined, ai: undefined }
                     : {
                         ...f,
                         type: e.target.value as FieldType,
                         parent: undefined,
                         pickerFilter: undefined,
+                        pickerSort: undefined,
                         showWithSubPages: undefined,
                         ai: undefined,
                         ...(() => {
@@ -9603,6 +9624,7 @@ function DatabaseViewBody({
                       relationPage: e.target.value,
                       // Its conditions name properties of the database before (#1709).
                       pickerFilter: undefined,
+                      pickerSort: undefined,
                     }))
                   }
                 >
@@ -9682,6 +9704,10 @@ function DatabaseViewBody({
               members={members}
               onChange={(pickerFilter) => setFieldDraft((f) => ({ ...f, pickerFilter }))}
             />
+          )}
+          {/* The order of the picker and the cells (#2137). */}
+          {fieldDraft.type === "relation" && editable && allowFieldChanges && (
+            <RelationSortSetting field={fieldDraft} fields={targetFields(fieldDraft.relationPage)} onChange={(pickerSort) => setFieldDraft((f) => ({ ...f, pickerSort }))} />
           )}
           {fieldDraft.type === "rollup" && (
             <>
@@ -10402,6 +10428,7 @@ function DatabaseViewBody({
                     links
                     optionPicker={optionPicker(fields[0])}
                     relationFilter={relationFilter(fields[0])}
+                    relationOrder={relationOrderOf(fields[0])}
                     onChange={(v, from) => updateCell(selected, fields[0], v, from)}
                     keepRequired={requiredIn(fields[0], selected.cells, fields)}
                     upload={uploadFile}

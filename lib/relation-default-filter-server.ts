@@ -1,10 +1,12 @@
 // "Filter beim Auswählen" (#1709, lib/relation-default-filter.ts) on the
-// server: what a person gets to see of the conditions and what is stored.
+// server: what a person gets to see of the conditions and what is stored;
+// "Reihenfolge" (#2137, lib/relation-sort.ts) goes the same way.
 import { all, one, run, sql } from "./db";
 import { hiddenFieldsFor } from "./field-access";
 import { journalLocked } from "./journal-extras";
 import { pageRole } from "./permissions";
 import { changePickerFilters, usableConditions, withPickerRules, type PickerCondition } from "./relation-default-filter";
+import { usableSort, withPickerSort } from "./relation-sort";
 import type { Field, Filter, Identity, Page } from "./types";
 
 type Target = { fields: Field[]; hidden: Set<string> };
@@ -31,11 +33,17 @@ const visible = (target: Target | null) => (target ? target.fields.filter((f) =>
 // The schema with only the conditions this person can use: whatever the
 // reason one is missing, it is missing the same way.
 export async function readablePickerFilters(user: Identity, fields: Field[]): Promise<Field[]> {
-  if (!fields.some((f) => f.pickerFilter)) return fields;
+  if (!fields.some((f) => f.pickerFilter || f.pickerSort)) return fields;
   const target = targets(user);
   const out: Field[] = [];
-  for (const f of fields)
-    out.push(f.pickerFilter ? withPickerRules(f, f.type === "relation" && f.relationPage ? usableConditions(f.pickerFilter, visible(await target(f.relationPage))) : []) : f);
+  for (const f of fields) {
+    if (!f.pickerFilter && !f.pickerSort) {
+      out.push(f);
+      continue;
+    }
+    const there = f.type === "relation" && f.relationPage ? visible(await target(f.relationPage)) : [];
+    out.push(withPickerSort(withPickerRules(f, usableConditions(f.pickerFilter, there)), usableSort(f.pickerSort, there)));
+  }
   return out;
 }
 
@@ -45,10 +53,12 @@ export async function readablePickerFilters(user: Identity, fields: Field[]): Pr
 //   property has now. The others are dropped without an error, so nothing
 //   tells a hidden property from one that does not exist.
 // - The ones on properties hidden from the person stay (they never saw them).
+// - The order (#2137) likewise: one by a property hidden from the person
+//   stays until they choose another.
 // - Another linked database: the old conditions go. Conditions sent along as
 //   they were have the type written here, newly set ones have none.
 export async function keepPickerFilters(user: Identity, page: Page, next: Field[], previous: Field[]) {
-  if (![...next, ...previous].some((f) => f.pickerFilter)) return;
+  if (![...next, ...previous].some((f) => f.pickerFilter || f.pickerSort)) return;
   const target = targets(user);
   // Relations to the database itself follow the schema about to be stored.
   const own: Target = { fields: next, hidden: await hiddenFieldsFor(user, page, next) };
@@ -56,10 +66,11 @@ export async function keepPickerFilters(user: Identity, page: Page, next: Field[
   const linked = (f: Field) => (f.type !== "relation" ? undefined : f.parent ? page.id : f.relationPage);
   for (const [index, f] of next.entries()) {
     const old = previous.find((p) => p.id === f.id);
-    if (!f.pickerFilter && !old?.pickerFilter) continue;
+    if (![f.pickerFilter, f.pickerSort, old?.pickerFilter, old?.pickerSort].some(Boolean)) continue;
     const pageId = linked(f);
     const same = !!pageId && !!old && linked(old) === pageId;
-    let rules: PickerCondition[] = [];
+    let rules: PickerCondition[] = [],
+      sort = same ? old!.pickerSort : undefined;
     if (pageId) {
       const now = pageId === page.id ? own : await target(pageId);
       if (!now) {
@@ -67,6 +78,7 @@ export async function keepPickerFilters(user: Identity, page: Page, next: Field[
         rules = same ? (old!.pickerFilter?.rules ?? []) : [];
       } else {
         const given = (f.pickerFilter?.rules ?? []).filter((r) => same || !r.type);
+        sort = usableSort(f.pickerSort, visible(now)) ?? (sort && now.hidden.has(sort.field) ? sort : undefined);
         const types = new Map(now.fields.map((p) => [p.id, p.type]));
         rules = [
           ...(same ? (old!.pickerFilter?.rules ?? []).filter((r) => now.hidden.has(r.field)) : []),
@@ -74,7 +86,7 @@ export async function keepPickerFilters(user: Identity, page: Page, next: Field[
         ];
       }
     }
-    next[index] = withPickerRules(f, rules);
+    next[index] = withPickerSort(withPickerRules(f, rules), sort);
   }
 }
 
