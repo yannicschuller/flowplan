@@ -6021,7 +6021,8 @@ const editorScenes: Scene[] = [
       ])
         await ctx.command({ action: "row.create", pageId: db, cells });
       await ctx.open(`#page=${db}`);
-      await page.locator(".database-subgroup-header .tag", { hasText: "Open" }).first().waitFor();
+      // Phones show the records as cards, below the first level's headings.
+      await page.locator(".database-subgroup-header .tag, .phone-group-head .tag").first().waitFor();
       await ctx.settle();
     },
   },

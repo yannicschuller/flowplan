@@ -5217,8 +5217,8 @@ function DatabaseViewBody({
             style={{ transform: closed ? undefined : "rotate(90deg)" }}
           />
           {groupName(deeperFields[level - 3], g)}
-          <span className="muted">{g.rows.length}</span>
         </button>
+        <span className="muted group-count">{g.rows.length}</span>
         <span className="group-summary">{summaries(g.rows)}</span>
         {canCreate && (
           <button
@@ -5329,8 +5329,8 @@ function DatabaseViewBody({
             style={{ transform: closed ? undefined : "rotate(90deg)" }}
           />
           {groupName(subField, sub)}
-          <span className="muted">{sub.rows.length}</span>
         </button>
+        <span className="muted group-count">{sub.rows.length}</span>
         <span className="group-summary">{summaries(sub.rows)}</span>
         {canSubEdit && (
           <button
