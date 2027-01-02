@@ -9039,6 +9039,8 @@ export class FlowplanClient {
       icon?: string;
       kind?: string;
       title?: string;
+      /** The title is made of linked records, as the caller may read them */
+      linked?: boolean;
       color?: string;
     }>;
   }> {
@@ -9047,6 +9049,8 @@ export class FlowplanClient {
       icon?: string;
       kind?: string;
       title?: string;
+      /** The title is made of linked records, as the caller may read them */
+      linked?: boolean;
       color?: string;
     }>;
   }>("GET", `/api/link-targets`, { query }, options);
@@ -9581,7 +9585,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/whiteboards/${encodeURIComponent(pageId)}/cards`, { query }, options);
   }
 
-  /** Records along relation properties, for a diagram on a whiteboard — Since 0.14.2 ("Relations as diagram"). Without `follow`: the start record (`start` with `title` and `database`) and the relation `properties` to offer – those of the start record's database and of the databases they lead to, each with `pageId`, `database`, `fieldId`, `name`, `targetPageId` and, for a two-way relation, `inverse` ({pageId, fieldId}). With `follow`: `start`, `nodes` ({pageId, rowId, key, layer, title}; layer 0 is the start record, negative above, positive below), `edges` ({from, to, pageId, fieldId, role}; from is the record holding the property) and `truncated` (more records than `limit`). From the start record the walk goes `up` and `down` (0–5 levels each): a property with role `up` (e.g. Parents) leads a level up, `down` a level down – followed backwards it leads the other way, so one-way relations work in both directions – and `beside` (e.g. Partner) stays on the level; those records are not followed further. Each record appears once; a link of a two-way pair whose both sides are followed counts once. Only databases, records and properties the caller may read: a hidden property is not followed, a hidden record not shown. (GET /api/whiteboards/{pageId}/relation-graph) */
+  /** Records along relation properties, for a diagram on a whiteboard — Since 0.14.2 ("Relations as diagram"). Without `follow`: the start record (`start` with `title`, `frame`, the title for the frame on the board – of linked records only those everybody with the board may read –, and `database`) and the relation `properties` to offer – those of the start record's database and of the databases they lead to, each with `pageId`, `database`, `fieldId`, `name`, `targetPageId` and, for a two-way relation, `inverse` ({pageId, fieldId}). With `follow`: `start`, `nodes` ({pageId, rowId, key, layer, title}; layer 0 is the start record, negative above, positive below), `edges` ({from, to, pageId, fieldId, role}; from is the record holding the property) and `truncated` (more records than `limit`). From the start record the walk goes `up` and `down` (0–5 levels each): a property with role `up` (e.g. Parents) leads a level up, `down` a level down – followed backwards it leads the other way, so one-way relations work in both directions – and `beside` (e.g. Partner) stays on the level; those records are not followed further. Each record appears once; a link of a two-way pair whose both sides are followed counts once. Only databases, records and properties the caller may read: a hidden property is not followed, a hidden record not shown. (GET /api/whiteboards/{pageId}/relation-graph) */
   async whiteboardRelationGraph(pageId: string, query: { page: string; row: string; follow?: string; up?: number; down?: number; limit?: number }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/whiteboards/${encodeURIComponent(pageId)}/relation-graph`, { query }, options);
   }

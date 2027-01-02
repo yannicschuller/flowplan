@@ -731,10 +731,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // properties the start record offers, with it the records and links
     // along them – only what the caller may read.
     if (path.length === 3 && path[0] === "whiteboards" && path[2] === "relation-graph") {
-      await requirePage(user, z.uuid().parse(path[1]));
+      const board = (await requirePage(user, z.uuid().parse(path[1]))).id;
       const start = { pageId: z.uuid().parse(url.searchParams.get("page")), rowId: z.uuid().parse(url.searchParams.get("row")) };
       const raw = url.searchParams.get("follow");
-      if (!raw) return NextResponse.json(await relationGraphProperties(user, start), { headers: { "Cache-Control": "no-store" } });
+      if (!raw) return NextResponse.json(await relationGraphProperties(user, board, start), { headers: { "Cache-Control": "no-store" } });
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw);
@@ -745,7 +745,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const depth = (name: string) => z.coerce.number().int().min(0).max(RELATION_GRAPH_MAX_DEPTH).parse(url.searchParams.get(name) ?? "0");
       const limit = z.coerce.number().int().min(1).max(RELATION_GRAPH_MAX_NODES).parse(url.searchParams.get("limit") ?? String(RELATION_GRAPH_MAX_NODES));
       return NextResponse.json(
-        { ...(await relationGraphFor(user, start, follow, { up: depth("up"), down: depth("down"), limit })), limit },
+        { ...(await relationGraphFor(user, board, start, follow, { up: depth("up"), down: depth("down"), limit })), limit },
         { headers: { "Cache-Control": "no-store" } },
       );
     }

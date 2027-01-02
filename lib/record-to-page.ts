@@ -5,6 +5,7 @@
 // page follows the permissions of the place it goes to. The record goes to
 // the trash, so nothing is lost if the change was a mistake.
 import { recordTitle } from "./record-title";
+import { titleForReaders } from "./link-labels-server";
 import { adoptRecordSubPages, recordSubTree } from "./record-pages";
 import { hiddenFieldsFor } from "./field-access";
 import { recordAliases, storedAliases } from "./aliases";
@@ -167,6 +168,7 @@ export async function recordToPagePlan(user: Identity, databaseId: string, rowId
     database,
     row,
     cells,
+    fields,
     title: await recordTitle(fields, cells, undefined, { reader: user }),
     properties: await recordProperties(user, database, fields, cells),
     comments: await count("SELECT COUNT(*) n FROM comments WHERE page_id=? AND row_id=?", database.id, row.id),
@@ -245,11 +247,14 @@ export async function recordToPage(
   // The copies of the files count against the workspace quota, like a page copy.
   const quota = await quotaCheckpoint(database.workspace_id);
   await autoDatabaseSnapshot(user, database);
-  const pageId = await createPage(database.workspace_id, target.spaceId, user.id, plan.title, "document", target.parentId);
+  const { fields, cells } = plan;
+  const linked = fields[0]?.type === "relation";
+  const pageId = await createPage(database.workspace_id, target.spaceId, user.id, linked ? "" : plan.title, "document", target.parentId);
+  // Everybody at its new place reads the page's title.
+  const title = linked ? await titleForReaders({ pageId }, fields, cells) : plan.title;
+  if (linked) await run("UPDATE pages SET title=? WHERE id=?", title, pageId);
   // The record's aliases stay the page's aliases.
   {
-    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
-    const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
     const aliases = recordAliases(fields, cells);
     if (aliases.length) await run("UPDATE pages SET aliases=? WHERE id=?", storedAliases(aliases), pageId);
     // The tags of its tag-backed properties (those the person reads) become
@@ -332,7 +337,7 @@ export async function recordToPage(
       pageId,
       rewritten?.state || snapshot.state,
       rewritten?.html || snapshot.html,
-      plan.title,
+      title,
       snapshot.created_by,
       snapshot.created_at,
       snapshot.kind,

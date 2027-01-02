@@ -1053,6 +1053,9 @@ export type DayEvent = {
   source: string;
   pageId?: string;
   rowId?: string;
+  // Titled by a linked record, named with the reader's rights: no title for a
+  // text that others read.
+  linked?: boolean;
   // Calendar events: their UID and attendees (meeting notes, lib/meeting-notes.ts).
   uid?: string;
   attendees?: { email: string; name: string }[];
@@ -1159,6 +1162,7 @@ export async function databaseEvents(user: Identity, workspaceId: string, date: 
         source: page.title || "Datenbank",
         pageId: page.id,
         rowId: row.id,
+        ...(fields[0]?.type === "relation" ? { linked: true } : {}),
         calendar,
       });
       if (events.length >= 100) return events;

@@ -68,6 +68,7 @@ import { MeetingRecorder, activeRecorder, getJson, postJson, systemAudioSupport,
 import {
   calmState,
   canRetranscribe,
+  chosenTitle,
   errorDetail,
   glossaryOf,
   groupEvents,
@@ -165,6 +166,8 @@ type DayEvent = {
   calendar?: boolean;
   rowId?: string;
   pageId?: string;
+  // Titled by a linked record (lib/journal-extras.ts).
+  linked?: boolean;
   uid?: string;
   attendees?: { email: string; name: string }[];
 };
@@ -730,7 +733,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     }
     const key = event.rowId ? `row:${event.rowId}@${event.start.slice(0, 10)}` : `ics:${event.uid || event.title}@${event.start.slice(0, 10)}`;
     updateAttributes({
-      title: event.title || node.attrs.title,
+      title: chosenTitle(event, String(node.attrs.title || "")),
       date: event.start.slice(0, 10) || date,
       attendees: JSON.stringify(people),
       event: key,

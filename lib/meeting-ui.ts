@@ -66,6 +66,10 @@ export function groupEvents<T extends PickerEvent>(events: T[]): { calendars: Ev
   return { calendars, others: sorted.filter((e) => e.calendar === false) };
 }
 
+// The block's title once an appointment is chosen. Everybody with the page
+// reads it, and a linked record is named with the rights of who chooses.
+export const chosenTitle = (event: { title: string; linked?: boolean }, current: string) => (!event.linked && event.title) || current;
+
 // ---- Status after a recording ----
 
 export type MeetingStatusLike = {

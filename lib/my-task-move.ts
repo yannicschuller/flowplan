@@ -33,7 +33,7 @@
 // path, the record out of the trash).
 import { z } from "zod";
 import { Node as PMNode } from "@tiptap/pm/model";
-import { recordTitle } from "./record-title";
+import { titleForReaders } from "./link-labels-server";
 import { all, one } from "./db";
 import { HttpError } from "./auth";
 import { ct } from "./content-locale";
@@ -339,7 +339,8 @@ export async function moveMyTask(user: Identity, raw: unknown, afterCommit: (() 
   const hidden = await hiddenFieldsFor(user, db, fields);
   const shown = (f: Field | undefined) => (f && !hidden.has(f.id) ? f : undefined);
   const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
-  const title = shown(fields[0]) ? (await recordTitle(fields, cells, undefined, { reader: user })).replace(/\s+/g, " ").trim() : "";
+  // Everybody with the document reads the task.
+  const title = shown(fields[0]) ? (await titleForReaders({ pageId: target.id }, fields, cells)).replace(/\s+/g, " ").trim() : "";
   // The date My tasks shows (a range's end, or its start while the end is empty, #1295).
   const dueProp = recordDueField(shownDue(dueDates(fields, settings as never, views), (f) => !!shown(f)), cells);
   const due = dueProp && typeof cells[dueProp.id] === "string" && /^\d{4}-\d{2}-\d{2}/.test(String(cells[dueProp.id])) ? String(cells[dueProp.id]).slice(0, 10) : null;

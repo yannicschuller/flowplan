@@ -9,7 +9,9 @@
 // left out of the answer – no icon, no kind, not even whether it exists.
 // `titles` (?titles=1, the editors): with the current title, for links that
 // store none because not every reader of the text may know it
-// (lib/link-labels.ts). Otherwise a link keeps its own text.
+// (lib/link-labels.ts). Otherwise a link keeps its own text. `linked`: the
+// title is made of linked records, and a text may name more of them than
+// this person may read.
 //
 // Records of a database whose mentions are coloured (#1066,
 // lib/mention-colors.ts) also carry `color`: the option colour of the
@@ -28,7 +30,7 @@ import type { Field, Identity, Page } from "./types";
 import { memberLabels } from "./link-labels-server";
 
 export const LINK_TARGETS_LIMIT = 100;
-export type LinkTargetInfo = { icon: string; kind: string; title?: string; color?: OptionColor };
+export type LinkTargetInfo = { icon: string; kind: string; title?: string; linked?: true; color?: OptionColor };
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // "<page>" or "<page>:<record>"; null for anything else.
@@ -56,7 +58,8 @@ export async function linkTargets(user: Identity, keys: readonly string[], optio
   const titles = options.titles ? memberLabels(user) : null;
   const titleOf = async (pageId: string, rowId?: string) => {
     const known = titles && (await titles({ pageId, rowId }));
-    return known?.may ? { title: known.title.slice(0, 500) } : {};
+    if (!known?.may) return {};
+    return known.shown === undefined ? { title: known.title.slice(0, 500) } : { title: known.shown.slice(0, 500), linked: true as const };
   };
   const readable = async (pageId: string) => {
     if (!pages.has(pageId)) {

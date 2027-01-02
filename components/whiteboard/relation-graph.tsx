@@ -34,7 +34,8 @@ import {
 import type { BoardApi } from "./board-context";
 
 type T = (de: string, en: string) => string;
-type Start = { pageId: string; rowId: string; title: string; database: string };
+// `frame`: the title the frame keeps, for everybody who reads the board.
+type Start = { pageId: string; rowId: string; title: string; frame: string; database: string };
 type GraphAnswer = RelationGraph & { start: Start; limit: number };
 const url = (board: BoardApi, query: string) => `/api/whiteboards/${board.pageId}/relation-graph?${query}`;
 const tooMany = (t: T, limit: number) =>
@@ -46,7 +47,7 @@ const tooMany = (t: T, limit: number) =>
 // Puts a new graph on the board, in the middle of the view.
 async function insertGraph(board: BoardApi, spec: RelationGraphSpec, t: T) {
   const graph = await api<GraphAnswer>(url(board, graphQuery(spec)));
-  const title = graph.start.title || t("Ohne Titel", "Untitled");
+  const title = graph.start.frame || t("Ohne Titel", "Untitled");
   board.stopCapturing();
   const placed = board.insertDrafts(relationGraphDrafts(graph, spec, title));
   board.stopCapturing();
@@ -206,7 +207,7 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
     try {
       if (frame && saved) {
         // Editing a graph: the frame keeps its place and takes the new choice.
-        board.transact(() => board.setProps(frame.id, { relationGraph: spec, ...(offer?.start.title ? { text: offer.start.title } : {}) }));
+        board.transact(() => board.setProps(frame.id, { relationGraph: spec, ...(offer?.start.frame ? { text: offer.start.frame } : {}) }));
         await rerunRelationGraph(board, { ...frame, relationGraph: spec }, t, true);
       } else await insertGraph(board, spec, t);
       onClose();

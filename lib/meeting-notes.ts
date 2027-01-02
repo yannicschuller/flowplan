@@ -24,6 +24,7 @@ import { escaped, htmlState } from "./document-server";
 import { indexPageTasks } from "./doc-tasks";
 import { syncedAttendees, type Attendee } from "./calendar-sync";
 import { recordTitle } from "./record-title";
+import { titleForReaders } from "./link-labels-server";
 import { visibleFields } from "./field-access";
 import { contentLocale, ct } from "./content-locale";
 import { localeTag } from "./i18n";
@@ -161,7 +162,10 @@ export async function createMeetingNote(user: Identity, input: unknown) {
     const declared = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))!.fields) as Field[];
     const fields = await visibleFields(user, page, declared);
     const cells = JSON.parse(row.cells as unknown as string) as Record<string, unknown>;
-    if (declared[0] && fields.includes(declared[0])) title = (await recordTitle(declared, cells, undefined, { reader: user })) || title;
+    // Everybody with the journal reads the note; what the browser calls a
+    // linked record follows this person's rights.
+    if (declared[0]?.type === "relation") title = await titleForReaders({ pageId: journal.id }, declared, cells);
+    else if (declared[0] && fields.includes(declared[0])) title = (await recordTitle(declared, cells)) || title;
     for (const f of fields.filter((f) => f.type === "person")) {
       const value = cells[f.id];
       for (const v of Array.isArray(value) ? value : [value]) if (typeof v === "string" && v) userIds.push(v);
