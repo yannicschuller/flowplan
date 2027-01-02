@@ -1,3 +1,4 @@
+import { PAGE_FILE } from "./page-file";
 import { numberCell } from "./field-format";
 import { ROWS_BULK_MAX } from "./bulk-limits";
 import {
@@ -275,7 +276,7 @@ export async function validateCellPatch(
         const fid = fileIdOf(url);
         if (
           fid &&
-          !(await one("SELECT id FROM files WHERE id=? AND page_id=?", fid, page.id))
+          !(await one(`SELECT id FROM files WHERE id=? AND ${PAGE_FILE}`, fid, page.id, page.id))
         )
           throw new HttpError(400, "Datei gehört nicht zu dieser Datenbank.");
       }
