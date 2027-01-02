@@ -256,9 +256,11 @@ export async function relatedForView(
     if (!schema) continue;
     if (shown && !named.has(`${databaseId}:${String(wanted)}`)) {
       named.add(`${databaseId}:${String(wanted)}`);
-      const field = wanted === "title" ? schema.fields[0] : schema.fields.find((f) => f.id === wanted);
-      if (field?.type === "relation" && field.relationPage) work.push([field.relationPage, "title", true]);
-      if (field?.type === "relation" && field.relationPage === root.id) ownRows = true;
+      // A rollup may mean a later property with the id "title".
+      for (const field of schema.fields.filter((f, index) => f.id === wanted || (wanted === "title" && !index))) {
+        if (field.type === "relation" && field.relationPage) work.push([field.relationPage, "title", true]);
+        if (field.type === "relation" && field.relationPage === root.id) ownRows = true;
+      }
     }
     // The root's records are sent whole.
     if (databaseId === root.id) continue;

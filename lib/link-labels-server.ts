@@ -43,11 +43,12 @@ const keyOf = (t: LabelTarget) => `${t.pageId}:${t.rowId || ""}`.toLowerCase();
 // Nobody's name is written on a published page that did not have it
 // (lib/shared-content.ts publicFieldIds).
 const NO_PUBLIC_NAME = ["person", "created_by", "updated_by"];
-async function rowTitle(pageId: string, stored: string, published: boolean, user?: Identity) {
+type Named = (fields: Field[], cells: Record<string, unknown>) => Promise<string>;
+async function rowTitle(pageId: string, stored: string, published: boolean, named: Named) {
   try {
     const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];
     const cells = JSON.parse(stored) as Record<string, unknown>;
-    const title = published && NO_PUBLIC_NAME.includes(fields[0]?.type) ? "" : await recordTitle(fields, cells, undefined, { reader: user });
+    const title = published && NO_PUBLIC_NAME.includes(fields[0]?.type) ? "" : await named(fields, cells);
     return fields[0]?.type === "relation" ? { title: await linkedName(fields, cells, async () => true), shown: title } : { title };
   } catch {
     return { title: "" };
@@ -71,7 +72,7 @@ async function linkedName(fields: Field[], cells: Record<string, unknown>, may: 
   }
   return names.filter(Boolean).join(", ");
 }
-function reader(mayPage: (page: Page) => Promise<boolean>, mayRow: (page: Page, row: RowPart) => Promise<boolean>, { published = false, user }: { published?: boolean; user?: Identity } = {}): LabelReader {
+function reader(mayPage: (page: Page) => Promise<boolean>, mayRow: (page: Page, row: RowPart) => Promise<boolean>, { published = false, named = (fields, cells) => recordTitle(fields, cells) }: { published?: boolean; named?: Named } = {}): LabelReader {
   const known = new Map<string, Promise<Known>>();
   const pages = new Map<string, Promise<{ page: Page; may: boolean } | null>>();
   const pageOf = (id: string) => {
@@ -89,7 +90,7 @@ function reader(mayPage: (page: Page) => Promise<boolean>, mayRow: (page: Page, 
     const row = await one<RowPart>("SELECT id,access,created_by,cells FROM rows WHERE id=? AND page_id=?", target.rowId, target.pageId);
     if (!row) return null;
     const may = found.may && (await mayRow(found.page, row));
-    return { ...(await rowTitle(target.pageId, row.cells, published && may, user)), may };
+    return { ...(await rowTitle(target.pageId, row.cells, published && may, named)), may };
   };
   return (target) => {
     const key = keyOf(target);
@@ -107,7 +108,7 @@ export function memberLabels(user: Identity): LabelReader {
       if (!roles.has(page.id)) roles.set(page.id, await rowRoleResolver(user, page));
       return !!roles.get(page.id)!(row);
     },
-    { user },
+    { named: (fields, cells) => recordTitle(fields, cells, undefined, { reader: user }) },
   );
 }
 // A link or publication: its own pages, and of their databases the records
@@ -120,7 +121,7 @@ export function publicLabels(pageIds: ReadonlySet<string>): LabelReader {
 export function commonLabels(source: LabelTarget, options: { quick?: boolean } = {}): LabelReader {
   const members = new Map<string, boolean>();
   return async (target) => {
-    const found = await reader(async () => true, async () => true)(target);
+    const found = await reader(async () => true, async () => true, { named: (fields, cells) => titleForReaders(source, fields, cells, options) })(target);
     if (!found) return null;
     const key = keyOf(target);
     if (!members.has(key)) members.set(key, await everyReaderMayOpen(source, target, options));
@@ -265,8 +266,8 @@ async function sharedAlike(source: LabelTarget, from: Place, target: LabelTarget
  * title, a task): of linked records only those no reader of `source` is kept
  * from, so it may be "".
  */
-export async function titleForReaders(source: LabelTarget, fields: Field[], cells: Record<string, unknown>): Promise<string> {
+export async function titleForReaders(source: LabelTarget, fields: Field[], cells: Record<string, unknown>, options: { quick?: boolean } = {}): Promise<string> {
   if (fields[0]?.type !== "relation") return await recordTitle(fields, cells);
   const open = (list: Field[]) => !publicHiddenFieldIds(list).has(list[0]?.id);
-  return open(fields) ? await linkedName(fields, cells, async (target, schema) => open(schema) && (await everyReaderMayOpen(source, target))) : "";
+  return open(fields) ? await linkedName(fields, cells, async (target, schema) => open(schema) && (await everyReaderMayOpen(source, target, options))) : "";
 }
