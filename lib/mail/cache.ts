@@ -189,6 +189,18 @@ export class MailCache {
     return new MailCache(options.keys, backend, prefix);
   }
 
+  // Each of these reads the list, changes and writes it: one at a time.
+  private turn: Promise<unknown> = Promise.resolve();
+  private async changeEnvelopes(folder: string, change: (list: CachedEnvelope[]) => CachedEnvelope[] | null): Promise<void> {
+    const mine = this.turn.then(async () => {
+      const slot = await this.slot("envelopes", folder);
+      const next = change((await this.read<CachedEnvelope[]>(slot)) ?? []);
+      if (next) await this.write(slot, next);
+    });
+    this.turn = mine.catch(() => undefined);
+    return mine;
+  }
+
   private async slot(...parts: (string | number)[]): Promise<string> {
     return `${this.prefix}/${await hmac(this.keys.mac, JSON.stringify(parts))}`;
   }
@@ -280,36 +292,42 @@ export class MailCache {
 
   /** Adds or replaces envelopes (by UID); `replaceAll` makes the list exactly these. */
   async putEnvelopes(folder: string, envelopes: CachedEnvelope[], options: { replaceAll?: boolean } = {}): Promise<void> {
-    const slot = await this.slot("envelopes", folder);
-    const byUid = new Map<number, CachedEnvelope>();
-    if (!options.replaceAll) for (const envelope of (await this.read<CachedEnvelope[]>(slot)) ?? []) byUid.set(envelope.uid, envelope);
-    for (const envelope of envelopes) byUid.set(envelope.uid, envelope);
     await this.addFolder(folder);
-    await this.write(slot, [...byUid.values()].sort((a, b) => b.date - a.date));
+    await this.changeEnvelopes(folder, (list) => {
+      const byUid = new Map((options.replaceAll ? [] : list).map((envelope) => [envelope.uid, envelope]));
+      for (const envelope of envelopes) byUid.set(envelope.uid, envelope);
+      return [...byUid.values()].sort((a, b) => b.date - a.date);
+    });
   }
 
   /** Updates the flags of cached messages (after STORE or a server push). */
   async updateFlags(folder: string, changes: { uid: number; flags: string[] }[]): Promise<void> {
-    const slot = await this.slot("envelopes", folder);
-    const list = (await this.read<CachedEnvelope[]>(slot)) ?? [];
     const flags = new Map(changes.map((c) => [c.uid, c.flags]));
-    let changed = false;
-    for (const envelope of list) {
-      const next = flags.get(envelope.uid);
-      if (next) {
-        envelope.flags = next;
+    await this.patch(folder, (envelope) => flags.has(envelope.uid) && { flags: flags.get(envelope.uid)! });
+  }
+
+  /** Adds the first characters of the text to cached messages, by UID. */
+  async updateSnippets(folder: string, snippets: Map<number, string>): Promise<void> {
+    await this.patch(folder, (envelope) => snippets.has(envelope.uid) && { snippet: snippets.get(envelope.uid)! });
+  }
+
+  private patch(folder: string, change: (envelope: CachedEnvelope) => Partial<CachedEnvelope> | false) {
+    return this.changeEnvelopes(folder, (list) => {
+      let changed = false;
+      const next = list.map((envelope) => {
+        const patch = change(envelope);
+        if (!patch) return envelope;
         changed = true;
-      }
-    }
-    if (changed) await this.write(slot, list);
+        return { ...envelope, ...patch };
+      });
+      return changed ? next : null;
+    });
   }
 
   /** Removes messages (expunged, moved away) with their bodies. */
   async removeMessages(folder: string, uids: number[]): Promise<void> {
     const gone = new Set(uids);
-    const slot = await this.slot("envelopes", folder);
-    const list = (await this.read<CachedEnvelope[]>(slot)) ?? [];
-    await this.write(slot, list.filter((envelope) => !gone.has(envelope.uid)));
+    await this.changeEnvelopes(folder, (list) => list.filter((envelope) => !gone.has(envelope.uid)));
     const validity = (await this.getSyncState(folder))?.uidValidity ?? 0;
     await this.backend.delete(await Promise.all(uids.map((uid) => this.slot("body", folder, validity, uid))));
   }

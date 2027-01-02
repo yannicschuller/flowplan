@@ -11,7 +11,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { ArrowsInLineVertical, ArrowsOutLineVertical, Link as LinkIcon, TreeView, X } from "@phosphor-icons/react";
-import { setAllFolded } from "@/lib/heading-folds-plugin";
 import { useT } from "./i18n";
 import { takeEscape } from "./layer-host";
 import { reveal } from "@/lib/motion";
@@ -287,7 +286,7 @@ export function DocumentOutline({
               className="icon-button"
               aria-label={t("Alle Abschnitte einklappen", "Collapse all sections")}
               title={t("Alle Abschnitte einklappen", "Collapse all sections")}
-              onClick={() => !editor.isDestroyed && setAllFolded(editor.view, true)}
+              onClick={() => !editor.isDestroyed && editor.commands.foldAllSections?.(true)}
             >
               <ArrowsInLineVertical size={14} />
             </button>
@@ -296,7 +295,7 @@ export function DocumentOutline({
               className="icon-button"
               aria-label={t("Alle Abschnitte ausklappen", "Expand all sections")}
               title={t("Alle Abschnitte ausklappen", "Expand all sections")}
-              onClick={() => !editor.isDestroyed && setAllFolded(editor.view, false)}
+              onClick={() => !editor.isDestroyed && editor.commands.foldAllSections?.(false)}
             >
               <ArrowsOutLineVertical size={14} />
             </button>

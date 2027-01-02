@@ -8,9 +8,9 @@
 // server answers a repeated one with what the first one made. The answer is the completion's Response –
 // for an upload the same as POST /api/upload's – so callers read it as
 // they read fetch()'s. Loaded only when a file is that large.
-import type { Progress } from "./upload-progress";
+import { progressFetch, type Progress } from "./progress-fetch";
 import { ensureReadable } from "./unreadable-file";
-import { RETRIES, retryPause, sendAgain, waitFor } from "./upload-retry";
+import { pause, RETRIES, retryPause, sendAgain } from "./upload-retry";
 
 // Which files go in parts: needsParts (lib/upload-progress.ts, 64 MB). The
 // browser specs make small files go in small parts through this global
@@ -30,9 +30,55 @@ export type PartsOptions = {
   signal?: AbortSignal;
   // For tests.
   fetch?: typeof fetch;
+  Request?: typeof XMLHttpRequest;
   wait?: (ms: number) => Promise<void>;
-  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
+  storage?: DeviceStorage | null;
 };
+type DeviceStorage = Pick<Storage, "getItem" | "setItem" | "removeItem"> & Partial<Pick<Storage, "length" | "key">>;
+
+// The uploads of this page that are on their way, and those of other tabs
+// (a lock for each, where the browser has them: only with HTTPS).
+const running = new Set<string>();
+const locks = () => (globalThis.navigator as Navigator | undefined)?.locks;
+function hold(id: string) {
+  running.add(id);
+  let over = () => {};
+  void locks()?.request(`${KEPT}${id}`, () => new Promise<void>((done) => (over = done))).catch(() => {});
+  return () => {
+    running.delete(id);
+    over();
+  };
+}
+// Uploads this device gave up (the connection was lost, the page closed), by
+// id with their place in the storage: the server keeps them for six hours, to
+// go on with the same file, and takes only so many. Dropped when a new one is
+// refused for them.
+const gaveUp = new Map<string, string>();
+async function dropAbandoned(storage: DeviceStorage | null, send: typeof fetch) {
+  const kept = new Map(gaveUp);
+  safely(() => {
+    for (let i = 0; i < (storage?.length ?? 0); i++) {
+      const key = storage!.key!(i);
+      const id = key?.startsWith(KEPT) && storage!.getItem(key);
+      if (id) kept.set(id, key!);
+    }
+  });
+  const held = await locks()
+    ?.query()
+    .then((all) => new Set((all.held ?? []).map((lock) => lock.name)))
+    .catch(() => null);
+  let dropped = 0;
+  for (const [id, key] of kept) {
+    // Without locks another tab may be sending it.
+    if (running.has(id) || (!gaveUp.has(id) && (!held || held.has(`${KEPT}${id}`)))) continue;
+    const response = await send(`/api/uploads/${encodeURIComponent(id)}`, { method: "DELETE", cache: "no-store" }).catch(() => null);
+    if (!response || response.status >= 500) continue;
+    gaveUp.delete(id);
+    safely(() => storage?.getItem(key) === id && storage.removeItem(key));
+    dropped++;
+  }
+  return dropped > 0;
+}
 
 const RETRY_STATUS = [408, 429];
 const KEPT = "flowplan-upload:";
@@ -61,9 +107,10 @@ const safely = <T>(work: () => T) => {
 export async function uploadInParts(file: Blob & { name?: string; lastModified?: number }, options: PartsOptions): Promise<Response> {
   await ensureReadable(file);
   const send = options.fetch ?? globalThis.fetch.bind(globalThis);
-  const wait = options.wait ?? waitFor;
-  const storage = options.storage === undefined ? deviceStorage() : options.storage;
   const signal = options.signal;
+  // Cancelled during a pause: over at once, the next file can go.
+  const wait = options.wait ?? ((ms: number) => pause(ms, signal));
+  const storage = options.storage === undefined ? deviceStorage() : options.storage;
   const name = file.name || "datei";
   const total = file.size;
   const key = `${KEPT}${options.purpose}|${name}|${total}|${file.lastModified ?? 0}|${JSON.stringify(options.fields)}`;
@@ -72,7 +119,22 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
     options.onStatus?.(response.status);
     return response;
   };
-  const progress = (loaded: number) => options.onProgress?.({ loaded, total });
+  // Only forward: a part that is sent again goes over bytes already counted.
+  let shown = -1;
+  const progress = (loaded: number) => {
+    if (loaded <= shown) return;
+    shown = loaded;
+    options.onProgress?.({ loaded, total });
+  };
+  // A part counts while it goes out: on a slow line one takes most of a minute.
+  // The file is there only with the server's answer, not with its last byte.
+  const sendPart = async (url: string, from: number, body: Blob) => {
+    const init = { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body };
+    if (options.fetch && !options.Request) return await answer(url, init);
+    const response = await progressFetch(url, { ...init, signal }, ({ loaded }) => progress(Math.min(total - 1, from + Math.min(loaded, body.size))), options.Request);
+    options.onStatus?.(response.status);
+    return response;
+  };
 
   const complete = (id: string) =>
     sendAgain(() => answer(`/api/uploads/${encodeURIComponent(id)}/complete`, { method: "POST", headers: { ...json, ...options.headers }, body: JSON.stringify({ size: total }) }), {
@@ -106,11 +168,15 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
     }
   }
   if (!id) {
-    const started = await answer("/api/uploads", {
-      method: "POST",
-      headers: json,
-      body: JSON.stringify({ purpose: options.purpose, name, size: total, type: file.type || "", fields: options.fields, ...(hook()?.partSize ? { partSize: hook()!.partSize } : {}) }),
-    });
+    const start = () =>
+      answer("/api/uploads", {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ purpose: options.purpose, name, size: total, type: file.type || "", fields: options.fields, ...(hook()?.partSize ? { partSize: hook()!.partSize } : {}) }),
+      });
+    let started = await start();
+    // Too many unfinished ones.
+    if (started.status === 429 && (await dropAbandoned(storage, send))) started = await start();
     if (!started.ok) return started;
     const data = (await started.json()) as { id: string; partSize: number; received: number };
     id = data.id;
@@ -119,7 +185,13 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
     safely(() => storage?.setItem(key, data.id));
   }
   const at = `/api/uploads/${encodeURIComponent(id)}`;
-  const forget = () => safely(() => storage?.removeItem(key));
+  const sent = id;
+  const letGo = hold(sent);
+  gaveUp.set(sent, key);
+  const forget = () => {
+    gaveUp.delete(sent);
+    safely(() => storage?.removeItem(key));
+  };
   // Cancelled: the server drops what it has.
   const cancelled = () => {
     forget();
@@ -133,11 +205,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
       signal?.throwIfAborted();
       let response: Response | null = null;
       try {
-        response = await answer(`${at}?offset=${received}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/octet-stream" },
-          body: file.slice(received, Math.min(total, received + partSize)),
-        });
+        response = await sendPart(`${at}?offset=${received}`, received, file.slice(received, Math.min(total, received + partSize)));
       } catch (error) {
         if (signal?.aborted) throw error;
       }
@@ -171,6 +239,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
     return done;
   } finally {
     signal?.removeEventListener("abort", cancelled);
+    letGo();
   }
 }
 

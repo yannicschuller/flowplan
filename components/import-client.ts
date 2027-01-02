@@ -7,11 +7,13 @@ import type { ImportedCounts } from "@/lib/counted";
 import { serverMessage } from "@/lib/server-message";
 import { importRefusal } from "@/lib/import-limit";
 import { tr } from "@/lib/locale-tag";
-import { deviceOffline, OfflineNotice } from "./ui";
+import { deviceOffline, endedSession, OfflineNotice } from "./ui";
 import { showToast } from "./toast";
 import { uploading } from "./import-state";
 import { needsParts } from "@/lib/upload-progress";
 import { explainFailure } from "@/lib/unreadable-file";
+import { idempotencyHeaders } from "@/lib/idempotency-key";
+import { sendAgain } from "@/lib/upload-retry";
 
 export { importErrorText, importLimitLine, importLimitOf, importTooLargeText, type ImportLimit } from "@/lib/import-limit";
 // Refused because another import of the person still runs (#1819): the
@@ -55,7 +57,7 @@ async function sendInParts(file: File, fields: Record<string, string>, onProgres
   const { uploadInParts } = await import("@/lib/chunked-upload-client");
   const sent = uploading();
   try {
-    const response = await uploadInParts(file, { purpose: "import", fields, onProgress: ({ loaded, total }) => onProgress(total ? loaded / total : 0) });
+    const response = await uploadInParts(file, { purpose: "import", fields, onProgress: ({ loaded, total }) => onProgress(total ? loaded / total : 0), onStatus: (status) => endedSession("/api/uploads", status) });
     const data = (await response.json().catch(() => null)) as { upload?: string } | null;
     if (!response.ok || !data?.upload) throw refusal(response.status, data);
     return data.upload;
@@ -111,8 +113,9 @@ const askAgain = (status: number) => status >= 500 || status === 408 || status =
 export async function waitForJob(job: string, onProgress: (share: number | null, step?: JobStep, state?: JobState) => void, stopped: () => boolean = () => false) {
   let failures = 0,
     lastAnswer = Date.now();
-  for (;;) {
-    await new Promise((resolve) => setTimeout(resolve, Math.min(10_000, 1000 * 2 ** failures)));
+  // Soon at first, so a small import is not held up; then every second.
+  for (let asked = 0; ; asked++) {
+    await new Promise((resolve) => setTimeout(resolve, failures ? Math.min(10_000, 1000 * 2 ** failures) : Math.min(1000, 250 * 2 ** asked)));
     if (stopped()) return null;
     let response: Response | null = null;
     let data: ({ status?: string; progress?: number | null; step?: JobStep; result?: unknown; error?: string; code?: number } & JobState) | null = null;
@@ -174,40 +177,61 @@ export async function importSourceFile(
 }
 
 // A Markdown, CSV or Notion export as a ZIP (POST /api/import/zip): the
-// upload shows its progress, the work answers at the end.
-export async function importZipFile(input: { workspaceId: string; spaceId: string; file: File }, onProgress: (progress: ImportProgress) => void) {
-  let staged: string | null = null;
+// upload with its progress, then the id of the background job. Sent again
+// after a lost connection, always with the same Idempotency-Key: the import
+// starts once.
+export async function startZipImport(input: { workspaceId: string; spaceId: string; file: File }, onProgress: (progress: ImportProgress) => void): Promise<string> {
+  if (deviceOffline()) throw new OfflineNotice();
+  const body = new FormData();
+  body.set("workspaceId", input.workspaceId);
+  body.set("spaceId", input.spaceId);
+  body.set("background", "1");
+  onProgress({ phase: "upload", share: 0 });
   if (needsParts(input.file.size)) {
-    onProgress({ phase: "upload", share: 0 });
-    staged = await sendInParts(input.file, { workspaceId: input.workspaceId, spaceId: input.spaceId, target: "zip" }, (share) =>
+    const staged = await sendInParts(input.file, { workspaceId: input.workspaceId, spaceId: input.spaceId, target: "zip" }, (share) =>
       onProgress({ phase: "upload", share: Math.min(share, 0.999) }),
     );
-  }
-  return await new Promise<ImportOutcome>((resolve, reject) => {
-    const body = new FormData();
-    body.set("workspaceId", input.workspaceId);
-    body.set("spaceId", input.spaceId);
-    if (staged) {
-      body.set("upload", staged);
-      body.set("name", input.file.name);
-    } else body.set("file", input.file);
-    const request = new XMLHttpRequest();
-    request.open("POST", "/api/import/zip");
-    request.responseType = "json";
-    onProgress({ phase: "upload", share: 0 });
-    request.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded >= e.total ? { phase: "work", share: null } : { phase: "upload", share: e.loaded / e.total });
-    request.upload.onload = () => onProgress({ phase: "work", share: null });
-    request.onload = () => {
-      const data = request.response as Partial<ImportOutcome> | null;
-      if (request.status >= 200 && request.status < 300)
-        // The server's "pages" are all that were made; told apart here.
-        resolve({ rootIds: data?.rootIds || [], pages: (data?.pages || 0) - (data?.folders || 0) - (data?.databases || 0) - (data?.whiteboards || 0), folders: data?.folders, databases: data?.databases, whiteboards: data?.whiteboards, rows: data?.rows || 0, files: data?.files || 0, ...(data?.report ? { report: data.report } : {}) });
-      else reject(refusal(request.status, data));
-    };
-    request.onerror = () => reject(new Error("network"));
-    const sent = uploading();
-    request.upload.addEventListener("loadend", sent);
-    request.addEventListener("loadend", sent);
-    request.send(body);
+    body.set("upload", staged);
+    body.set("name", input.file.name);
+  } else body.set("file", input.file);
+  const headers = idempotencyHeaders();
+  const attempt = () =>
+    new Promise<Response>((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open("POST", "/api/import/zip");
+      for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
+      request.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded >= e.total ? { phase: "work", share: null } : { phase: "upload", share: e.loaded / e.total });
+      request.upload.onload = () => onProgress({ phase: "work", share: null });
+      request.onload = () => resolve(new Response(request.responseText || null, { status: request.status }));
+      // A file that cannot be read (#799) fails like a lost connection.
+      request.onerror = () => void explainFailure(new TypeError("network"), input.file).then(reject);
+      const sent = uploading();
+      request.upload.addEventListener("loadend", sent);
+      request.addEventListener("loadend", sent);
+      request.send(body);
+    });
+  const response = await sendAgain(attempt, { again: (status) => status === 502 || status === 503 || status === 504 }).catch((error) => {
+    throw error instanceof TypeError ? new Error("network") : error;
   });
+  const data = (await response.json().catch(() => null)) as { job?: string } | null;
+  if (!response.ok || !data?.job) throw refusal(response.status, data);
+  return data.job;
+}
+// Its result. The server's "pages" are all that were made; told apart here.
+export function zipOutcome(value: unknown): ImportOutcome {
+  const data = (value ?? {}) as Partial<ImportOutcome>;
+  return {
+    rootIds: data.rootIds || [],
+    pages: (data.pages || 0) - (data.folders || 0) - (data.databases || 0) - (data.whiteboards || 0),
+    folders: data.folders,
+    databases: data.databases,
+    whiteboards: data.whiteboards,
+    rows: data.rows || 0,
+    files: data.files || 0,
+    ...(data.report ? { report: data.report } : {}),
+  };
+}
+export async function importZipFile(input: { workspaceId: string; spaceId: string; file: File }, onProgress: (progress: ImportProgress) => void): Promise<ImportOutcome> {
+  const job = await startZipImport(input, onProgress);
+  return zipOutcome(await waitForJob(job, (share) => onProgress({ phase: "work", share })));
 }

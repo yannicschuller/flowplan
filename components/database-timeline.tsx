@@ -1,12 +1,14 @@
 "use client";
-import { LOCALE_TAG } from "@/lib/locale-tag";
+import { dateFormatter, LOCALE_TAG } from "@/lib/locale-tag";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { fieldWritable, recordWritable, scheduleEdge, scheduleWritable, type ScheduleEdge } from "@/lib/record-rights";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -68,8 +70,6 @@ import {
   measureObstacles,
   OffscreenChip,
   OutlineToggle,
-  TimelineArrows,
-  TimelineAxis,
   timelineKey,
   TimelineNavigation,
   TimelineZoom,
@@ -80,6 +80,7 @@ import {
   type ArrowObstacle,
   type MeasuredLink,
 } from "./timeline-frame";
+import { HoverArrows, HoverAxis, useTimelineHover } from "./timeline-hover";
 import { serverMessage } from "@/lib/server-message";
 // Touch: how long a finger rests on a bar before it moves it, and how far
 // it may wander meanwhile (further, it is a swipe that scrolls).
@@ -109,6 +110,17 @@ type LineLink = { key: string; from: string; to: string; conflict: boolean; crit
 // the pointer). `hint`: only the slot under a hovering mouse in the
 // record's own empty lane; `saving`: dropped, until the bar arrives.
 type Placing = { row: Row; line: string; range: Range; hint?: boolean; saving?: boolean };
+// Nothing is being dragged.
+const unchanged = new Map<string, Row>();
+function byTarget<L extends { to: string }>(links: L[]) {
+  const into = new Map<string, L[]>();
+  for (const link of links) {
+    const same = into.get(link.to);
+    if (same) same.push(link);
+    else into.set(link.to, [link]);
+  }
+  return into;
+}
 const parentId = (value: unknown) => (Array.isArray(value) ? value : value ? [value] : []).find((v): v is string => typeof v === "string");
 export default function DatabaseTimeline({
   pageId,
@@ -173,10 +185,10 @@ export default function DatabaseTimeline({
   const [, setMeasureTick] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false),
     [helpOpen, setHelpOpen] = useState(false);
-  // Focus (#395): the bar under the pointer, the row with the keyboard
-  // focus and the hovered arrow.
-  const [hoverLine, setHoverLine] = useState<string | null>(null),
-    [keyLine, setKeyLine] = useState<string | null>(null),
+  // Focus (#395): the bar under the pointer (components/timeline-hover.tsx),
+  // the row with the keyboard focus and the hovered arrow.
+  const hover = useTimelineHover();
+  const [keyLine, setKeyLine] = useState<string | null>(null),
     [hoverLink, setHoverLink] = useState<string | null>(null);
   const linkTimer = useRef<number>(undefined);
   // The settings open below the header line and push the grid down (no
@@ -211,7 +223,8 @@ export default function DatabaseTimeline({
     { start, end, invalidEnd } = scheduleFields(fields, view),
     rights = { editable, readOnlyFields },
     canEdit = editable && !!start && !invalidEnd && fieldWritable(rights, start),
-    today = dateDay(todayKey())!;
+    today = dateDay(todayKey())!,
+    rowsById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   // A record without a valid period gets one by pointer (#869) with the
   // rights its bar would need: the record's and both date properties'.
   const movable = (row: Row, edge: ScheduleEdge = "move") => editable && !invalidEnd && scheduleWritable(rights, row, start, end, edge);
@@ -226,7 +239,7 @@ export default function DatabaseTimeline({
     range,
     dayWidth: config.dayWidth,
     scale,
-    data: dataRange(rows.map((r) => rowRange(r, start, end))),
+    data: useMemo(() => dataRange(rows.map((r) => rowRange(r, start, end))), [rows, start, end]),
     today,
     storageId: `${pageId}:${view.id}`,
     onZoom: viewEditable ? (dayWidth) => void saveZoom(dayWidth) : undefined,
@@ -286,11 +299,11 @@ export default function DatabaseTimeline({
   // mode the records waiting for the dragged one move along.
   const shownDrag =
     drag ||
-    (landing && rows.find((r) => r.id === landing.row.id)?.version === landing.row.version ? landing : null);
+    (landing && rowsById.get(landing.row.id)?.version === landing.row.version ? landing : null);
   const preview = (() => {
-    const changed = new Map<string, Row>();
     const drag = shownDrag;
-    if (!drag?.days) return { rows, changed };
+    if (!drag?.days) return { rows, changed: unchanged };
+    const changed = new Map<string, Row>();
     try {
       const moved = {
         ...drag.row,
@@ -307,7 +320,7 @@ export default function DatabaseTimeline({
         after = rowRange(moved, start, end);
       if (shiftMode !== "off" && before && after)
         for (const [id, target] of followShifts(rows, dependencyField, start, end, config, { id: drag.row.id, range: after }, linkedDelta(dependencyType, before, after)) || []) {
-          const row = rows.find((r) => r.id === id)!;
+          const row = rowsById.get(id)!;
           changed.set(id, {
             ...row,
             cells: { ...row.cells, ...rangePatch(row, fields, view, rowRange(row, start, end)!, target) },
@@ -316,25 +329,30 @@ export default function DatabaseTimeline({
     } catch {}
     return { rows: rows.map((row) => changed.get(row.id) || row), changed };
   })();
-  const shownRow = (id: string) => preview.changed.get(id) || rows.find((r) => r.id === id);
-  const { links, cyclic } = timelineDependencies(
-      preview.rows,
-      dependencyField,
-      start,
-      end,
-      dependencyType,
+  // Worked out again when a record or a setting of the view changes, not
+  // whenever the timeline is drawn.
+  const { links, cyclic } = useMemo(
+      () => timelineDependencies(preview.rows, dependencyField, start, end, dependencyType),
+      [preview.rows, dependencyField, start, end, dependencyType],
     ),
-    critical = config.criticalPath
-      ? criticalPath(preview.rows, dependencyField, start, end, dependencyType)
-      : new Set<string>();
+    linksInto = useMemo(() => byTarget(links), [links]),
+    plan = useMemo(() => planInputs(rows, dependencyField, start, end), [rows, dependencyField, start, end]),
+    critical = useMemo(
+      () => (config.criticalPath ? criticalPath(preview.rows, dependencyField, start, end, dependencyType) : new Set<string>()),
+      [config.criticalPath, preview.rows, dependencyField, start, end, dependencyType],
+    );
   // The outline: records below their parents, in groups; collapsed state
   // per view on this device.
-  const grouping = groupField ? timelineGroups(rows, groupField, t) : null;
-  const outlineInput = rows.map((row) => ({
-    id: row.id,
-    parent: hierarchyField ? parentId(row.cells[hierarchyField.id]) : undefined,
-    group: grouping?.keyOf.get(row.id),
-  }));
+  const grouping = useMemo(() => (groupField ? timelineGroups(rows, groupField, t) : null), [rows, groupField, t]);
+  const outlineInput = useMemo(
+    () =>
+      rows.map((row) => ({
+        id: row.id,
+        parent: hierarchyField ? parentId(row.cells[hierarchyField.id]) : undefined,
+        group: grouping?.keyOf.get(row.id),
+      })),
+    [rows, hierarchyField, grouping],
+  );
   const outlineOf = (collapsed: ReadonlySet<string>) => timelineOutline(outlineInput, { groups: grouping?.groups, collapsed });
   const outlineState = useOutline({
     storageId: `${pageId}:${view.id}`,
@@ -343,28 +361,50 @@ export default function DatabaseTimeline({
     lines: (collapsed) => outlineOf(collapsed).lines.map((l) => l.id),
     onFrame: () => setMeasureTick((n) => n + 1),
   });
-  const outline = outlineOf(outlineState.collapsed);
+  const outline = useMemo(
+    () => timelineOutline(outlineInput, { groups: grouping?.groups, collapsed: outlineState.collapsed }),
+    [outlineInput, grouping, outlineState.collapsed],
+  );
   const outlined = !!hierarchyField || !!grouping;
-  const rangeOf = (id: string) => {
-    const row = shownRow(id);
-    return row ? rowRange(row, start, end) : null;
-  };
-  const summaries = outlined ? summaryRanges(outline.childrenOf, rangeOf) : new Map<string, Range>();
-  const groupMembers = new Map<string, string[]>();
-  if (grouping) for (const [id, key] of grouping.keyOf) groupMembers.set(key, [...(groupMembers.get(key) || []), id]);
+  const rangeOf = useCallback(
+    (id: string) => {
+      const row = preview.changed.get(id) || rowsById.get(id);
+      return row ? rowRange(row, start, end) : null;
+    },
+    [preview.changed, rowsById, start, end],
+  );
+  const summaries = useMemo(
+    () => (outlined ? summaryRanges(outline.childrenOf, rangeOf) : new Map<string, Range>()),
+    [outlined, outline, rangeOf],
+  );
+  // The days each group's records take up together.
+  const groupRanges = useMemo(() => {
+    const members = new Map<string, string[]>();
+    for (const [id, key] of grouping?.keyOf ?? []) {
+      const ids = members.get(key);
+      if (ids) ids.push(id);
+      else members.set(key, [id]);
+    }
+    return new Map([...members].map(([key, ids]) => [key, groupRange(ids, rangeOf)]));
+  }, [grouping, rangeOf]);
   const collapsible = outline.lines.filter((l) => l.type === "group" || l.children > 0).map((l) => l.id);
   // Links between shown lines: a hidden record's links attach to the line
   // it shows on (its collapsed parent's summary bar, or its group).
-  const lineLinks: LineLink[] = anchoredLinks(links, outline.anchor).map((l) => ({
-    key: `${l.line.from}>${l.line.to}`,
-    from: l.line.from,
-    to: l.line.to,
-    conflict: l.shift > 0 || cyclic.has(l.to),
-    critical: critical.has(l.from) && critical.has(l.to),
-    real: { from: l.from, to: l.to },
-  }));
+  const lineLinks: LineLink[] = useMemo(
+      () =>
+        anchoredLinks(links, outline.anchor).map((l) => ({
+          key: `${l.line.from}>${l.line.to}`,
+          from: l.line.from,
+          to: l.line.to,
+          conflict: l.shift > 0 || cyclic.has(l.to),
+          critical: critical.has(l.from) && critical.has(l.to),
+          real: { from: l.from, to: l.to },
+        })),
+      [links, outline, cyclic, critical],
+    ),
+    lineLinksInto = useMemo(() => byTarget(lineLinks), [lineLinks]);
   const lineOf = (id: string) => outline.anchor.get(id) || id;
-  const focus = hoverLine ?? keyLine ?? (selectedId && rows.some((r) => r.id === selectedId) ? lineOf(selectedId) : null);
+  const focus = keyLine ?? (selectedId && rowsById.has(selectedId) ? lineOf(selectedId) : null);
   const hoveredLink = hoverLink && lineLinks.find((l) => l.key === hoverLink);
   // Links the current drag would break (shown as a warning before letting go).
   const dragConflicts = drag && preview.changed.size
@@ -374,14 +414,14 @@ export default function DatabaseTimeline({
     : [];
   // The days marked in the axis: the bar dragged, else the one under the
   // pointer or with the keyboard focus (#395).
-  const highlight = (() => {
+  const highlight = (hovered: string | null) => {
     if (placing) return placing.range;
     if (shownDrag) return rangeOf(shownDrag.row.id);
-    const id = hoverLine ?? keyLine;
+    const id = hovered ?? keyLine;
     if (!id) return null;
-    if (id.startsWith("group:")) return grouping ? groupRange(groupMembers.get(id.slice(6)) || [], rangeOf) : null;
+    if (id.startsWith("group:")) return groupRanges.get(id.slice(6)) || null;
     return summaries.get(id) || rangeOf(id);
-  })();
+  };
   // Arrows follow the rendered bars, including clipping and active drags.
   useLayoutEffect(() => {
     const root = grid.current;
@@ -460,17 +500,17 @@ export default function DatabaseTimeline({
   }
   const title = (row: Row) => (titleText ? titleText(row) : cellText(row.cells[fields[0]?.id])) || t("Ohne Titel", "Untitled");
   const titleOf = (id: string) => {
-    const row = rows.find((r) => r.id === id);
+    const row = rowsById.get(id);
     return row ? title(row) : "";
   };
   const label = (
     day: number,
     options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" },
   ) =>
-    new Date(day * DAY).toLocaleDateString(LOCALE_TAG, {
+    dateFormatter(LOCALE_TAG, {
       ...options,
       timeZone: "UTC",
-    });
+    }).format(day * DAY);
   useEffect(() => {
     const current = dragging.current;
     if (
@@ -534,7 +574,9 @@ export default function DatabaseTimeline({
   // weekends when the view asks); what waits for it follows the shift mode
   // on the server.
   function resolveChange(row: Row): { change: ScheduleChange; days: number } | null {
-    const { ranges, predecessors } = planInputs(rows, dependencyField, start, end);
+    // Only what this record waits for counts: nothing else moves here.
+    const { ranges } = plan,
+      predecessors = new Map([[row.id, plan.predecessors.get(row.id) || []]]);
     const base = ranges.get(row.id),
       target = planShifts({ ranges, predecessors, type: dependencyType, scope: [row.id], avoidWeekends: settings.avoidWeekends })?.get(row.id);
     if (!base || !target) return null;
@@ -876,7 +918,7 @@ export default function DatabaseTimeline({
       onStart: () => {
         placeActive.current = true;
         setError("");
-        setHoverLine(null);
+        hover.clear();
       },
       onMove: (point) => {
         target = at(point.x, point.y);
@@ -986,7 +1028,7 @@ export default function DatabaseTimeline({
   // A row's bar, its summary bar (parents, #394) or a group's.
   function lane(line: OutlineLine, row: Row | null) {
     const id = line.id;
-    const summary = line.type === "group" ? groupRange(groupMembers.get(line.key) || [], rangeOf) : summaries.get(id);
+    const summary = line.type === "group" ? groupRanges.get(line.key) : summaries.get(id);
     const effective = row ? preview.changed.get(row.id) || row : null;
     const own = effective ? rowRange(effective, start, end) : null;
     const name = row ? title(row) : line.type === "group" ? line.label : "";
@@ -1020,8 +1062,8 @@ export default function DatabaseTimeline({
               className={`timeline-range summary label-${side}${box.clippedStart ? " clipped-start" : ""}${box.clippedEnd ? " clipped-end" : ""}${linkHover ? " link-hover" : ""}`}
               style={{ left: box.left, width: box.width, "--bar-left": `${box.left}px` } as React.CSSProperties}
               title={`${label(summary.start, { day: "numeric", month: "short", year: "numeric" })} – ${label(summary.end, { day: "numeric", month: "short", year: "numeric" })}`}
-              onPointerEnter={() => setHoverLine(id)}
-              onPointerLeave={() => setHoverLine((h) => (h === id ? null : h))}
+              onPointerEnter={() => hover.enter(id)}
+              onPointerLeave={() => hover.leave(id)}
             >
               {row ? (
                 <button className="timeline-range-body" aria-label={text} onClick={() => onOpen(row.id)} />
@@ -1073,7 +1115,7 @@ export default function DatabaseTimeline({
     // arrow, or all of them while the row has the keyboard focus.
     const removable =
       linkable && recordWritable(rights, row) && bar
-        ? lineLinks.filter((l) => l.to === id && l.real.to === row.id && l.real.from === l.from && (hoverLink === l.key || keyLine === id))
+        ? (lineLinksInto.get(id) || []).filter((l) => l.real.to === row.id && l.real.from === l.from && (hoverLink === l.key || keyLine === id))
         : [];
     const toStart = dependencyType === "fs" || dependencyType === "ss";
     // No valid period: the empty lane takes a press-drag or a click (#869).
@@ -1093,8 +1135,8 @@ export default function DatabaseTimeline({
             className={`timeline-range${preview.changed.has(row.id) || drag?.row.id === row.id ? " is-dragging" : ""}${drag?.row.id === row.id && drag.unschedule ? " is-unscheduling" : ""}${critical.has(row.id) ? " critical" : ""}${color ? ` colored opt-${color}` : ""}${linkHover ? " link-hover" : ""}${linking && linking.from !== row.id ? " link-target" : ""}${outside ? ` label-${outside}` : ""}${bar.clippedStart ? " clipped-start" : ""}${bar.clippedEnd ? " clipped-end" : ""}${milestone ? " milestone" : ""}`}
             style={{ left: bar.left, width: bar.width, "--bar-left": `${bar.left}px` } as React.CSSProperties}
             title={`${label(range!.start, { day: "numeric", month: "short", year: "numeric" })} – ${label(range!.end, { day: "numeric", month: "short", year: "numeric" })}`}
-            onPointerEnter={() => setHoverLine(id)}
-            onPointerLeave={() => setHoverLine((h) => (h === id ? null : h))}
+            onPointerEnter={() => hover.enter(id)}
+            onPointerLeave={() => hover.leave(id)}
           >
             <button
               className="timeline-range-body"
@@ -1226,7 +1268,7 @@ export default function DatabaseTimeline({
       );
     const r = row!;
     const name = title(r);
-    const incoming = links.filter((l) => l.to === r.id),
+    const incoming = linksInto.get(r.id) || [],
       shift = Math.max(0, ...incoming.map((l) => l.shift)),
       loop = cyclic.has(r.id),
       blockers = incoming
@@ -1243,8 +1285,8 @@ export default function DatabaseTimeline({
           // Without a valid period: dragged onto the timeline (#869).
           onPointerDown={placeable(r) ? (event) => dragFromOutline(event, r) : undefined}
           title={name}
-          onPointerEnter={() => setHoverLine(line.id)}
-          onPointerLeave={() => setHoverLine((h) => (h === line.id ? null : h))}
+          onPointerEnter={() => hover.enter(line.id)}
+          onPointerLeave={() => hover.leave(line.id)}
         >
           {name}
         </button>
@@ -1285,7 +1327,6 @@ export default function DatabaseTimeline({
       </div>
     );
   }
-  const rowsById = new Map(rows.map((r) => [r.id, r]));
   // While a bar is moved, the title column is where it loses its period
   // (#970): highlighted, with the hint in its heading.
   const unscheduleTarget = drag?.operation === "move" && !!drag.moved && clearable(drag.row);
@@ -1749,7 +1790,7 @@ export default function DatabaseTimeline({
                               `“${titleOf(r.from)}” → “${titleOf(r.to)}” (via ${r.via.map((v) => `“${titleOf(v)}”`).join(" → ")})`,
                             )}
                           </span>
-                          {linkable && recordWritable(rights, rows.find((x) => x.id === r.to)) && (
+                          {linkable && recordWritable(rights, rowsById.get(r.to)) && (
                             <button className="button compact" disabled={busy} onClick={() => void command({ action: "timeline.unlink", from: r.from, to: r.to })}>
                               {t("Entfernen", "Remove")}
                             </button>
@@ -1780,7 +1821,7 @@ export default function DatabaseTimeline({
             <p className="timeline-drag-warning" role="status">
               <Warning size={15} weight="fill" />{" "}
               {(() => {
-                const name = (id: string) => title(preview.rows.find((r) => r.id === id) || rows.find((r) => r.id === id)!);
+                const name = (id: string) => title(preview.changed.get(id) || rowsById.get(id)!);
                 const first = dragConflicts[0];
                 return dragConflicts.length > 1
                   ? t(
@@ -1831,9 +1872,10 @@ export default function DatabaseTimeline({
                     </span>
                   )}
                 </strong>
-                <TimelineAxis frame={frame} tag={LOCALE_TAG} t={t} highlight={highlight} />
+                <HoverAxis frame={frame} tag={LOCALE_TAG} t={t} hover={hover} days={highlight} />
               </div>
-              <TimelineArrows
+              <HoverArrows
+                hover={hover}
                 id={view.id}
                 frame={frame}
                 links={measured.links}

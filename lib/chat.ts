@@ -301,7 +301,9 @@ export async function chatAccess(user: Identity, channel: ChatChannel): Promise<
     encrypted,
   };
 }
-const isPromoted = async (channelId: string, userId: string) => !!(await one("SELECT 1 FROM chat_admins WHERE channel_id=? AND user_id=?", channelId, userId));
+const adminKey = (channelId: string, userId: string) => `chat-admin:${channelId}:${userId}`;
+const isPromoted = async (channelId: string, userId: string) =>
+  await memoized(adminKey(channelId, userId), async () => !!(await one("SELECT 1 FROM chat_admins WHERE channel_id=? AND user_id=?", channelId, userId)));
 export async function mayReadChannel(user: Identity, channel: ChatChannel) {
   return !!(await reading(user, channel));
 }
@@ -328,6 +330,19 @@ async function primeMembers(channels: ChatChannel[], people: string[]) {
   if (writeGeneration() !== before) return;
   const members = new Set(rows.map((r) => memberKey(r.channel_id, r.user_id)));
   primeMemo(closed.flatMap((channelId) => people.map((person): [string, unknown] => [memberKey(channelId, person), members.has(memberKey(channelId, person))])));
+}
+// isMember() and isPromoted() of one person in all of these conversations.
+async function primeStanding(userId: string, channels: ChatChannel[]) {
+  const before = writeGeneration();
+  const member = new Set((await all<{ channel_id: string }>("SELECT channel_id FROM chat_members WHERE user_id=?", userId)).map((r) => r.channel_id));
+  const admin = new Set((await all<{ channel_id: string }>("SELECT channel_id FROM chat_admins WHERE user_id=?", userId)).map((r) => r.channel_id));
+  if (writeGeneration() !== before) return;
+  primeMemo(
+    channels.flatMap((c): [string, unknown][] => [
+      [memberKey(c.id, userId), member.has(c.id)],
+      [adminKey(c.id, userId), admin.has(c.id)],
+    ]),
+  );
 }
 // A conversation the person may read (404 otherwise: nobody learns that a
 // private channel exists).
@@ -1013,17 +1028,39 @@ async function levelsOf(people: string[], channel: ChatChannel, now = Date.now()
 // Messages one did not write after what one read: in the channel itself
 // (replies only when also sent to the channel), not deleted.
 const VISIBLE = "(m.thread_id IS NULL OR m.also_channel=1) AND m.deleted_at IS NULL";
-async function unreadOf(userId: string, channel: ChatChannel) {
+type Unread = { messages: number; mentions: number };
+const NOTHING_UNREAD: Unread = { messages: 0, mentions: 0 };
+const MENTIONED = `CASE WHEN m.mentions LIKE ? OR m.mentions LIKE '%"channel"%' THEN 1 ELSE 0 END`;
+async function unreadOf(userId: string, channel: ChatChannel): Promise<Unread> {
   const read = Number((await one<{ read_seq: number }>("SELECT read_seq FROM chat_reads WHERE channel_id=? AND user_id=?", channel.id, userId))?.read_seq || 0);
-  if (read >= channel.last_seq) return { messages: 0, mentions: 0 };
+  if (read >= channel.last_seq) return NOTHING_UNREAD;
   const row = await one<{ n: number | string; m: number | string }>(
-    `SELECT COUNT(*) n,SUM(CASE WHEN m.mentions LIKE ? OR m.mentions LIKE '%"channel"%' THEN 1 ELSE 0 END) m FROM chat_messages m WHERE m.channel_id=? AND m.seq>? AND ${VISIBLE} AND (m.author_id IS NULL OR m.author_id<>?)`,
+    `SELECT COUNT(*) n,SUM(${MENTIONED}) m FROM chat_messages m WHERE m.channel_id=? AND m.seq>? AND ${VISIBLE} AND (m.author_id IS NULL OR m.author_id<>?)`,
     `%"${userId}"%`,
     channel.id,
     read,
     userId,
   );
   return { messages: Number(row?.n || 0), mentions: Number(row?.m || 0) };
+}
+// The same for many conversations in one statement. Counted per conversation
+// (not joined and grouped): PostgreSQL would read all messages of all of them.
+async function unreadIn(userId: string, channelIds: string[]): Promise<Map<string, Unread>> {
+  if (!channelIds.length) return new Map();
+  const rows = await all<{ id: string; counts: string }>(
+    `SELECT c.id,(SELECT COUNT(*)||' '||COALESCE(SUM(${MENTIONED}),0) FROM chat_messages m WHERE m.channel_id=c.id AND m.seq>COALESCE(r.read_seq,0) AND ${VISIBLE} AND (m.author_id IS NULL OR m.author_id<>?)) counts
+     FROM chat_channels c LEFT JOIN chat_reads r ON r.channel_id=c.id AND r.user_id=? WHERE c.id IN ${sql.jsonValues()}`,
+    `%"${userId}"%`,
+    userId,
+    userId,
+    JSON.stringify(channelIds),
+  );
+  return new Map(
+    rows.map((r) => {
+      const [messages, mentions] = r.counts.split(" ").map(Number);
+      return [r.id, { messages, mentions }];
+    }),
+  );
 }
 
 // ---- Notifications ----
@@ -1177,7 +1214,8 @@ export type ChatMessageView = {
   deleted: boolean;
   reactions: { emoji: string; count: number; mine: boolean }[];
   // clip: a video clip (lib/clips.ts) – the player with its transcript.
-  attachments: { id: string; name: string; mime: string; size: number; url: string; clip?: true }[];
+  // width, height: of a picture, when they are known.
+  attachments: { id: string; name: string; mime: string; size: number; url: string; clip?: true; width?: number; height?: number }[];
   links: { pageId: string; rowId: string | null }[];
   mayEdit: boolean;
   mayDelete: boolean;
@@ -1209,8 +1247,8 @@ async function messageViews(user: Identity, channel: ChatChannel, access: ChatAc
   const ids = rows.map((r) => r.id);
   const reactions = await reactionsOf(user, ids);
   const files = ids.length
-    ? await all<{ message_id: string; id: string; name: string; mime: string; size: number; deleted_at: string | null }>(
-        `SELECT a.message_id,f.id,f.name,f.mime,f.size,f.deleted_at FROM chat_attachments a JOIN files f ON f.id=a.file_id WHERE a.message_id IN ${sql.jsonValues()} ORDER BY a.position`,
+    ? await all<{ message_id: string; id: string; name: string; mime: string; size: number; deleted_at: string | null; width: number | null; height: number | null }>(
+        `SELECT a.message_id,f.id,f.name,f.mime,f.size,f.deleted_at,f.width,f.height FROM chat_attachments a JOIN files f ON f.id=a.file_id WHERE a.message_id IN ${sql.jsonValues()} ORDER BY a.position`,
         JSON.stringify(ids),
       )
     : [];
@@ -1253,7 +1291,7 @@ async function messageViews(user: Identity, channel: ChatChannel, access: ChatAc
       reactions: reactions.get(m.id) || [],
       attachments: files
         .filter((f) => f.message_id === m.id && !f.deleted_at)
-        .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}`, ...(clips.has(f.id) ? { clip: true as const } : {}) })),
+        .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}`, ...(clips.has(f.id) ? { clip: true as const } : {}), ...(f.width && f.height ? { width: f.width, height: f.height } : {}) })),
       links: shownLinks,
       mayEdit: mine && !m.deleted_at && access.post,
       mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin || (!!m.webhook_id && access.channelAdmin)),
@@ -1306,6 +1344,8 @@ export type ChannelSummary = {
   encrypted: boolean;
   members?: { id: string; name: string }[];
   lastSeq: number;
+  // Up to which message this person read.
+  readSeq: number;
   lastMessageAt: number | null;
   unread: number;
   mentions: number;
@@ -1353,11 +1393,40 @@ async function linkedPageFor(user: Identity, channel: ChatChannel): Promise<Chan
   const encrypted = !!(await encryptedSpace(page.space_id));
   return { id: page.id, title: encrypted ? null : page.title, icon: encrypted ? "" : page.icon || "", kind: page.kind };
 }
-async function summary(user: Identity, channel: ChatChannel, access: ChatAccess): Promise<ChannelSummary> {
-  const read = await one<{ notify: NotifyLevel | null; muted_until: number | null; left_at: number | null }>("SELECT notify,muted_until,left_at FROM chat_reads WHERE channel_id=? AND user_id=?", channel.id, user.id);
+type ReadState = { read_seq: number; notify: NotifyLevel | null; muted_until: number | null; left_at: number | null };
+const readStates = async (userId: string) =>
+  new Map((await all<ReadState & { channel_id: string }>("SELECT channel_id,read_seq,notify,muted_until,left_at FROM chat_reads WHERE user_id=?", userId)).map((r) => [r.channel_id, r]));
+// What summary() asks the database for each conversation, for many of them
+// asked at once (listChannels).
+type Looked = { reads: Map<string, ReadState>; unread: Map<string, Unread>; members: Map<string, { id: string; name: string }[]>; receipts: Map<string, NonNullable<ChannelSummary["receipts"]>> | undefined };
+async function lookUp(userId: string, channels: ChatChannel[], reads: Map<string, ReadState>): Promise<Looked> {
+  const closed = channels.filter((c) => c.kind === "direct" || c.private).map((c) => c.id);
+  const people = closed.length
+    ? await all<{ channel_id: string; id: string; name: string }>(
+        `SELECT c.channel_id,u.id,u.name FROM chat_members c JOIN users u ON u.id=c.user_id WHERE c.channel_id IN ${sql.jsonValues()} ORDER BY lower(u.name),u.id`,
+        JSON.stringify(closed),
+      )
+    : [];
+  const members = new Map<string, { id: string; name: string }[]>(closed.map((channelId) => [channelId, []]));
+  for (const p of people) members.get(p.channel_id)!.push({ id: p.id, name: p.name });
+  const direct = channels.filter((c) => c.kind === "direct").map((c) => c.id);
+  return {
+    reads,
+    unread: await unreadIn(
+      userId,
+      channels.filter((c) => Number(c.last_seq) > Number(reads.get(c.id)?.read_seq ?? 0)).map((c) => c.id),
+    ),
+    members,
+    receipts: direct.length ? await (await import("./chat-extras")).readReceiptsIn(userId, direct) : undefined,
+  };
+}
+async function summary(user: Identity, channel: ChatChannel, access: ChatAccess, looked?: Looked): Promise<ChannelSummary> {
+  const read = looked
+    ? looked.reads.get(channel.id)
+    : await one<ReadState>("SELECT read_seq,notify,muted_until,left_at FROM chat_reads WHERE channel_id=? AND user_id=?", channel.id, user.id);
   const own = read?.notify ?? null;
   const mutedUntil = read?.muted_until != null && Number(read.muted_until) > Date.now() ? Number(read.muted_until) : null;
-  const unread = await unreadOf(user.id, channel);
+  const unread = looked ? (looked.unread.get(channel.id) ?? NOTHING_UNREAD) : await unreadOf(user.id, channel);
   return {
     id: channel.id,
     workspaceId: channel.workspace_id,
@@ -1369,8 +1438,9 @@ async function summary(user: Identity, channel: ChatChannel, access: ChatAccess)
     private: !!channel.private,
     archived: !!channel.archived_at,
     encrypted: access.encrypted,
-    ...(channel.kind === "direct" || channel.private ? { members: await memberList(channel.id) } : {}),
+    ...(channel.kind === "direct" || channel.private ? { members: looked?.members.get(channel.id) ?? (await memberList(channel.id)) } : {}),
     lastSeq: Number(channel.last_seq),
+    readSeq: Number(read?.read_seq ?? 0),
     lastMessageAt: channel.last_message_at === null ? null : Number(channel.last_message_at),
     unread: unread.messages,
     mentions: unread.mentions,
@@ -1380,7 +1450,7 @@ async function summary(user: Identity, channel: ChatChannel, access: ChatAccess)
     mayManage: access.manage && channel.kind === "channel",
     mayDelete: access.admin && channel.kind === "channel" && !channel.general,
     ...(channel.name_cipher ? { nameCipher: channel.name_cipher } : {}),
-    ...(channel.kind === "direct" ? { receipts: await (await import("./chat-extras")).readReceipts(user.id, channel) } : {}),
+    ...(channel.kind === "direct" ? { receipts: looked ? looked.receipts && (looked.receipts.get(channel.id) ?? []) : await (await import("./chat-extras")).readReceipts(user.id, channel) } : {}),
     icon: channel.icon ?? null,
     description: channel.description ?? null,
     linkedPage: await linkedPageFor(user, channel),
@@ -1400,29 +1470,44 @@ async function summary(user: Identity, channel: ChatChannel, access: ChatAccess)
 // GET /api/chat/channels: the conversations of the workspace this person
 // may read – the channels of the spaces (each space's "Allgemein" made
 // when chat is on) and the direct conversations – with unread counts.
-export async function listChannels(user: Identity, workspaceId: string) {
-  await requireChatPerson(user, uuid.parse(workspaceId));
-  const enabled = await chatEnabled(workspaceId);
-  const spaces = (await all<Space>("SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL", workspaceId)).filter((s) => !s.deleted_at);
-  const readableSpaces: Space[] = [];
-  for (const space of spaces) if (await spaceRole(user, space)) readableSpaces.push(space);
-  if (enabled && user.apiScope !== "read") for (const space of readableSpaces) await ensureGeneral(space);
-  const rows = await all<ChatChannel>(
-    "SELECT * FROM chat_channels WHERE workspace_id=? ORDER BY kind,general DESC,lower(COALESCE(name,'')),created_at,id",
-    workspaceId,
-  );
-  const channels: ChannelSummary[] = [];
-  const direct: ChannelSummary[] = [];
-  for (const channel of rows) {
-    const access = await chatAccess(user, channel);
-    if (!access.read) continue;
-    (channel.kind === "direct" ? direct : channels).push(await summary(user, channel, access));
-  }
-  direct.sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0));
-  const retention = (await one<{ chat_retention_days: number | null }>("SELECT chat_retention_days FROM workspaces WHERE id=?", workspaceId))?.chat_retention_days ?? null;
-  // "Anzeigen, wenn ich schreibe" (lib/chat-typing.ts).
-  const showTyping = await (await import("./chat-typing")).typingShown(user.id);
-  return { enabled, retentionDays: retention === null ? null : Number(retention), showTyping, channels, direct };
+// `only`: these conversations alone (what a live signal named), with all of
+// them in the list's order as [id, last message, read up to]: a tab puts
+// them in their place, drops what the person no longer reads, and sees what
+// else changed (read on another device).
+export type ChannelPlace = [id: string, lastSeq: number, readSeq: number];
+const CHANNELS_ORDER = "ORDER BY kind,general DESC,lower(COALESCE(name,'')),created_at,id";
+export async function listChannels(user: Identity, workspaceId: string, only?: string[]) {
+  return await withReadMemo(async () => {
+    await requireChatPerson(user, uuid.parse(workspaceId));
+    const enabled = await chatEnabled(workspaceId);
+    const channelRows = async () => await all<ChatChannel>(`SELECT * FROM chat_channels WHERE workspace_id=? ${CHANNELS_ORDER}`, workspaceId);
+    let rows = await channelRows();
+    if (enabled && user.apiScope !== "read") {
+      const made = new Set(rows.filter((c) => c.general).map((c) => c.space_id));
+      let fresh = false;
+      for (const space of await all<Space>("SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL", workspaceId)) {
+        if (made.has(space.id) || !(await spaceRole(user, space))) continue;
+        await ensureGeneral(space);
+        fresh = true;
+      }
+      if (fresh) rows = await channelRows();
+    }
+    await primeStanding(user.id, rows);
+    const readable: ChatChannel[] = [];
+    for (const channel of rows) if (await mayReadChannel(user, channel)) readable.push(channel);
+    const last = (c: ChatChannel) => Number(c.last_message_at ?? 0);
+    const ordered = [...readable.filter((c) => c.kind !== "direct"), ...readable.filter((c) => c.kind === "direct").sort((a, b) => last(b) - last(a))];
+    const asked = only ? ordered.filter((c) => only.includes(c.id)) : ordered;
+    const reads = await readStates(user.id);
+    const looked = await lookUp(user.id, asked, reads);
+    const channels: ChannelSummary[] = [];
+    const direct: ChannelSummary[] = [];
+    for (const channel of asked) (channel.kind === "direct" ? direct : channels).push(await summary(user, channel, await chatAccess(user, channel), looked));
+    const retention = (await one<{ chat_retention_days: number | null }>("SELECT chat_retention_days FROM workspaces WHERE id=?", workspaceId))?.chat_retention_days ?? null;
+    // "Anzeigen, wenn ich schreibe" (lib/chat-typing.ts).
+    const showTyping = await (await import("./chat-typing")).typingShown(user.id);
+    return { enabled, retentionDays: retention === null ? null : Number(retention), showTyping, channels, direct, ...(only ? { order: ordered.map((c): ChannelPlace => [c.id, Number(c.last_seq), Number(reads.get(c.id)?.read_seq ?? 0)]) } : {}) };
+  });
 }
 // The conversations with unread messages that notify, across the person's
 // workspaces, newest first (the app's "Chat" widget, #1158): `count` as the

@@ -16,13 +16,14 @@ import dynamic from "next/dynamic";
 import { ArrowDown, ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { LoadFailed, LoadState } from "../load-state";
+import { ListSkeleton } from "../skeleton";
 import { PageIcon, api, reportError, showNotice } from "../ui";
 import { focusSoon, useLiveWhen } from "../focus-after";
 import { useBackLayer } from "../use-back-layer";
 import { showToast, showUndo } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { useE2ee, decryptChats, decryptedChat, encryptChat, openSpace } from "../e2ee-store";
-import { ChatMessageItem, type MessageActions } from "./chat-message";
+import { ChatMessageItem, useSteadyActions, type MessageActions } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
 import { useMessageKeys } from "./message-keys";
 import { useConversation, useThread } from "./use-conversation";
@@ -30,18 +31,17 @@ import { useChatWords } from "./chat-names";
 import { useLoad } from "../use-load";
 import { conversationOf, loadChatList, patchConversation, useChatList } from "./chat-store";
 import { ThreadMessages } from "./thread-messages";
-import { TypingLine, useTypers, useTypingSender } from "./typing";
+import { TypingLine, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
 import { PENDING_SEQ, chatHash, conversationTitle, countSince, dayKey, lastStoredSeq, mentionsOf, readMark, runsOn, scrollToMessage, unreadLine, unreadLineOlder, type ChatMessage, type UnreadLine } from "@/lib/chat-client";
 import { chatDraftKey, forgetConversationDrafts } from "@/lib/chat-drafts";
 import { dropUnsent, inOrder, keepUnsent, onUnsentChange, unsentOf } from "@/lib/chat-outbox";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { NotifyLevel } from "@/lib/chat";
-import type { PersonPresence } from "@/lib/chat-presence";
 import type { MediaPick } from "../media-picker";
 import { CallAnnounce, CallBanner, CallStartButton, startConversationCall, useConversationCall, VoiceRoomBar } from "./chat-call";
-import { PresenceDot, usePresence, usePresenceWords } from "./presence";
-import { uploadToChat } from "./chat-upload";
+import { PersonDot, PersonPresenceLine } from "./presence";
+import { uploadToChat, type ChatUpload } from "./chat-upload";
 import { safeCollisionPadding } from "../safe-area";
 import { usingKeyboard } from "../input-modality";
 
@@ -157,7 +157,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const encrypted = !!channel?.encrypted;
   // What is typed stays on this device, but never in an encrypted
   // conversation: only once the server said just now that it is none.
-  const keepsDrafts = conv.channel?.encrypted === false;
+  const keepsDrafts = conv.fresh && conv.channel?.encrypted === false;
   useEffect(() => {
     if (encrypted) forgetConversationDrafts(me, channelId);
   }, [encrypted, me, channelId]);
@@ -186,9 +186,6 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     () => (channel?.kind === "direct" || channel?.private ? (channel.members ?? []) : ctx.members.filter((p) => !p.guest)).filter((p) => p.id !== me),
     [channel, ctx.members, me],
   );
-  // Who is online, away or in a call (#951, components/chat/presence.tsx).
-  const presence = usePresence(ctx.workspaceId);
-  const presenceWords = usePresenceWords();
   const partner = channel?.kind === "direct" ? (channel.members ?? []).filter((p) => p.id !== me) : [];
   // The conversation's call (#952, components/chat/chat-call.tsx).
   const call = useConversationCall(channel ? channel.kind : null, channelId);
@@ -205,8 +202,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   useEffect(() => setNewLine(undefined), [channelId]);
   useEffect(() => {
     if (newLine) setNewLine(unreadLineOlder(newLine, conv.messages, me));
-    else if (conv.loaded && !conv.hasNewer && conv.channel) setNewLine(unreadLine(conv.messages, conv.channel.unread, me));
-  }, [newLine, conv.loaded, conv.hasNewer, conv.channel, conv.messages, me]);
+    else if (conv.fresh && !conv.hasNewer && conv.channel) setNewLine(unreadLine(conv.messages, conv.channel.unread, me));
+  }, [newLine, conv.fresh, conv.hasNewer, conv.channel, conv.messages, me]);
 
   // Scrolling: to the target or the "Neu" line first, else to the end; the
   // end stays in view while one is there; older pages keep the place. The
@@ -242,6 +239,9 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const behind = useRef(false);
   const toEnd = useRef(false);
   const placed = useRef<string | null>(null);
+  // Scrolled up before the server answered (use-conversation.ts): what one
+  // reads there stays in view.
+  const early = useRef<ReturnType<typeof reading>>(null);
   const [flash, setFlash] = useState<string | null>(null);
   useLayoutEffect(() => {
     const box = list.current;
@@ -250,7 +250,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       // Another part follows (a link, or the conversation without one): placed anew.
       setAtEnd(true);
       behind.current = toEnd.current = false;
-      placed.current = anchor.current = null;
+      placed.current = anchor.current = early.current = null;
       return;
     }
     if (behind.current && !conv.hasNewer) {
@@ -270,6 +270,16 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       return;
     }
     const key = `${channelId}:${target.id ?? ""}`;
+    if (early.current && conv.fresh) {
+      const at = early.current;
+      early.current = null;
+      const el = box.querySelector(`[data-chat-message="${at.id}"]`);
+      if (el) {
+        box.scrollTop += endOf(box, el) - at.end;
+        placed.current = key;
+        return;
+      }
+    }
     if (placed.current !== key && (newSince !== undefined || conv.hasNewer)) {
       placed.current = key;
       // A linked reply further back: its thread's message.
@@ -291,7 +301,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     }
     if (atEnd.current) box.scrollTop = box.scrollHeight;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setAtEnd is new on every render and reads only what is listed here
-  }, [conv.messages, conv.loaded, conv.hasNewer, conv.olderAnswers, channelId, target, newSince]);
+  }, [conv.messages, conv.loaded, conv.fresh, conv.hasNewer, conv.olderAnswers, channelId, target, newSince]);
   // Pictures and link previews get their height only once they are there,
   // the box a smaller one with the keyboard: the end stays in view then too.
   const count = conv.messages.length;
@@ -329,7 +339,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [conv.hasOlder, conv.loadOlder, conv.loaded]);
+  }, [conv.hasOlder, conv.loadOlder, conv.loaded, conv.fresh]);
   // Newer ones while the end of a part further back is near; looked at again
   // with every page, the end can still be in view then.
   useEffect(() => {
@@ -374,13 +384,17 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     readSent.current = 0;
   }, [channelId]);
   const markRead = useCallback(() => {
-    if (!atEnd.current || conv.hasNewer || document.visibilityState !== "visible") return;
+    if (!conv.fresh || !atEnd.current || conv.hasNewer || document.visibilityState !== "visible") return;
     const seq = readMark(conv.messages, readSent.current);
     if (seq === null || (conv.channel && conv.channel.unread === 0 && readSent.current > 0)) return;
     readSent.current = seq;
-    patchConversation(ctx.workspaceId, channelId, { unread: 0, mentions: 0 });
-    void api("/api/command", { action: "chat.read", channelId, seq }).catch(() => {});
-  }, [conv.messages, conv.hasNewer, conv.channel, ctx.workspaceId, channelId]);
+    patchConversation(ctx.workspaceId, channelId, { unread: 0, mentions: 0, readSeq: seq });
+    void api("/api/command", { action: "chat.read", channelId, seq }).catch(() => {
+      // Not stored: the server's count holds again, and it is said once more.
+      readSent.current = 0;
+      patchConversation(ctx.workspaceId, channelId, { readSeq: 0 });
+    });
+  }, [conv.fresh, conv.messages, conv.hasNewer, conv.channel, ctx.workspaceId, channelId]);
   useEffect(() => {
     const timer = window.setTimeout(markRead, 600);
     const shown = () => markRead();
@@ -430,7 +444,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           editedAt: null,
           deleted: false,
           reactions: [],
-          attachments: files.map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, url: f.url })),
+          attachments: files.map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, url: f.url, width: f.width, height: f.height })),
           links: [],
           mayEdit: false,
           mayDelete: false,
@@ -536,6 +550,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     },
     openPage: (pageId, rowId) => ctx.onOpenPage(pageId, rowId),
   };
+  const steadyActions = useSteadyActions(actions);
+  const threadActions = useMemo(() => ({ ...steadyActions, thread: undefined }), [steadyActions]);
   const threadState = useThread(channelId, thread);
   const threadLive = useLiveWhen(!!threadState.parent);
   // One's own messages not confirmed yet: shown here again after leaving the
@@ -630,8 +646,6 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const typingOn = mayPost && showTyping && (!encrypted || keyOpen);
   const sayTyping = useTypingSender(channelId, null, typingOn);
   const sayThreadTyping = useTypingSender(channelId, thread, typingOn && !!thread);
-  const typers = useTypers(channelId, null, me);
-  const threadTypers = useTypers(channelId, thread, me);
   const levelLabel: Record<NotifyLevel, string> = {
     all: t("Alle Nachrichten", "All messages"),
     mentions: t("Nur Erwähnungen", "Mentions only"),
@@ -673,7 +687,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             mayPost={mayPost}
             encrypted={encrypted}
             pinned={conv.pinned.includes(m.id)}
-            actions={inThread ? { ...actions, thread: undefined } : actions}
+            actions={inThread ? threadActions : steadyActions}
           />
         </Fragment>
       );
@@ -712,11 +726,11 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           </span>
           <div className="chat-header-title">
             <h1>
-              {partner.length === 1 && <PresenceDot presence={presence[partner[0].id]} />}
+              {partner.length === 1 && <PersonDot workspaceId={ctx.workspaceId} userId={partner[0].id} />}
               {title || "…"}
             </h1>
             {channel?.topic && <p className="chat-topic">{channel.topic}</p>}
-            {partner.length === 1 && presence[partner[0].id] && <p className="chat-topic">{presenceWords(presence[partner[0].id])}</p>}
+            {partner.length === 1 && <PersonPresenceLine workspaceId={ctx.workspaceId} userId={partner[0].id} className="chat-topic" />}
           </div>
           {channel?.linkedPage && (
             // The linked page (schema 185): only sent to who may read it.
@@ -817,6 +831,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             lastTop.current = box.scrollTop;
             // Scrolled on while older messages are on their way.
             if (anchor.current) anchor.current.at = reading(box);
+            if (!conv.fresh) early.current = atEnd.current ? null : reading(box);
             if (atEnd.current) markRead();
           }}
         >
@@ -831,7 +846,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           </div>
           {!conv.loaded ? (
             <LoadState error={null} onRetry={conv.retry}>
-              <p className="chat-loading muted">{t("Wird geladen …", "Loading …")}</p>
+              <ListSkeleton rows={8} avatar />
             </LoadState>
           ) : (
             renderList(conv.messages, false)
@@ -871,7 +886,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             </ul>
           </details>
         )}
-        <TypingLine ids={typers} people={people} />
+        <TypingLine channelId={channelId} threadId={null} me={me} people={people} />
         {channel && !channel.mayPost ? (
           <p className="chat-readonly muted">{channel.archived ? t("Diese Unterhaltung ist archiviert.", "This conversation is archived.") : t("Du kannst hier nur lesen.", "You can only read here.")}</p>
         ) : channel && !channel.mayPostTop ? (
@@ -905,9 +920,9 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             pages={composerPages}
             workspaceId={ctx.workspaceId}
             attach={!encrypted}
-            upload={!encrypted ? (file) => (ctx.upload ? ctx.upload(channelId, file) : uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again."))) : undefined}
+            upload={!encrypted ? (file, watch) => (ctx.upload ?? uploadToChat)(channelId, file, watch) : undefined}
             clips={!encrypted}
-            presence={presence}
+            online
             disabled={!channel || (encrypted && !keyOpen)}
             instant
             onSend={(text, files) => send(text, files)}
@@ -948,11 +963,11 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               renderList([threadState.parent, ...threadState.replies], true)
             ) : (
               <LoadState size="sm" error={threadState.error} onRetry={() => void threadState.reload()}>
-                <p className="chat-loading muted">{t("Wird geladen …", "Loading …")}</p>
+                <ListSkeleton rows={3} avatar />
               </LoadState>
             )}
           </ThreadMessages>
-          <TypingLine ids={threadTypers} people={people} />
+          <TypingLine channelId={channelId} threadId={thread} me={me} people={people} />
           {mayPost && channel?.mayReply !== false && (
             <ThreadComposer
               key={thread}
@@ -964,8 +979,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               alsoChannel={channel?.mayAlsoChannel !== false}
               disabled={encrypted && !keyOpen}
               attach={!encrypted}
-              presence={presence}
-              upload={!encrypted ? (file) => uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again.")) : undefined}
+              upload={!encrypted ? (file, watch) => uploadToChat(channelId, file, watch) : undefined}
               onSend={(text, files, also) => send(text, files, thread, also)}
               onTyping={sayThreadTyping}
             />
@@ -1004,7 +1018,6 @@ function ThreadComposer({
   alsoChannel,
   disabled,
   attach,
-  presence,
   upload,
   onSend,
   onTyping,
@@ -1018,8 +1031,7 @@ function ThreadComposer({
   alsoChannel: boolean;
   disabled: boolean;
   attach: boolean;
-  presence: Readonly<Record<string, PersonPresence>>;
-  upload?: (file: File) => Promise<MediaPick>;
+  upload?: ChatUpload;
   onSend: (text: string, files: MediaPick[], alsoChannel: boolean) => Promise<boolean>;
   onTyping: (active: boolean) => void;
 }) {
@@ -1037,7 +1049,7 @@ function ThreadComposer({
       workspaceId={ctx.workspaceId}
       attach={attach}
       upload={upload}
-      presence={presence}
+      online
       disabled={disabled}
       autoFocus
       onTyping={onTyping}

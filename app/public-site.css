@@ -278,3 +278,18 @@
     display: none;
   }
 }
+/* "Show more" under a view whose records come in parts. */
+.public-more {
+  display: flex;
+  width: fit-content;
+  margin-top: var(--space-4);
+}
+.board-column > .public-more {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+@media (pointer: coarse) {
+  .public-more {
+    min-height: 44px;
+  }
+}

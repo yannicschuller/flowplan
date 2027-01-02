@@ -5,6 +5,8 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, existsSync, readFileSync } from "node:fs";
+import fs from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
@@ -69,8 +71,9 @@ const whisperCalls: string[] = [];
 const whisperPrompts: string[] = [];
 const whisperLanguages: string[] = [];
 // Switches of single tests: the call track fails (`failOthers` times), the
-// "mixed" track has extra segments, live windows fail.
-const fakeWhisper = { failOthers: 0, mixedExtra: [] as { start: number; end: number; text: string }[], failLive: false };
+// "mixed" track has extra segments, live windows fail; `asked` looks at the
+// meeting while the service works.
+const fakeWhisper = { failOthers: 0, mixedExtra: [] as { start: number; end: number; text: string }[], failLive: false, asked: async () => {} };
 // What is said in the live test's recording (seconds of the track): the
 // fake hears the part of it that its window holds – from the window's
 // first cluster to about a second after its last one, cut off there.
@@ -96,7 +99,8 @@ function liveAnswer(file: Uint8Array) {
 const whisper = createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on("data", (c) => chunks.push(c));
-  req.on("end", () => {
+  req.on("end", async () => {
+    await fakeWhisper.asked();
     const raw = Buffer.concat(chunks);
     const body = raw.toString("latin1");
     const name = /filename="([^"]+)"/.exec(body)?.[1] || "";
@@ -557,6 +561,102 @@ test("rights: viewers read but do not record, outsiders see nothing, a copied bl
   await assert.rejects(() => meetings.startMeetingSession(ada, { meetingId: id(), pageId, tracks: ["me"] }), /nicht gefunden/);
 });
 
+test("an upload given up: the meeting is as before, its pieces are gone", async () => {
+  const { pageId, meetingId } = await pageWithMeeting("Abgebrochen");
+  const staged = async () => (await all("SELECT part FROM staged_uploads WHERE upload_id=?", meetingId)).length;
+  const begin = async () => {
+    const { session } = await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["mixed"] });
+    await meetings.storeMeetingChunk(ada, meetingId, { session, track: "mixed", index: 0 }, new Uint8Array([1, 2, 3]));
+    return session;
+  };
+  const session = await begin();
+  assert.equal(await staged(), 1);
+  // Only the person who sends it, and only what is open.
+  await assert.rejects(() => meetings.giveUpMeetingSession(ben, meetingId, { session }), /Berechtigung/);
+  await assert.rejects(() => meetings.giveUpMeetingSession(ada, meetingId, { session: 9 }), /nicht gefunden/);
+  const status = await meetings.giveUpMeetingSession(ada, meetingId, { session });
+  assert.deepEqual([status.status, status.sessions, await staged()], ["new", [], 0]);
+  await assert.rejects(() => meetings.storeMeetingChunk(ada, meetingId, { session, track: "mixed", index: 1 }, new Uint8Array([1])), /nicht gefunden/);
+  // After an earlier recording: that one and its error stay, also when the
+  // start was sent twice.
+  await run("UPDATE meetings SET status='failed',error='Der Dienst antwortet nicht.' WHERE id=?", meetingId);
+  await begin();
+  const again = await begin();
+  const back = await meetings.giveUpMeetingSession(ada, meetingId, { session: again });
+  assert.deepEqual([back.status, back.error, await staged()], ["failed", "Der Dienst antwortet nicht.", 0]);
+  // One that arrived in full stays.
+  await run("UPDATE meetings SET status='new',error=NULL WHERE id=?", meetingId);
+  const { session: whole } = await record(ada, pageId, meetingId, ["mixed"]);
+  const kept = await meetings.giveUpMeetingSession(ada, meetingId, { session: whole });
+  assert.deepEqual([kept.status, kept.sessions.map((s) => s.state)], ["done", ["done"]]);
+});
+
+// Runs `meanwhile` at the next call of a file operation: before a piece is
+// written, or after the pieces were counted.
+async function atNext<T>(what: "mkdir" | "stat", meanwhile: () => Promise<unknown>, work: () => Promise<T>) {
+  const real = fs[what] as (...args: unknown[]) => Promise<unknown>;
+  const put = (now: unknown) => (Object.assign(fs, { [what]: now }), syncBuiltinESMExports());
+  put(async (...args: unknown[]) => {
+    put(real);
+    if (what === "mkdir") await meanwhile();
+    const answer = await real(...args);
+    if (what === "stat") await meanwhile();
+    return answer;
+  });
+  try {
+    return await work();
+  } finally {
+    put(real);
+  }
+}
+
+test("an upload given up while a piece or the end is on its way leaves nothing behind", async () => {
+  const { pageId, meetingId } = await pageWithMeeting("Abgebrochen mittendrin");
+  const begin = async () => (await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["mixed"] })).session;
+  const piece = (session: number, index: number) => meetings.storeMeetingChunk(ada, meetingId, { session, track: "mixed", index }, new Uint8Array([1, 2, 3, index]));
+  const folder = (session: number) => join(process.env.FLOWPLAN_DATA_DIR!, "tmp", "meetings", meetingId, String(session), "mixed");
+  const counted = async () => (await all("SELECT part FROM staged_uploads WHERE upload_id=?", meetingId)).length;
+  let session = await begin();
+  await assert.rejects(atNext("mkdir", () => meetings.giveUpMeetingSession(ada, meetingId, { session }), () => piece(session, 4)), /abgeschlossen/);
+  assert.deepEqual([existsSync(join(folder(session), "4")), await counted()], [false, 0]);
+  // One that got through all the same is not taken for a piece of the next
+  // recording, which has the same number.
+  await fs.mkdir(folder(session), { recursive: true });
+  await fs.writeFile(join(folder(session), "4"), "x");
+  assert.equal(await begin(), session);
+  await piece(session, 0);
+  assert.deepEqual((await meetings.meetingChunks(ada, meetingId, session)).received, { mixed: [0] });
+  const finish = (n: number) => meetings.finishMeetingSession(ada, meetingId, { session: n, parts: { mixed: 1 }, durationMs: 1000, language: "de" });
+  // Given up while the end was on its way: nothing to transcribe.
+  const status = await atNext("stat", () => meetings.giveUpMeetingSession(ada, meetingId, { session }), () => finish(session));
+  assert.deepEqual([status.status, status.sessions], ["new", []]);
+  // The end sent twice: the second finds it done and changes nothing.
+  session = await begin();
+  await piece(session, 0);
+  const calls = whisperCalls.length;
+  const twice = await atNext("stat", async () => (await finish(session), await meetings.meetingJob(meetingId)), () => finish(session));
+  await meetings.meetingJob(meetingId);
+  assert.deepEqual([twice.status, whisperCalls.length - calls], ["done", 1]);
+});
+
+test("a recording that takes the place of an upload is not touched by it any more", async () => {
+  const { pageId, meetingId } = await pageWithMeeting("Abgelöst");
+  const begin = async () => (await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["mixed"] })).session;
+  const upload = await begin();
+  const recording = await begin();
+  await assert.rejects(() => meetings.storeMeetingChunk(ada, meetingId, { session: upload, track: "mixed", index: 7 }, new Uint8Array([1])), /nicht gefunden/);
+  await assert.rejects(() => meetings.giveUpMeetingSession(ada, meetingId, { session: upload }), /nicht gefunden/);
+  const { state, received } = await meetings.meetingChunks(ada, meetingId, recording);
+  assert.deepEqual([state, received], ["recording", { mixed: [] }]);
+});
+
+test("an earlier recording processed again meanwhile goes on when an upload is given up", async () => {
+  const { pageId, meetingId } = await pageWithMeeting("Nebenher");
+  const { session } = await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["mixed"] });
+  await run("UPDATE meetings SET status='transcribing' WHERE id=?", meetingId);
+  assert.equal((await meetings.giveUpMeetingSession(ada, meetingId, { session })).status, "transcribing");
+});
+
 test("storage quota: pieces beyond the workspace quota are refused", async () => {
   const { pageId, meetingId } = await pageWithMeeting("Quota");
   const started = await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["me"] });
@@ -730,6 +830,43 @@ test("a failed track: the error for people, its cause for administrators, the fi
   // Only the call track again; the microphone's transcript was kept.
   assert.deepEqual(whisperCalls.slice(before).map((n) => n.replace(/^besprechung-\d+-/, "")), ["me.webm", "others.webm", "others.webm"]);
   assert.deepEqual(done.transcript.map((s) => `${s.speaker}@${s.start}`), ["Ada@2", "Andere@10", "Andere@40", "Ada@60"]);
+});
+
+test("while it is transcribed the status says since when and on how much audio, and the share of a recording sent in parts", async () => {
+  const { pageId, meetingId } = await pageWithMeeting("Fortschritt");
+  const seen: { share: number | null; elapsedMs: number; audioMs: number }[] = [];
+  fakeWhisper.asked = async () => void seen.push((await meetings.meetingStatus(ben, meetingId)).progress!);
+  const limit = process.env.WHISPER_UPLOAD_MAX_MB;
+  try {
+    await record(ada, pageId, meetingId, ["me", "others"], { durationMs: 62 * 60_000 });
+    // One request per track: no share, nothing made up.
+    assert.deepEqual(seen.map((p) => [p.share, p.audioMs]), [[null, 62 * 60_000], [null, 62 * 60_000]]);
+    assert.ok(seen.every((p) => p.elapsedMs >= 0 && p.elapsedMs < 60_000));
+    assert.equal((await meetings.meetingStatus(ada, meetingId)).progress, null);
+    assert.doesNotMatch((await one<{ sessions: string }>("SELECT sessions FROM meetings WHERE id=?", meetingId))!.sessions, /"work"/);
+
+    // 10 s of WAV: 320 KB in parts of about 88 KB.
+    seen.length = 0;
+    process.env.WHISPER_UPLOAD_MAX_MB = "0.15";
+    const wav = Buffer.alloc(44 + 320_000);
+    wav.write("RIFF", 0);
+    wav.writeUInt32LE(36 + 320_000, 4);
+    wav.write("WAVEfmt ", 8);
+    for (const [at, value] of [[16, 16], [24, 16_000], [28, 32_000]]) wav.writeUInt32LE(value, at);
+    for (const [at, value] of [[20, 1], [22, 1], [32, 2], [34, 16]]) wav.writeUInt16LE(value, at);
+    wav.write("data", 36);
+    wav.writeUInt32LE(320_000, 40);
+    const started = await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["mixed"], mime: "audio/wav" });
+    await meetings.storeMeetingChunk(ada, meetingId, { session: started.session, track: "mixed", index: 0 }, new Uint8Array(wav));
+    await meetings.finishMeetingSession(ada, meetingId, { session: started.session, parts: { mixed: 1 }, durationMs: 10_000, language: "de" });
+    await meetings.meetingJob(meetingId);
+    assert.ok(seen.length >= 3, String(seen.length));
+    assert.deepEqual(seen.map((p) => p.share), seen.map((_, i) => i / seen.length));
+  } finally {
+    fakeWhisper.asked = async () => {};
+    if (limit === undefined) delete process.env.WHISPER_UPLOAD_MAX_MB;
+    else process.env.WHISPER_UPLOAD_MAX_MB = limit;
+  }
 });
 
 test("the workspace glossary goes to the speech recognition; owners change it", async () => {

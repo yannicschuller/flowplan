@@ -12,6 +12,7 @@ import { withContentLocale } from "../content-locale";
 import { ensureCatalog } from "../i18n-catalogs-server";
 import { withReadMemo } from "../read-memo";
 import { takeUnkeptPreviews } from "../record-previews";
+import { sendExportSteps } from "../export-steps";
 import { serializeError, transferables, type JobMessage, type ResultMessage } from "../worker-pool";
 import type { Locale } from "../i18n";
 
@@ -19,8 +20,13 @@ const port = parentPort!;
 // A rejection nobody awaits must not end the thread (and every job with it).
 process.on("unhandledRejection", (error) => console.error("Worker thread: unhandled rejection", error));
 
+// The job this thread is at: an export sends how far it is.
+let current = 0;
+sendExportSteps((done, total) => port.postMessage({ id: current, step: [done, total] } satisfies ResultMessage));
+
 port.on("message", async (message: JobMessage) => {
   let answer: ResultMessage;
+  current = message.id;
   try {
     // The request thread writes between jobs: nothing remembered here
     // from an earlier job counts (lib/read-memo.ts, lib/kept-answers.ts).

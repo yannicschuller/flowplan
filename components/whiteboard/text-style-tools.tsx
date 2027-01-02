@@ -14,6 +14,7 @@ import { insertSymbol, setTextSize, type Edit, type TextSize } from "@/lib/white
 import type { BoardFont } from "@/lib/whiteboard-text-style";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import type { BoardApi } from "./board-extras";
+import { isCancelled } from "@/lib/progress-fetch";
 
 const IconChoice = dynamic(() => loadView(() => import("../icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
 
@@ -99,7 +100,7 @@ export function useTextStyle({
       const { url } = await ref.current.upload(file);
       setCover(id, url);
     } catch (e) {
-      ref.current.onError((e as Error).message);
+      if (!isCancelled(e)) ref.current.onError((e as Error).message);
     }
   };
 

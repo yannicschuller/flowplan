@@ -12,14 +12,14 @@ Channels in spaces, direct messages and threads, with the space's permissions an
 
 Chat is an optional building block and starts switched off in every workspace. Owners switch it on under **Settings → Workspace → Features**. The sidebar then shows **Chat** – with [sidebar tabs](/pages-and-spaces#tabs-in-the-sidebar) as a tab with a filter and **Unread first** {since=0.14.3}.
 
-- Only members of the workspace see the chat. Guests, people with a share link and page guests have no chat.
-- Administrators choose under **Settings → Instance → Features** whether new workspaces start with chat on, and switch it on in all existing workspaces with **Switch on now**. Owners can switch it off again afterwards.
+- Only members of the workspace see the chat, not guests, people with a share link or page guests.
+- Administrators choose under **Settings → Instance → Features** whether new workspaces start with chat on, and switch it on in all existing workspaces with **Switch on now**. Owners can switch it off again.
 
 ## Channels {since=0.14.0}
 
 Every space has its **General** channel. Whoever may edit the space creates more channels: in the sidebar with **+ → New channel**, or on the **Chat** overview.
 
-- **Public channels** can be read by everyone who may read the space. Whoever may comment may write; that is everyone who reads the space.
+- **Public channels** can be read by everyone who may read the space; whoever may comment may write – in Flowplan, everyone who reads it.
 - **Private channels** are seen by their members only. Members add more people who may read the space; whoever may edit the space removes people. Everyone can leave a private channel.
 - The gear in the channel's header opens its [settings](#channel-settings). Deleting it – with all its messages – is for whoever manages the space. **General** can't be renamed, archived, made private, left or deleted.
 
@@ -27,7 +27,7 @@ A channel opens like a page: in the main area, with ⌘/Ctrl+Shift-click in the 
 
 ## Channel settings {since=0.14.0}
 
-The gear in a conversation's header opens its settings in five sections; on a phone they are tabs at the top. What you may not change, you only see. Single settings save at once ("Saved"); name, topic and description together with **Save**.
+The gear in a conversation's header opens its settings in five sections, on a phone as tabs at the top. What you may not change, you only see. Single settings save at once ("Saved"); name, topic and description together with **Save**.
 
 {{screenshot:chat-channel-settings-desktop}}
 
@@ -41,11 +41,11 @@ The gear in a conversation's header opens its settings in five sections; on a ph
 | **Notifications** | Your level (see [Notifications](#notifications)), muted for **1 hour** or **Until 8:00 tomorrow**, **Show when I'm typing** and, in direct messages, read receipts. |
 | **History** | The channel's [retention](#retention) and the **export** of its history as Markdown or JSON. |
 
-The composer tells you when you may not write new posts or slow mode applies. The same rules hold for the API, for MCP and for messages sent later.
+The composer tells you when you may not write new posts or slow mode applies. The same rules hold for the API, MCP and messages sent later.
 
 ## Direct messages {since=0.14.0}
 
-**+ → New direct message** opens a conversation with up to eight other members of the workspace. With the same people you always land in the same conversation. Direct messages belong to the workspace you open them in.
+**+ → New direct message** opens a conversation with up to eight other members of the workspace. With the same people you always land in the same conversation; it belongs to the workspace you open it in.
 
 ## Writing {since=0.14.0}
 
@@ -91,13 +91,13 @@ What was made shows as a link below it.
 
 ## Notifications {since=0.14.0}
 
-Direct messages and mentions notify you; channels are quiet by default. The bell in a conversation's header sets it for you:
+Direct messages and mentions notify you; channels are quiet by default. The bell in a conversation's header changes that:
 
 - **All messages** – every new message notifies you.
 - **Mentions only** – the default for channels.
 - **Muted** – nothing at all, not even mentions.
 
-In the [channel settings](#channel-settings) you can also mute a conversation for an hour or until 8:00 tomorrow; afterwards your level applies again. The sidebar marks muted conversations with a crossed-out bell instead of a number. {since=0.18.0}
+The [channel settings](#channel-settings) also mute a conversation for an hour or until 8:00 tomorrow; then your level applies again. The sidebar marks muted conversations with a crossed-out bell instead of a number. {since=0.18.0}
 
 How notifications reach you (inbox, push, e-mail) is set under [Notifications](/notifications). Chat messages come by push only by default, mentions also into the inbox.
 
@@ -105,7 +105,7 @@ In the [apps for iPhone, iPad and Android](/mobile-apps), **Reply** answers a me
 
 ## Presence and status {since=0.14.0}
 
-A dot next to a name shows who is around – in the sidebar, in a direct message's header, in the people lists and in the picker after **@**:
+A dot next to a name shows who is around – in the sidebar's direct messages, in a direct message's header, in the people lists and in the picker after **@**:
 
 | Dot | Meaning |
 |---|---|
@@ -121,16 +121,16 @@ Only workspace members see this, and only the state, no pages or calls. It is no
 
 **Your status** (the smiley in the **Chat** section, or **Status** on the overview) sets an emoji with a short text, such as “🌴 On holiday”, and an end if you like. There you also set:
 
-- **Do not disturb** from 30 minutes until tomorrow morning: no push notifications, calls ring without a sound and without a push. Your inbox still collects everything.
+- **Do not disturb** from 30 minutes until tomorrow morning: no push notifications, calls ring without sound or push. Your inbox still collects everything.
 - **Quiet hours every day**, say from 22:00 to 7:00 in your time zone – do not disturb applies by itself then.
 
 ## Calls in conversations {since=0.14.0}
 
-With the [Calls](/calls) building block on, the phone in the header of a channel or direct message starts a call ([Calls in the chat](/calls#calls-in-the-chat)). In a direct message it rings for everyone else; a channel only gets a notice, and it rings for the people you mention in it with **@**. While the call runs, **Call running** with **Join** shows above the messages. The call's chat writes into the conversation.
+With the [Calls](/calls) building block on as well, the phone in the header of a channel or direct message starts a call ([Calls in the chat](/calls#calls-in-the-chat)). In a direct message it rings for everyone else; in a channel there is only a notice, and it rings for the people you mention with **@** in the announcement. **Call running** with **Join** then shows above the messages. The call's chat writes into the conversation.
 
 The phone next to **Your status** in the sidebar opens the **call log** with past and missed calls; a missed call also comes as a notification ([Who was there](/call-features#who-was-there)). {since=0.14.0}
 
-A call at a set time with an invitation, an agenda and minutes is a [scheduled meeting](/scheduled-meetings); calls with more than twelve people, recordings and webinars need a [media server](/media-server). {since=0.14.0}
+A call at a set time with invitation, agenda and minutes is a [scheduled meeting](/scheduled-meetings); calls with more than twelve people, recordings and webinars need a [media server](/media-server). {since=0.14.0}
 
 ## Voice rooms {since=0.14.0}
 
@@ -142,15 +142,15 @@ A voice room is a channel whose call is always open, like a voice channel on Dis
 
 ## Video clips {since=0.14.0}
 
-**Record a clip** in the composer records your camera, your screen or both, up to five minutes. After the preview choose **Record again** or **Attach clip**. A clip is a file of the conversation – same rights, same storage as any upload – and plays at 1× to 2×. With a local transcription service it gets a transcript below the player, and the [search](#search) finds it by its words. More in [Calls](/calls#video-clips).
+**Record a clip** in the composer records your camera, your screen or both, up to five minutes. After the preview choose **Record again** or **Attach clip**. A clip is a file of the conversation with the same rights and storage as any upload, and plays at 1× to 2×. With a local transcription service it gets a transcript below the player, and the [search](#search) finds it by its words. More in [Calls](/calls#video-clips).
 
 ## Read receipts {since=0.14.0}
 
-In direct messages, **Seen** shows below your last message once the others have read it. The gear of a direct message switches **Read receipts** off – for all your direct messages and both ways: the others don't see what you read, and you don't see it of them either.
+In direct messages, **Seen** shows below your last message once the others have read it. The gear of a direct message switches **Read receipts** off – for all your direct messages and both ways: the others don't see what you read, nor you what they read.
 
 ## Search {since=0.14.0}
 
-The quick search (⌘/Ctrl+K) shows hits in chat messages as their own **Chat** group below the pages – with channel, person and time. A click jumps to the message. It finds only what you may read. Messages with a [video clip](#video-clips) are also found by the words in its transcript. {since=0.14.0}
+The quick search (⌘/Ctrl+K) shows chat messages as their own **Chat** group below the pages – with channel, person and time. A click jumps to the message. It finds only what you may read. Messages with a [video clip](#video-clips) are also found by the words in its transcript. {since=0.14.0}
 
 ## Encrypted spaces {since=0.14.0}
 
@@ -167,9 +167,9 @@ Monitoring, CI and backup tools post to a channel through an **incoming webhook*
 
 ## Retention {since=0.14.0}
 
-Under **Settings → Workspace → Features**, owners set with **Keep chat messages** how long the workspace keeps them: unlimited (the default), 30 or 90 days, half a year, one, two or five years – via the API any number of days (`chat.retention`). Members see the setting. Channel admins can shorten it per channel under **History**. Older messages are deleted automatically, with the files uploaded into them; a thread only once its last reply is that old too. The workspace's archive export contains the readable channels with their uploaded files, not the direct messages and nothing of encrypted spaces.
+Under **Settings → Workspace → Features**, owners set with **Keep chat messages** how long the workspace keeps them: unlimited (the default), 30 or 90 days, half a year, one, two or five years – via the API any number of days (`chat.retention`). Members see the setting. Channel admins can shorten it per channel under **History**. Older messages are deleted automatically, with the files uploaded into them; a thread only once its last reply is that old too. The workspace's archive export contains the readable channels with their uploaded files, not direct messages or anything of encrypted spaces.
 
-**History → Export** downloads a conversation's history – as Markdown for reading (replies quoted under their message) or as JSON with people, times, threads, file names and reactions. Everyone who may read the conversation may do so; mentions and page links appear as they may see them. Conversations of encrypted spaces can't be exported, since the server can't read their messages.
+**History → Export** downloads a conversation's history – as Markdown for reading (replies quoted under their message) or as JSON with people, times, threads, file names and reactions. Whoever may read the conversation may do so; mentions and page links appear as they may see them. Conversations of encrypted spaces can't be exported: the server can't read them.
 
 ## Importing from Slack {since=0.14.0}
 
@@ -186,6 +186,6 @@ What it becomes:
 - Direct and group messages (only in an export of all conversations) become direct messages when everyone in them is matched – otherwise they are skipped.
 - Messages keep their time and order, threads stay threads, reactions of matched people stay reactions. Formatting, mentions, links and emoji are carried over.
 - Whoever has no account shows as "Name (Slack)" – Flowplan creates no accounts.
-- Files sit behind a sign-in at Slack and come as links. If the ZIP contains the files, they become files of the conversation.
+- Files sit behind a sign-in at Slack and come as links; files in the ZIP become files of the conversation.
 - Nobody is notified, the imported history counts as read. What the [retention](#retention) would delete at once is not imported.
 - A second import of the same or a newer export brings in only what is new.

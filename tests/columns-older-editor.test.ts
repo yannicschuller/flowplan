@@ -273,7 +273,7 @@ test("the text on the device lies under a name older editors do not open", () =>
 });
 
 test("every request that brings a document's text says what blocks the editor knows", () => {
-  for (const file of ["components/ui.tsx", "components/prefetch.ts", "components/offline.ts", "components/unsent-send.ts", "components/synced-block.tsx", "components/library-view.tsx", "components/whiteboard/embed.tsx", "components/offline-queue.tsx"])
+  for (const file of ["components/ui.tsx", "components/prefetch.ts", "components/offline.ts", "components/unsent-send.ts", "components/synced-block.tsx", "components/library-view.tsx", "components/whiteboard/embed-view.tsx", "components/offline-queue.tsx"])
     assert.match(readFileSync(file, "utf8"), /formatHeaders/, file);
   assert.match(readFileSync("components/editor.tsx", "utf8"), /format[^\n]*DOCUMENT_FORMAT/);
   assert.match(readFileSync("components/shared-live.ts", "utf8"), /format: DOCUMENT_FORMAT/);

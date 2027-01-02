@@ -1,8 +1,10 @@
 // Loading ahead: when someone is about to open a page or a record – the
-// pointer rests on it (80 ms), a finger touches it, the keyboard focus lands
-// on it – its data is loaded into the cache (lib/swr-cache.ts), so the click
-// shows it at once. One listener for the whole app (installPrefetch) finds
-// what is about to be opened:
+// pointer rests on it (80 ms), the keyboard focus lands on it – its data is
+// loaded into the cache (lib/swr-cache.ts), so the click shows it at once. A
+// finger only warms the code of the page's view: a tap follows within 100 ms
+// and asks for the same data, so both would share a slow connection, and a
+// swipe over the list would load pages nobody opens. One listener for the
+// whole app (installPrefetch) finds what is about to be opened:
 //   [data-prefetch-page]                 page tree, search results, lists
 //   a[href*="#page="]                    links to pages in documents
 //   [data-database-page] [data-row-id]   records in database views
@@ -17,13 +19,16 @@ import { pageRequest, withPageRows } from "./page-rows";
 
 const PREFETCH_HEADER = "X-Flowplan-Prefetch";
 export const INTENT_DELAY = 80;
+// Focus within this time of a press comes from the press.
+const PRESS_MS = 1000;
 // A copy younger than this is not loaded again.
 const FRESH_MS = 30_000;
 const MAX_BYTES = 1_500_000;
 const MAX_ACTIVE = 2;
 const MAX_QUEUED = 8;
 
-type Job = { key: string; url: string; policy: (value: unknown) => CachePolicy; version?: string };
+// `kept`: the page's copy so far, which the answer completes (components/page-rows.ts).
+type Job = { key: string; url: string; policy: (value: unknown) => CachePolicy; version?: string; kept?: Parameters<typeof withPageRows>[1] };
 type Context = {
   // How a page's data may be kept (pageCachePolicy with the workspace's pages).
   policy: (value: unknown) => CachePolicy;
@@ -61,7 +66,7 @@ async function load(job: Job) {
   const text = await response.text();
   if (text.length > MAX_BYTES) return;
   // A database's records as the app loads them (components/page-rows.ts).
-  const value = withPageRows(JSON.parse(text), null);
+  const value = withPageRows(JSON.parse(text), job.kept);
   const isDocument = (value as { page?: { kind?: string } } | null)?.page?.kind === "document";
   appCache().set(job.key, value, { version: job.version, policy: job.policy(value), ...(isDocument ? { maxBytes: DOCUMENT_PERSIST_BYTES } : {}) });
   return value;
@@ -102,7 +107,8 @@ export function prefetchPage(pageId: string) {
   context.preload?.(info.kind);
   // Workflow pages are not kept for offline use: only their code loads ahead.
   if (info.kind === "workflow") return;
-  enqueue({ key: pageKey(pageId), url: pageRequest(pageId, null), policy: context.policy, version: info.version });
+  const kept = appCache().get<NonNullable<Job["kept"]>>(pageKey(pageId))?.value;
+  enqueue({ key: pageKey(pageId), url: pageRequest(pageId, kept), policy: context.policy, version: info.version, kept });
 }
 
 export function prefetchRecord(pageId: string, rowId: string) {
@@ -158,20 +164,31 @@ export function installPrefetch(root: Document | HTMLElement = document) {
     hovered = null;
     clearTimeout(timer);
   };
-  const touch = (e: Event) => prefetchElement(e.target as Element | null);
+  // The focus that follows a press is no intent of its own: the click is next.
+  let pressed = -Infinity;
+  const press = () => void (pressed = Date.now());
+  const touch = (e: Event) => {
+    press();
+    const target = prefetchTarget(e.target as Element | null);
+    const info = target && !target.rowId ? context?.page(target.pageId) : null;
+    if (info && prefetchAllowed()) context?.preload?.(info.kind);
+  };
   const focus = (e: Event) => {
+    if (Date.now() - pressed < PRESS_MS) return;
     clearTimeout(timer);
     const el = e.target as Element | null;
     timer = setTimeout(() => prefetchElement(el), INTENT_DELAY);
   };
   root.addEventListener("pointerover", over, { passive: true });
   root.addEventListener("pointerout", out, { passive: true });
+  root.addEventListener("pointerdown", press, { passive: true, capture: true });
   root.addEventListener("touchstart", touch, { passive: true, capture: true });
   root.addEventListener("focusin", focus);
   return () => {
     clearTimeout(timer);
     root.removeEventListener("pointerover", over);
     root.removeEventListener("pointerout", out);
+    root.removeEventListener("pointerdown", press, { capture: true });
     root.removeEventListener("touchstart", touch, { capture: true });
     root.removeEventListener("focusin", focus);
   };

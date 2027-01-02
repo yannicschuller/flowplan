@@ -8,6 +8,23 @@ export const RETRIES = 4;
 // 1, 2, 4 and 8 seconds.
 export const retryPause = (failures: number) => 1000 * 2 ** (failures - 1);
 export const waitFor = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+// Ends early when `signal` says so.
+export const pause = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((done) => {
+    if (signal?.aborted) return done();
+    const over = () => (clearTimeout(timer), signal?.removeEventListener("abort", over), done());
+    const timer = setTimeout(over, ms);
+    signal?.addEventListener("abort", over);
+  });
+// Without a connection no try can work: until the browser has one again, or
+// `signal` ends it. A browser may not notice (a dead Wi-Fi): the tries count.
+export const online = (signal?: AbortSignal) =>
+  new Promise<void>((done) => {
+    if (signal?.aborted || typeof navigator === "undefined" || navigator.onLine !== false) return done();
+    const over = () => (window.removeEventListener("online", over), signal?.removeEventListener("abort", over), done());
+    window.addEventListener("online", over);
+    signal?.addEventListener("abort", over);
+  });
 // The first request is still at work on the server (its answer was lost):
 // asked again after 2, 4, 8 and then every 10 seconds, `busyTries` times.
 const busyPause = (tries: number) => Math.min(10_000, 1000 * 2 ** tries);

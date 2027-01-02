@@ -10,7 +10,7 @@
 //   shown from it.
 // The app's own files of a stored page load through the app's bridge
 // (src/offline/loader.ts in flowplan-app), before any of this runs.
-import { appRowsKeys, offlineKind } from "./offline-kind";
+import { appRowsKeys, offlineKind, wholePictureKey } from "./offline-kind";
 import {
   DATA_CACHE,
   OFFLINE_CHANGED,
@@ -46,11 +46,21 @@ export function appOfflineFetch(
       .then((cache) => cache.match(OFFLINE_MARKER))
       .then((marker) => !!marker)
       .catch(() => false));
-  const lookup = async (kind: "static" | "data", key: string) =>
-    kind === "static" ? store.match(key) : (await store.open(DATA_CACHE)).match(key);
+  const lookup = async (kind: "static" | "data", key: string) => {
+    if (kind === "static") return store.match(key);
+    const data = await store.open(DATA_CACHE);
+    const whole = wholePictureKey(key);
+    return (await data.match(key)) ?? (whole ? data.match(whole) : undefined);
+  };
   const keep = async (key: string, response: Response) => {
     try {
       await (await store.open(DATA_CACHE)).put(key, response);
+    } catch {}
+  };
+  const drop = async (keys: string[]) => {
+    try {
+      const data = await store.open(DATA_CACHE);
+      for (const key of keys) await data.delete(key);
     } catch {}
   };
 
@@ -81,7 +91,9 @@ export function appOfflineFetch(
     try {
       const response = await original(input, init);
       const keptAs = rows ? rows.keep(response.headers.get("X-Flowplan-Rows")) : key;
-      if (kind === "data" && keptAs && response.ok && response.status === 200) void keep(keptAs, response.clone());
+      // Protected pages (#950): never in the copy, and one kept earlier goes.
+      if (response.headers.get("X-Flowplan-No-Copy") === "1") void drop(rows ? rows.lookups : [key, wholePictureKey(key) ?? key]);
+      else if (kind === "data" && keptAs && response.ok && response.status === 200) void keep(keptAs, response.clone());
       return response;
     } catch (error) {
       // Only a failed network, not a cancelled request.

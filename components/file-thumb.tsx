@@ -7,9 +7,10 @@ import { Blueprint, Cube, File as FileIcon, FileAudio, FileCsv, FileDoc, FileHtm
 import { isDrawingFormat, isModelName, modelFormatOf } from "@/lib/model-formats";
 import { isHtmlName } from "@/lib/html-files";
 import { isSheetName, sheetKindOf } from "@/lib/sheet-files";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 import { isOfficeName, isPresentationKind, officeKindOf } from "@/lib/office-files";
 import type { MediaItem } from "@/lib/media-library";
-import { PdfThumbnail } from "./pdf-viewer";
+import { PdfThumbnail } from "./pdf-document";
 
 export type ThumbFile = Pick<MediaItem, "name" | "url" | "kind">;
 
@@ -20,7 +21,7 @@ export function FileThumb({ file, size = 36, compact = false }: { file: ThumbFil
   const weight = "duotone" as const;
   if (file.kind === "image")
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={file.url} alt="" loading="lazy" decoding="async" />;
+    return <img src={smallPictureUrl(file.url, compact ? 96 : 480, file.name)} alt="" loading="lazy" decoding="async" />;
   if (file.kind === "video") return <FileVideo size={size} aria-hidden />;
   if (file.kind === "audio") return <FileAudio size={size} aria-hidden />;
   if (file.kind === "pdf") return compact ? <FilePdf size={size} weight={weight} aria-hidden /> : <PdfThumbnail src={file.url} width={180} />;

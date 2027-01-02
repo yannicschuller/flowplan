@@ -1,5 +1,5 @@
 import katex from "katex";
-import { MAX_MATH_LENGTH } from "./math-render-lazy";
+import { MAX_MATH_LENGTH } from "./math-length";
 export { MAX_MATH_LENGTH };
 const options = {
   trust: false,

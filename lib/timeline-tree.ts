@@ -55,7 +55,10 @@ export function timelineOutline(
   const childrenOf = new Map<string, string[]>();
   for (const item of items) {
     const p = parentOf.get(item.id);
-    if (p) childrenOf.set(p, [...(childrenOf.get(p) || []), item.id]);
+    if (!p) continue;
+    const kids = childrenOf.get(p);
+    if (kids) kids.push(item.id);
+    else childrenOf.set(p, [item.id]);
   }
   const lines: OutlineLine[] = [];
   // Hidden record → the line it shows on (its collapsed ancestor or group).

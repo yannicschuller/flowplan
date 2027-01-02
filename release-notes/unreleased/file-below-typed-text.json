@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Wer weiterschreibt, während ein Bild, eine Sprachnotiz oder eine andere Datei hochlädt: Die fertige Datei erscheint jetzt unter dem Text. Bisher konnte sie mitten in dem Wort landen, das du gerade tippst.",
+  "en": "If you keep writing while a picture, a voice note or another file uploads, the finished file now appears below the text. Until now, it could land in the middle of the word you were typing.",
+  "fr": "Si vous continuez à écrire pendant l’envoi d’une image, d’une note vocale ou d’un autre fichier, le fichier terminé apparaît maintenant sous le texte. Jusqu’ici, il pouvait se placer au milieu du mot que vous étiez en train de taper.",
+  "zh": "在图片、语音备忘或其他文件上传期间继续书写时，上传完成的文件现在会显示在文字下方。此前它可能会插入到正在输入的词中间。",
+  "issues": []
+}

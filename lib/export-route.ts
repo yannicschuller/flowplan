@@ -1,6 +1,8 @@
 // What the download routes of the document exports share (app/api/export/*):
 // the signed-in person, the query, error answers as JSON in the reader's
 // language, and the attachment headers.
+import { after } from "next/server";
+import { bodyLength } from "./body-length";
 import { serverError } from "./request-context";
 import { z } from "zod";
 import { requireUser, HttpError } from "./auth";
@@ -37,6 +39,21 @@ export function exportRoute(run: (user: Identity, query: URLSearchParams, job: P
   });
 }
 
+// An export that may take minutes (a space, a page with its sub-pages):
+// `prepare` checks what was asked for and answers with the work.
+// `?background=1` (the web app) makes that a job and answers with its id at
+// once (lib/stored-exports.ts); otherwise the answer is the file.
+export function largeExportRoute(label: string, prepare: (user: Identity, query: URLSearchParams, req: Request) => Promise<(job: PoolJobOptions) => Promise<Response>>) {
+  return exportRoute(async (user, query, job, req) => {
+    const work = await prepare(user, query, req);
+    return query.get("background") === "1" ? await startedExport(user, label, work) : await work(job);
+  });
+}
+export async function startedExport(user: Identity, label: string, work: (job: PoolJobOptions) => Promise<Response>) {
+  const { launchExport } = await import("./stored-exports");
+  return Response.json({ job: await launchExport(user, label, work, (task) => after(task)) }, { status: 202, headers });
+}
+
 // The JSON body of a POST, at most `max` bytes.
 export async function jsonBody(req: Request, max: number): Promise<unknown> {
   if (!req.body) throw new HttpError(400, "Exportoptionen fehlen.");
@@ -70,6 +87,7 @@ export function attachment(bytes: Buffer, name: string, mime: string, extension:
   return new Response(new Uint8Array(bytes), {
     headers: {
       ...headers,
+      ...bodyLength(bytes.length),
       "Content-Type": mime,
       "Content-Disposition": `attachment; filename="flowplan.${extension}"; filename*=UTF-8''${encoded}`,
     },

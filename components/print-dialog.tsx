@@ -13,6 +13,8 @@ import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from
 import { Buildings, DownloadSimple, FloppyDisk, PencilSimple, Printer, Star, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
+import type { ExportWatch, HandOver } from "./export-download";
+import { ExportProgress, useExportRun } from "./export-run";
 import { Modal, reportError } from "./ui";
 import { Select } from "./select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
@@ -37,7 +39,9 @@ export type PrintRequest = {
   kind: PrintContext;
   download?: boolean;
   templates?: { workspaceId?: string; databaseId?: string };
-  run: (options: PrintOptions, templateId?: string) => void | Promise<void>;
+  // With `download`, and for a "book", the server's work: shown with its
+  // progress in the dialog, which hands over what came of it.
+  run: (options: PrintOptions, templateId?: string, watch?: ExportWatch) => void | Promise<void | HandOver>;
 };
 type Command = (body: Record<string, unknown>) => Promise<unknown>;
 
@@ -55,7 +59,7 @@ const subscribe = (listener: () => void) => {
 // Without the shell (a shared or published page) it prints right away
 // with the last options.
 export function requestPrint(request: PrintRequest) {
-  if (!hostMounted) return void request.run(lastKnown);
+  if (!hostMounted) return void Promise.resolve(request.run(lastKnown)).then((done) => done?.(), reportError);
   pending = request;
   emit();
 }
@@ -285,7 +289,9 @@ function PrintDialog({
   const [naming, setNaming] = useState<null | { mode: "new" } | { mode: "rename"; scope: Scope; id: string }>(null);
   const [saveScope, setSaveScope] = useState<Scope>("user");
   const [busy, setBusy] = useState(false);
-  // The PDF file: its error stays in the dialog.
+  const server = !!request.download || request.kind === "book";
+  const exporting = useExportRun(closeRequest, request.download ? undefined : t("Drucken", "Print"));
+  // The server's work: its error stays in the dialog.
   const [error, setError] = useState("");
   // PDF templates (#1206) for the file: the scope's, the database's
   // default chosen; "" is the standard layout with the options below.
@@ -354,14 +360,11 @@ function PrintDialog({
     const last = options;
     onMine({ ...mine, last });
     void command({ action: "profile.print", options: last }).catch(() => {});
-    if (request.download) {
-      // The dialog stays while the server makes the file.
-      setBusy(true);
+    if (server) {
       setError("");
-      void Promise.resolve(request.run(last, template || undefined))
-        .then(close)
-        .catch((e) => setError(e instanceof Error ? e.message : String(e)))
-        .finally(() => setBusy(false));
+      void exporting
+        .run(async (watch) => (await request.run(last, template || undefined, watch)) || (() => {}))
+        .catch((e) => setError(e instanceof Error ? e.message : String(e)));
       return;
     }
     close();
@@ -370,7 +373,7 @@ function PrintDialog({
   return (
     <Modal
       open
-      onClose={() => !(busy && request.download) && close()}
+      onClose={close}
       title={request.download ? t("PDF herunterladen", "Download PDF") : request.kind === "book" ? t("Drucken / PDF mit Unterseiten", "Print / PDF with sub-pages") : t("Drucken / PDF", "Print / PDF")}
       className="print-dialog"
       sheet
@@ -477,17 +480,18 @@ function PrintDialog({
             {error}
           </p>
         )}
+        {exporting.stage && <ExportProgress stage={exporting.stage} />}
         <div className="modal-actions">
-          <button type="button" className="button" disabled={busy && request.download} onClick={close}>
+          <button type="button" className="button" onClick={exporting.busy ? exporting.cancel : close}>
             {t("Abbrechen", "Cancel")}
           </button>
           {request.download ? (
-            <button className="button primary" disabled={busy} aria-busy={busy || undefined}>
-              <DownloadSimple size={16} aria-hidden /> {busy ? t("PDF wird erstellt …", "Creating PDF …") : t("PDF herunterladen", "Download PDF")}
+            <button className="button primary" disabled={busy || exporting.busy} aria-busy={exporting.busy || undefined}>
+              <DownloadSimple size={16} aria-hidden /> {exporting.busy ? t("PDF wird erstellt …", "Creating PDF …") : t("PDF herunterladen", "Download PDF")}
             </button>
           ) : (
-            <button className="button primary" disabled={busy}>
-              <Printer size={16} aria-hidden /> {t("Drucken", "Print")}
+            <button className="button primary" disabled={busy || exporting.busy} aria-busy={exporting.busy || undefined}>
+              <Printer size={16} aria-hidden /> {exporting.busy ? t("Druckansicht wird vorbereitet …", "Preparing the print view …") : t("Drucken", "Print")}
             </button>
           )}
         </div>

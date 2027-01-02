@@ -4,7 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Star } from "@phosphor-icons
 import { useT, useLocale } from "./i18n";
 import { Select } from "./select";
 import { choiceKeys, tabStop } from "./choice-keys";
-import { useAfterMove } from "./focus-after";
+import { focusSoon, useAfterMove } from "./focus-after";
 import { describedBy, FormFiles, QuestionLegend } from "./form-questions";
 import { NumberTextInput } from "./number-text-input";
 import { FormText } from "./inline-text";
@@ -12,6 +12,7 @@ import { DraftControls, FormThanks, PageHeading, useFocusFirstError, usePageHead
 import { logicPages } from "@/lib/form-logic";
 import { isQuestion, questionFields, range, surveyLogic, surveyLogicItems, validateSurvey, type Survey, type SurveyItem, type SurveyQuestion } from "@/lib/survey";
 import { surveyRequired } from "@/lib/form-settings";
+import { isCancelled } from "@/lib/progress-fetch";
 import type { Field } from "@/lib/types";
 
 type Texts = { title: string; description: string; submitLabel: string; successTitle: string; successMessage: string };
@@ -43,12 +44,15 @@ export function SurveyRunner({
   stay = !!after,
   initial = null,
   draft,
+  sending,
 }: {
   survey: Survey;
   fields: Field[];
   texts: Texts;
   // Throws with a message when the answer could not be saved.
   onSubmit: (values: Record<string, unknown>) => Promise<void>;
+  // Above the buttons: files on their way (components/upload-lines.tsx).
+  sending?: React.ReactNode;
   // Shown on the thank-you screen (e.g. the link of a customer portal).
   after?: React.ReactNode;
   preview?: boolean;
@@ -127,7 +131,9 @@ export function SurveyRunner({
       await onSubmit(answers);
       setDone(answers);
     } catch (e) {
-      setError((e as Error).message);
+      // Stopped by the person: the answers stand here as they were.
+      if (!isCancelled(e)) setError((e as Error).message);
+      else focusSoon(() => invalid.root.current?.querySelector(".survey-nav .primary"), document.body);
     } finally {
       setBusy(false);
     }
@@ -184,6 +190,7 @@ export function SurveyRunner({
                 {error}
               </p>
             )}
+            {sending}
             <div className="survey-nav">
               {at > 0 && (
                 <button type="button" className="button" disabled={busy} onClick={() => setPageKey(pages[at - 1].key)}>

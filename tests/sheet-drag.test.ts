@@ -3,6 +3,7 @@
 // Android's predictive back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   backdropOpacity,
   backPreview,
@@ -135,4 +136,11 @@ test("predictive back: the preview grows with the gesture and towards its edge",
   assert.ok(backPreview(0.5, "dialog", "right").x < 0);
   const page = backPreview(1, "page");
   assert.ok(page.opacity < 1 && page.scale < 1);
+});
+
+test("behind a dialog on phones and under a finger only the tint, no blur", () => {
+  const css = readFileSync("app/mobile-ux.css", "utf8");
+  assert.match(css, /@media \(max-width: 600px\), \(pointer: coarse\) \{\s*\.modal-overlay \{\s*backdrop-filter: none;/);
+  // With a mouse the page behind stays softly blurred.
+  assert.match(readFileSync("app/globals.css", "utf8"), /\.modal-overlay \{[^}]*backdrop-filter: blur\(3px\);/);
 });

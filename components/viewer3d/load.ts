@@ -5,6 +5,8 @@
 // The result is a three.js object in the model's own coordinates.
 import * as THREE from "three";
 import { modelTooLarge, modelUnit, type LengthUnit, type ModelFormat } from "@/lib/model-formats";
+import { downloadBytes } from "@/lib/download-bytes";
+import type { Progress } from "@/lib/progress-fetch";
 import type { Up } from "@/lib/model-geometry";
 import type { MeshData, ParseJob, ParseResult } from "./mesh-data";
 
@@ -28,7 +30,7 @@ const fail = (problem: LoadProblem) => new ModelLoadError(problem);
 export const OCCT_WASM = "/occt/occt-import-js.wasm";
 export const DEFAULT_COLOR = 0x9aa4b8;
 
-export async function loadModel(src: string, format: ModelFormat, signal: AbortSignal): Promise<LoadedModel> {
+export async function loadModel(src: string, format: ModelFormat, signal: AbortSignal, onProgress: (progress: Progress) => void): Promise<LoadedModel> {
   let response: Response;
   try {
     response = await fetch(src, { credentials: "same-origin", signal });
@@ -43,7 +45,14 @@ export async function loadModel(src: string, format: ModelFormat, signal: AbortS
     void response.body?.cancel().catch(() => {});
     throw fail({ kind: "too-large", limitMb: early });
   }
-  const buffer = await response.arrayBuffer();
+  let buffer: ArrayBuffer;
+  try {
+    buffer = await downloadBytes(response, onProgress);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw fail({ kind: "download" });
+  }
+  onProgress({ loaded: buffer.byteLength, total: buffer.byteLength });
   const late = modelTooLarge(format, buffer.byteLength);
   if (late) throw fail({ kind: "too-large", limitMb: late });
 

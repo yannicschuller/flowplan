@@ -109,6 +109,21 @@ export function calmState(status: MeetingStatusLike | null, o: { userId: string;
   };
 }
 
+// ---- While the server transcribes ----
+
+export type TranscriptionProgress = { share: number | null; elapsedMs: number; audioMs: number };
+// The share when the server knows one, else – from the first minute on – how
+// long it has been at it and on how much audio.
+export function transcribingText(progress: TranscriptionProgress | null | undefined, t: (de: string, en: string) => string): string {
+  const minutes = Math.floor((progress?.elapsedMs || 0) / 60_000),
+    audio = Math.round((progress?.audioMs || 0) / 60_000);
+  if (progress && progress.share !== null) return t(`Wird transkribiert … ${Math.round(progress.share * 100)} %`, `Transcribing … ${Math.round(progress.share * 100)} %`);
+  if (!minutes) return t("Wird transkribiert …", "Transcribing …");
+  return audio
+    ? t(`Aufnahme von ${audio} Min. wird transkribiert, seit ${minutes} Min.`, `Transcribing a ${audio} min recording, for ${minutes} min now`)
+    : t(`Wird transkribiert … seit ${minutes} Min.`, `Transcribing … for ${minutes} min now`);
+}
+
 // ---- Adapters to the processing side ----
 
 // The technical cause of an error; the server sends it to administrators only.
@@ -160,6 +175,9 @@ export function normalizeLevels(...args: unknown[]): Levels {
   }
   return {};
 }
+// Whether all of these changes are bars of the level meter moving: ten times
+// a second while a meeting is recorded, and nothing around them moves.
+export const onlyLevelsMoved = (changes: readonly { target: Node }[]) => changes.every(({ target }) => !!(target as Partial<Element>).closest?.(".meeting-levels"));
 // The source that stays silent while the other has sound, if the recorder
 // says so (its state's `silentSource`, or the level report's `silent`).
 export function silentSourceOf(...reports: unknown[]): MeetingTrack | null {

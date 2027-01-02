@@ -13,6 +13,12 @@ const COMPUTED = new Set<Field["type"]>(["formula", "rollup", "created_at", "upd
 export const recordWritable = (who: RecordRights, row: Pick<Row, "role"> | undefined) => who.editable && !!row && row.role !== "viewer";
 // Several records are changed all or none (rows.bulk, rows.transfer).
 export const recordsWritable = (who: RecordRights, rows: readonly Pick<Row, "role">[]) => rows.length > 0 && rows.every((r) => recordWritable(who, r));
+// The records of a selection: of a large table (`partial`) those chosen on
+// another page are not loaded here, and the server says it then.
+export function selectionWritable(who: RecordRights, ids: readonly string[], rows: readonly Pick<Row, "id" | "role">[], partial: boolean) {
+  const here = rows.filter((r) => ids.includes(r.id));
+  return here.length ? recordsWritable(who, here) : partial && who.editable && ids.length > 0;
+}
 const open = (who: RecordRights, field: Some | undefined) => who.editable && !!field && ![...(who.readOnlyFields || [])].includes(field.id);
 // A property a new record can get, or a record get by moving to another group.
 export const fieldWritable = (who: RecordRights, field: Some | undefined) => open(who, field) && !COMPUTED.has(field!.type);

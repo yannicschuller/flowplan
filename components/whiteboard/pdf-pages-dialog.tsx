@@ -8,8 +8,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
-import { loadPdfFile, renderPage, type PdfDocument } from "../pdf-viewer";
+import { loadPdfFile, renderPage } from "../pdf-document";
+import { type PdfDocument } from "../pdf-viewer";
 import { formatPageRanges, parsePageRanges } from "@/lib/whiteboard-pdf-pages";
+import type { Watch } from "@/lib/progress-fetch";
+import { UploadLines, useUploadLines } from "../upload-lines";
 
 // One element per page: at most this many at once.
 export const MAX_SEPARATE_PAGES = 50;
@@ -49,7 +52,8 @@ export function PdfPagesDialog({
 }: {
   file: File;
   onClose: () => void;
-  onAdd: (choice: PdfPagesChoice) => Promise<void> | void;
+  // Whether the pages are on the board; not when cancelled or failed.
+  onAdd: (choice: PdfPagesChoice, watch: Watch) => Promise<boolean>;
   onError: (message: string) => void;
 }) {
   const t = useT();
@@ -62,6 +66,12 @@ export function PdfPagesDialog({
   // Handed over with "Add" (the board keeps it for the uploaded file);
   // otherwise freed on closing.
   const handed = useRef(false);
+  const uploads = useUploadLines();
+  const close = () => {
+    if (busy) handed.current = false;
+    uploads.cancelAll();
+    onClose();
+  };
   useEffect(() => {
     if (!doc) return;
     return () => {
@@ -101,7 +111,7 @@ export function PdfPagesDialog({
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={close}
       title={t("Seiten auswählen", "Choose pages")}
       subtitle={file.name}
       className="wb-pdf-pick"
@@ -109,7 +119,7 @@ export function PdfPagesDialog({
       sheet
       footer={
         <>
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className="button" onClick={close}>
             {t("Abbrechen", "Cancel")}
           </button>
           <button
@@ -121,7 +131,7 @@ export function PdfPagesDialog({
               setBusy(true);
               handed.current = true;
               try {
-                await onAdd({ pages: list, separate, doc });
+                handed.current = await uploads.run(file.name, file.size, (watch) => onAdd({ pages: list, separate, doc }, watch));
               } finally {
                 setBusy(false);
               }
@@ -199,6 +209,7 @@ export function PdfPagesDialog({
               </p>
             )}
           </fieldset>
+          <UploadLines of={uploads} />
         </>
       )}
     </Modal>

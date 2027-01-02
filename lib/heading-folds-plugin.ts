@@ -154,10 +154,30 @@ function isTarget(dom: HTMLElement) {
   return top ? top.contains(dom) : !dom.closest(".modal");
 }
 
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    headingFolds: {
+      // Folds or unfolds every section.
+      foldAllSections: (fold: boolean) => ReturnType;
+    };
+  }
+}
+
 export const HeadingFolds = Extension.create<{ pageId: string; rowId?: string | null; enabled: boolean }>({
   name: "headingFolds",
   addOptions() {
     return { pageId: "", rowId: null, enabled: true };
+  },
+  // For the outline, which published pages show without an editor.
+  addCommands() {
+    return {
+      foldAllSections:
+        (fold) =>
+        ({ tr, dispatch }) => {
+          if (dispatch) tr.setMeta(headingFoldsKey, { all: fold } satisfies FoldMeta);
+          return true;
+        },
+    };
   },
   // ⌘⌥↵ / Ctrl+Alt+Enter in a heading folds or unfolds its section (the
   // arrow by keyboard).

@@ -143,6 +143,12 @@
   color: var(--danger);
   font-size: var(--text-sm);
 }
+.step-dialog-failed p {
+  margin: 0;
+}
+.step-dialog-failed p + p {
+  margin-top: 6px;
+}
 
 /* ---- Actions */
 .step-dialog-actions {

@@ -5,6 +5,7 @@ import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { Select } from "./select";
 import { LoadFailed, LoadState } from "./load-state";
+import { ViewSkeleton } from "./skeleton";
 import { api } from "./ui";
 import { ChartGraphic } from "./database-chart";
 import { printPage } from "./print-page";
@@ -13,6 +14,7 @@ import { formatDuration, hours } from "@/lib/durations";
 import type { BillingState, ReportGroup, TimeReportData } from "@/lib/time-reports";
 import { confirmAsk } from "./confirm-dialog";
 import { focusSoon } from "./focus-after";
+import { beginWork } from "@/lib/pending-work";
 
 type Filters = {
   period: "this-week" | "this-month" | "last-month" | "custom";
@@ -36,6 +38,8 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
   const [scope, setScope] = useState<"database" | "workspace">(pageId ? "database" : "workspace");
   const [filters, setFilters] = useState<Filters>(initial);
   const [report, setReport] = useState<TimeReportData | null>(null);
+  // The filter the numbers on screen belong to: people bill from them.
+  const [shown, setShown] = useState("");
   const [error, setError] = useState("");
   // Why the report did not come (components/load-state.tsx).
   const [failed, setFailed] = useState<unknown>(null);
@@ -62,11 +66,18 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     return params.toString();
   }, [filters, scope, pageId, workspaceId]);
   const ready = filters.period !== "custom" || (!!filters.from && !!filters.to);
+  // Only the answer to the last question counts, however late an earlier one comes.
+  const asked = useRef(0);
   const load = useCallback(async () => {
+    const question = ++asked.current;
     if (!ready) return;
+    // The line at the top edge: the numbers stay, full and readable.
+    const done = beginWork();
     try {
       const data = await api<TimeReportData>(`/api/time-reports?${query}`);
+      if (question !== asked.current) return;
       setReport(data);
+      setShown(query);
       setError("");
       setSeen((s) => ({
         people: new Map([...s.people, ...data.options.people.map((p) => [p.id, p.name] as [string, string])]),
@@ -75,12 +86,19 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
       }));
       setFailed(null);
     } catch (e) {
-      setFailed(e);
+      if (question === asked.current) setFailed(e);
+    } finally {
+      done();
     }
   }, [query, ready]);
+  // After a change that took a while: the report of the filter chosen by then.
+  const reload = useRef(load);
   useEffect(() => {
+    reload.current = load;
     void load();
   }, [load]);
+  // Another filter is chosen and its numbers are not there yet.
+  const stale = shown !== query;
   const options = (map: Map<string, string>): Option[] => [...map].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   const money = (n: number | null) =>
     n === null || !report ? "–" : new Intl.NumberFormat(LOCALE_TAG, { style: "currency", currency: report.currency }).format(n);
@@ -99,7 +117,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     setBusy(true);
     setMessage("");
     try {
-      const filter = Object.fromEntries(new URLSearchParams(query));
+      const filter = Object.fromEntries(new URLSearchParams(shown));
       const result = await api<{ changed: number; skipped: number }>(
         "/api/time-reports",
         ids ? { action: "billing", status, ids, workspace: workspaceId } : { action: "billing", status, filter },
@@ -110,7 +128,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
             ? t(`${result.changed} Einträge geändert, ${result.skipped} ohne Bearbeitungsrechte übersprungen.`, `${result.changed} entries changed, ${result.skipped} skipped without edit rights.`)
             : result.changed === 1 ? t("1 Eintrag geändert.", "1 entry changed.") : t(`${result.changed} Einträge geändert.`, `${result.changed} entries changed.`),
         );
-      await load();
+      await reload.current();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -122,7 +140,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     if (rate !== null && (!Number.isFinite(rate) || rate < 0)) return setError(t("Bitte einen gültigen Stundensatz eingeben.", "Please enter a valid hourly rate."));
     try {
       await api("/api/time-reports", { action: "rate", workspace: workspaceId, kind, targetId, rate });
-      await load();
+      await reload.current();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -131,7 +149,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     if (!/^[A-Z]{3}$/.test(currency)) return setError(t("Bitte einen Währungscode wie EUR eingeben.", "Please enter a currency code such as EUR."));
     try {
       await api("/api/time-reports", { action: "currency", workspace: workspaceId, currency });
-      await load();
+      await reload.current();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -146,7 +164,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     else if (report.group === "database") set({ database: key, group: "record" });
   };
   const openEditable = report?.entries.filter((e) => e.editable && e.billing === "open").length || 0;
-  const csvUrl = (format: "csv" | "excel") => `/api/time-reports?${query}&format=${format}`;
+  const csvUrl = (format: "csv" | "excel") => `/api/time-reports?${shown}&format=${format}`;
   const rateOf = (kind: "person" | "project", id: string) => report?.rates.find((r) => r.kind === kind && r.targetId === id)?.rate;
 
   return (
@@ -267,11 +285,11 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
             void load();
           }}
         >
-          <p className="muted">{t("Wird geladen …", "Loading …")}</p>
+          <ViewSkeleton type="table" />
         </LoadState>
       )}
       {report && (
-        <div ref={printable} className="time-report-body">
+        <div ref={printable} className="time-report-body" aria-busy={(stale && ready && failed === null) || undefined}>
           <h2 className="time-report-print-title">
             {scope === "database" ? title : t("Zeiten im Arbeitsbereich", "Time in the workspace")} · {date(new Date(`${report.from}T12:00:00`).getTime())} – {date(new Date(`${report.to}T12:00:00`).getTime())}
           </h2>
@@ -314,7 +332,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
               <button
                 type="button"
                 className="button compact primary"
-                disabled={busy}
+                disabled={busy || stale}
                 onClick={async () => {
                   if (await confirmAsk(t("Alle offenen Einträge dieser Auswahl als abgerechnet markieren?", "Mark all open entries of this selection as billed?"), t("Als abgerechnet markieren", "Mark as billed")))
                     void billing("billed").then(() => focusSoon(() => printable.current?.querySelector(".time-report-actions button"), document.body));

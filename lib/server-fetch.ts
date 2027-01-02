@@ -3,6 +3,7 @@
 // server not answering (#733). Free of React and of the app's bundle, so the
 // pages outside the app (sign-in, forms, booking, links) use it as well.
 import type { Translate } from "./error-kinds";
+import { progressFetch, type Watch } from "./progress-fetch";
 import { rememberError } from "./remembered-errors";
 import { serverMessage } from "./server-message";
 
@@ -14,8 +15,15 @@ export const unreachableText = (t: Translate) =>
 // Stays a TypeError: that is how a request without an answer is told apart
 // (the offline queue, lib/error-kinds.ts). A cancelled one stays as it is.
 export async function serverFetch(t: Translate, url: string, init?: RequestInit): Promise<Response> {
+  return await reached(t, () => fetch(url, init));
+}
+// The same for a form with files: how much of it is on its way.
+export async function serverUpload(t: Translate, url: string, body: FormData, watch?: Watch): Promise<Response> {
+  return await reached(t, () => progressFetch(url, { method: "POST", body, signal: watch?.signal }, watch?.onProgress ?? (() => {})));
+}
+async function reached(t: Translate, ask: () => Promise<Response>) {
   try {
-    return await fetch(url, init);
+    return await ask();
   } catch (error) {
     if (!(error instanceof TypeError)) throw error;
     const text = unreachableText(t);

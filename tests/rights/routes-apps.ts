@@ -22,6 +22,7 @@ export const appRoutes: Routes = {
   "GET export/confluence": exported({ shows: "Shown" }),
   "GET export/docx": exported({ shows: "Shown" }),
   "GET export/epub": [read("page=[text]", { shows: "Shown heading" }), read("page=[plan]&children=1", { name: "a database", shows: "Shown first" }), { name: "a space", as: READERS, query: "space=[space]", shows: "Shown heading" }],
+  "GET export/file": gate(EVERYONE, 410, "the file of an export is found by whoever made it only (tests/export-jobs.test.ts)"),
   "GET export/jira": exported({ shows: "Shown" }),
   "GET export/pdf": [read("page=[text]&children=1", { shows: "Shown heading" }), read("page=[plan]&children=1", { name: "a database", shows: "Shown first" }), { name: "a space", as: READERS, query: "space=[space]", shows: "Shown heading" }],
   // The text of a PDF is compressed: who gets one; what stands in it is the

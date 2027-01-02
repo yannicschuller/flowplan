@@ -238,3 +238,39 @@ test("a reader studies with their own state but cannot set up the cards", async 
     await context.close();
   }
 });
+
+test("the next card comes before the server has the rating; closing waits for it", async ({ page }, info) => {
+  const { boot, command } = await signedIn(page);
+  const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Zügig ${info.project.name} ${Date.now()}`, kind: "database", starterTemplate: "flashcards" });
+  await page.goto(`/#page=${created.id}`);
+  const fresh = page.locator(".study-today .study-count.new strong");
+  await expect(fresh).toHaveText("8");
+  // The server takes its time with every rating until the test lets go.
+  let letGo = () => {};
+  const held = new Promise<void>((done) => (letGo = done));
+  const ids: string[] = [];
+  await page.route("**/api/command", async (route) => {
+    const body = route.request().postDataJSON() as { action?: string; id?: string };
+    if (body?.action === "study.review") {
+      ids.push(body.id!);
+      await held;
+    }
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Lernen starten" }).click();
+  const focus = page.getByRole("dialog", { name: /^Lernen: / });
+  for (const position of [1, 2, 3]) {
+    await expect(focus.getByRole("region", { name: new RegExp(`^Karte ${position} von`) })).toBeVisible();
+    await focus.getByRole("button", { name: /^Antwort zeigen/ }).click();
+    await focus.getByRole("button", { name: /^Leicht/ }).click();
+  }
+  await expect(focus.getByRole("region", { name: /^Karte 4 von/ })).toBeVisible();
+  await expect(focus.locator(".study-focus-count.new b")).toHaveText("5");
+  // One after the other: the second waits for the first.
+  expect(ids).toHaveLength(1);
+  letGo();
+  await focus.getByRole("button", { name: "Sitzung beenden" }).click();
+  await expect(focus).toBeHidden();
+  await expect(fresh).toHaveText("5");
+  await expect.poll(() => new Set(ids).size).toBe(3);
+});

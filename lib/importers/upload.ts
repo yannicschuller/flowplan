@@ -239,6 +239,12 @@ export async function importUploadFile(userId: string, uploadId: string) {
   renameSync(partial, path);
   return path;
 }
+// An upload made for something larger (a workspace's archive, a backup of
+// the instance) is not an import's: the import limit holds for it too.
+export function requireImportSize(path: string, limitMb: number) {
+  if (statSync(path).size > importLimitBytes(limitMb)) throw importTooLarge(limitMb);
+  return path;
+}
 export function discardImportUpload(userId: string, uploadId: string) {
   if (!UPLOAD_ID.test(uploadId)) return;
   rmSync(folderOf(userId, uploadId), { recursive: true, force: true });

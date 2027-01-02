@@ -98,7 +98,7 @@ const THUMB_BYTES = 40_000;
 async function drawThumb(bytes: Bytes, mime: string): Promise<Bytes | null> {
   const canvas = document.createElement("canvas");
   if (mime === "application/pdf") {
-    const { loadPdfFile, renderPage } = await import("./pdf-viewer");
+    const { loadPdfFile, renderPage } = await import("./pdf-document");
     const doc = await loadPdfFile(new Blob([bytes]));
     try {
       await renderPage(doc, 1, canvas, THUMB_WIDTH, 1);

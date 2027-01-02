@@ -7,6 +7,12 @@
 // Above the threshold (`rowsPaged`) the answer has no records: the view
 // loads windows of them (components/row-window.ts) and keeps them in the
 // page's data; a refresh keeps those until the view loads them anew.
+//
+// A document's text the same way (lib/text-since.ts): the request names the
+// one the tab has (`textSince`), and an answer without it gets it back. The
+// document open in the editor does without it even when it changed
+// (components/page-text.ts).
+import { textParam, withPageText } from "./page-text";
 import type { DocumentPreview } from "@/lib/document-preview";
 import type { Row, View } from "@/lib/types";
 
@@ -66,10 +72,10 @@ export function windowState(info: RowWindowInfo | undefined, want: WindowWant, c
 }
 const seqOf = (cursor: string | undefined) => Number(/^(\d+)\./.exec(cursor || "")?.[1] ?? -1);
 // What the person may see (the cursor's print, lib/row-delta.ts).
-const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
+export const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
 
 type AppRows = {
-  page: { id: string };
+  page: { id: string; kind?: string };
   role?: string;
   rows?: Row[];
   rowsCursor?: string;
@@ -79,6 +85,13 @@ type AppRows = {
   // The records of related databases, and the state they are of.
   related?: Record<string, Row[]>;
   relatedTags?: Record<string, string>;
+  // A document's text and its editor state, and the tag of both.
+  html?: string;
+  state?: string | null;
+  textTag?: string;
+  // Of the open document: without its text, whose editor has it.
+  generation?: string;
+  textLeftOut?: true;
 };
 
 // A slim record whole again (a full one stays as it is).
@@ -126,15 +139,28 @@ export function mergeDelta(rows: readonly Row[], delta: RowsDelta, pageId: strin
 // the request stays short).
 const TAGS_MAX = 100;
 
+// With an offline copy on this device a document always comes whole: the
+// service worker keeps the answer it sees, and a page that was only renamed
+// or commented would open offline as it was before (the same reason as in
+// components/bootstrap-request.ts).
+let offlineCopy = false;
+export const setOfflineCopy = (on: boolean) => void (offlineCopy = on);
+
 // The request for a page: the app's records, and only what changed when
 // the tab has this database's records with a cursor (not in windows); of
 // related databases only those whose records are not as the tab has them.
-export function pageRequest(pageId: string, previous: AppRows | null | undefined) {
+// `rows`: "slim" for a view that cannot load windows.
+export function pageRequest(pageId: string, previous: AppRows | null | undefined, rows: "window" | "slim" = "window") {
   const same = previous && previous.page.id === pageId && previous.rowsCursor ? previous : null;
   const since = same && !same.rowsPaged ? same.rowsCursor : null;
   const tags = Object.entries(same?.relatedTags || {}).flatMap(([id, tag]) => (same!.related?.[id] ? [tag] : []));
-  return `/api/pages/${pageId}?rows=window${since ? `&rowsSince=${encodeURIComponent(since)}` : ""}${tags.length ? `&relatedSince=${tags.slice(0, TAGS_MAX).join(",")}` : ""}`;
+  const text = !offlineCopy && previous?.page.id === pageId && previous.textTag && typeof previous.html === "string" ? previous.textTag : null;
+  return `/api/pages/${pageId}?rows=${rows}${text ? `&textSince=${text}` : ""}${since ? `&rowsSince=${encodeURIComponent(since)}` : ""}${tags.length ? `&relatedSince=${tags.slice(0, TAGS_MAX).join(",")}` : ""}`;
 }
+
+// The refresh of the open page: an open document comes without its text
+// (components/page-text.ts).
+export const refreshRequest = (pageId: string, open: AppRows | null | undefined) => pageRequest(pageId, open) + textParam(pageId, open);
 
 // The related records the answer left out because the tab has them. They
 // stay the same objects (and, when nothing is new, all together), so the
@@ -157,11 +183,29 @@ function withRelated<T extends AppRows>(answer: T, previous: AppRows | null | un
   return { ...answer, related: unchanged ? have!.related : related, relatedTags };
 }
 
+// An answer without the text, because the tab has it: whole again. The same
+// answer (an unchanged one, 304) gives the same object, so nothing renders
+// again. `previous` has another text by now, or shows another page: the
+// answer is about a state the tab no longer has – what it has stays, and the
+// next request asks with its tag.
+const whole = new WeakMap<object, object>();
+function withText<T extends AppRows>(answer: T, previous: AppRows | null | undefined): T {
+  if (!answer.textTag || answer.html !== undefined) return answer;
+  const done = whole.get(answer);
+  if (done) return done as T;
+  if (previous?.page.id !== answer.page.id || previous.textTag !== answer.textTag) return (previous ?? null) as T;
+  const next = { ...answer, html: previous.html, state: previous.state };
+  whole.set(answer, next);
+  return next;
+}
+
 // The page's answer as the views use it: records whole, a delta merged
 // into the records the tab had, windows kept until the view loads anew.
-// An answer of the API's shape (no cursor) stays as it is.
+// An answer of the API's shape (no cursor) stays as it is; a document that
+// came without its text keeps the one it had.
 export function withPageRows<T extends AppRows>(answer: T, previous: AppRows | null | undefined): T {
-  if (!answer || typeof answer !== "object" || !answer.rowsCursor) return answer;
+  if (!answer || typeof answer !== "object") return answer;
+  if (!answer.rowsCursor) return answer.textLeftOut ? withPageText(answer, previous) : withText(answer, previous);
   answer = withRelated(answer, previous);
   const pageId = answer.page.id;
   const same = !!previous && previous.page.id === pageId;

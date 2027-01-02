@@ -76,3 +76,48 @@ test("PDF preview in a document and the viewer", async ({ page }, info) => {
   await expect(viewer).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("while a large PDF arrives the viewer says how much is there", async ({ page }) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const created = await page.request.post("/api/command", {
+    headers: { origin },
+    data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `PDF langsam ${Date.now()}`, kind: "document" },
+  });
+  const { id } = await created.json();
+  const uploaded = await page.request.post("/api/upload", {
+    headers: { origin },
+    multipart: { pageId: id, file: { name: "Pläne.pdf", mimeType: "application/pdf", buffer: samplePdf(["Grundriss", "Schnitt"]) } },
+  });
+  const { url } = await uploaded.json();
+  // The first half of the file arrives, the other when the test says so.
+  await page.addInitScript((file) => {
+    const fetched = window.fetch;
+    const held = window as unknown as { rest?: () => void };
+    window.fetch = async (input, init) => {
+      const response = await fetched(input, init);
+      if (!String(input instanceof Request ? input.url : input).includes(file)) return response;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const half = Math.ceil(bytes.length / 2);
+      const body = new ReadableStream({
+        start(stream) {
+          stream.enqueue(bytes.slice(0, half));
+          held.rest = () => (stream.enqueue(bytes.slice(half)), stream.close());
+        },
+      });
+      return new Response(body, { headers: { "content-length": String(bytes.length) } });
+    };
+  }, url);
+  await page.goto(`/#page=${id}`);
+  await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.evaluate((src) => window.dispatchEvent(new CustomEvent("flowplan:pdf", { detail: { src, title: "Pläne.pdf" } })), url);
+  const viewer = page.getByRole("dialog", { name: "Pläne.pdf" });
+  const bar = viewer.getByRole("progressbar", { name: "PDF wird geladen …" });
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAttribute("aria-valuenow", /^(49|50|51)$/);
+  await expect(viewer.getByText(/^\d.* von \d/)).toBeVisible();
+  await page.evaluate(() => (window as unknown as { rest: () => void }).rest());
+  await expect(viewer.locator("canvas.pdf-page")).toHaveCount(2, { timeout: 20_000 });
+  await expect(bar).toHaveCount(0);
+});

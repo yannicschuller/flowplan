@@ -451,3 +451,54 @@ test("IDLE aborted while waiting for the server's “+” still ends (no IDLE le
   assert.ok(Date.now() - started < 5000, "IDLE ended at once");
   imap.close();
 });
+
+test("the newest messages by position: counted once an IDLE has ended, which may move them", async () => {
+  const { client, server } = fakeImap("* OK [CAPABILITY IMAP4rev1 IDLE] hi\r\n", async (cmd) => {
+    if (/ SELECT /.test(cmd.text)) return `* 10 EXISTS\r\n* OK [UIDVALIDITY 1] ok\r\n${cmd.tag} OK [READ-WRITE] ok\r\n`;
+    if (/ IDLE$/.test(cmd.text)) {
+      await server.write("+ idling\r\n");
+      assert.equal(await server.reader.readLine(), "DONE");
+      return `* 9 EXPUNGE\r\n* 9 EXPUNGE\r\n${cmd.tag} OK idle done\r\n`;
+    }
+    if (/ FETCH /.test(cmd.text)) return `* 1 FETCH (FLAGS (\\Seen))\r\n* 6 FETCH (UID 60 FLAGS ())\r\n* 7 FETCH (UID 70 FLAGS (\\Seen))\r\n* 8 FETCH (UID 80 FLAGS ())\r\n${cmd.tag} OK done\r\n`;
+    return `${cmd.tag} OK\r\n`;
+  });
+  const updates: string[] = [];
+  const imap = await ImapClient.connect(client, { onUpdate: (u) => updates.push(u.type) });
+  await imap.select("INBOX");
+  assert.deepEqual(updates, [], "what it holds when it is opened is no news");
+  const idle = imap.idle({ timeoutMs: 60_000 });
+  await new Promise((r) => setTimeout(r, 10));
+  const newest = await imap.newest(3);
+  await idle;
+  assert.deepEqual(newest, [{ uid: 60, flags: [] }, { uid: 70, flags: ["\\Seen"] }, { uid: 80, flags: [] }]);
+  assert.match(server.log.at(-1)!, / FETCH 6:\* \(UID FLAGS\)$/);
+  imap.close();
+});
+
+test("a large message on a slow line: the time allowed is for getting on, not for all of it", async () => {
+  const { client, appended, done } = session();
+  // Every write takes 30 ms, and from `stuck` on for ever.
+  let stuck = Infinity;
+  let writes = 0;
+  const closed = Promise.withResolvers<void>();
+  const slow = {
+    read: () => client.read(),
+    close: () => (client.close(), closed.resolve()),
+    write: async (bytes: Uint8Array) => {
+      if (++writes > stuck) return closed.promise;
+      await new Promise((r) => setTimeout(r, 30));
+      await client.write(bytes);
+    },
+  };
+  const imap = await ImapClient.connect(slow, { commandTimeoutMs: 150 });
+  await imap.login("me@example.com", "x");
+  const message = new Uint8Array(3 << 20).map((_, i) => i % 251);
+  const started = Date.now();
+  assert.ok(await imap.append("INBOX", message));
+  assert.ok(Date.now() - started > 300);
+  assert.ok(Buffer.from(appended[0]).equals(message));
+  stuck = writes + 4;
+  await assert.rejects(imap.append("INBOX", message), { status: "TIMEOUT" });
+  await done.catch(() => undefined); // the server was still reading
+});

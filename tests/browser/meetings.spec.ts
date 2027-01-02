@@ -214,7 +214,8 @@ test("editing a meeting: a failed refresh keeps the dialog, closing asks, a repe
     // The row of date and times ends where the fields below it end.
     if (org.viewportSize()!.width > 600) {
       const right = async (field: Locator) => field.boundingBox().then((b) => b!.x + b!.width);
-      expect(Math.abs((await right(dialog.getByLabel("Ende", { exact: true }))) - (await right(dialog.getByLabel("Titel"))))).toBeLessThanOrEqual(1);
+      // Measured one after the other: again while the dialog still opens.
+      await expect.poll(async () => Math.abs((await right(dialog.getByLabel("Ende", { exact: true }))) - (await right(dialog.getByLabel("Titel"))))).toBeLessThanOrEqual(1);
     }
     await org.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

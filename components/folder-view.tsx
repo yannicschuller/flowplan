@@ -50,6 +50,7 @@ import { Select } from "./select";
 import { LoadFailed, LoadState } from "./load-state";
 import { ListSkeleton } from "./skeleton";
 import { showToast, showUndo } from "./toast";
+import { runUndo } from "./run-undo";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { hasFolders, resolveDropped, takeDropped } from "@/lib/dropped-files";
@@ -294,7 +295,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       setReload((n) => n + 1);
       showUndo(gone.length === 1 ? t(`„${gone[0].name}“ in den Papierkorb verschoben.`, `“${gone[0].name}” moved to the trash.`) : t(`${gone.length} Dateien in den Papierkorb verschoben.`, `${gone.length} files moved to the trash.`), async () => {
         try {
-          for (const file of gone) await api("/api/command", { action: "file.restore", fileId: file.id });
+          await runUndo(gone.map((f) => ({ action: "file.restore", fileId: f.id })), (command) => api("/api/command", command));
         } catch (e) {
           reportError(e);
         }

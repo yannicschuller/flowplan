@@ -4,6 +4,8 @@ import { requireUser, checkOrigin, HttpError } from "@/lib/auth";
 import { exportMarkdown } from "@/lib/markdown-export";
 import { withRequestLocale } from "@/lib/content-locale";
 import { trackJob } from "@/lib/background-jobs";
+import { attachment, startedExport } from "@/lib/export-route";
+import type { PoolJobOptions } from "@/lib/worker-pool";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const options = z
@@ -45,19 +47,13 @@ async function exportPost(req: Request) {
       reader.releaseLock();
     }
     const chosen = { ...options.parse(JSON.parse(Buffer.concat(chunks).toString("utf8"))), queryResults: true, pageBlocks: true };
-    const result = await trackJob(user, "export", "Markdown", () => exportMarkdown(user, chosen, { owner: user.id, signal: req.signal }));
-    const name = encodeURIComponent(result.name).replace(
-      /[!'()*]/g,
-      (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
-    );
-    return new Response(new Uint8Array(result.bytes), {
-      headers: {
-        "Content-Type": result.mime,
-        "Content-Disposition": `attachment; filename="flowplan.${result.name.endsWith(".zip") ? "zip" : "md"}"; filename*=UTF-8''${name}`,
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
+    const work = async (job: PoolJobOptions) => {
+      const result = await trackJob(user, "export", "Markdown", () => exportMarkdown(user, chosen, job));
+      return attachment(result.bytes, result.name, result.mime, result.name.endsWith(".zip") ? "zip" : "md");
+    };
+    // The web app's large exports: a job, its file fetched afterwards.
+    if (new URL(req.url).searchParams.get("background") === "1") return await startedExport(user, "Markdown", work);
+    return await work({ owner: user.id, signal: req.signal });
   } catch (error) {
     if (
       !(error instanceof HttpError) &&

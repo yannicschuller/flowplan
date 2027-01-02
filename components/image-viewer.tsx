@@ -3,16 +3,22 @@
 // loaded on first use: the image tools of the editor (#240), comment
 // attachments (#450), images of a Files property (#928) and a document's
 // images and Mermaid diagrams (components/expand-host.tsx) open this one.
-import { lazy, Suspense } from "react";
+// Until its code is there the same frame stands in its place.
+import { lazy, Suspense, useState } from "react";
 import { loadView } from "./load-view";
-import { imageItem, type ExpandItem } from "@/lib/expand-viewer";
+import { ExpandViewerLoading } from "./expand-viewer-loading";
+import { useT } from "./i18n";
+import { imageItem, itemTitle, type ExpandItem } from "@/lib/expand-viewer";
 
 const Viewer = lazy(() => loadView(() => import("./expand-viewer"), { viewer: true }));
 
 export function ExpandViewer(props: { items: ExpandItem[]; index?: number; onClose: () => void; from?: Element | null }) {
+  const t = useT();
+  const [waited, setWaited] = useState(false);
+  const title = itemTitle(props.items[props.index ?? 0] ?? props.items[0], t);
   return (
-    <Suspense fallback={null}>
-      <Viewer {...props} />
+    <Suspense fallback={<ExpandViewerLoading title={title} from={props.from} onClose={props.onClose} onShown={setWaited} />}>
+      <Viewer {...props} title={title} still={waited} />
     </Suspense>
   );
 }

@@ -35,6 +35,8 @@ test("the central step removes the offline copy and the tab's keys of the person
   assert.match(step, /export async function clearAccountData\(\) \{\s*await disableOffline\(\)[^\n]*\n\s*(?:\/\/[^\n]*\n\s*)?await forgetDesktopMailWatch\(\);\s*(?:\/\/[^\n]*\n\s*)?forgetAllGrants\(\);\s*clearAppCache\(\);/);
   // Chat messages typed but not sent (lib/chat-drafts.ts).
   assert.match(step, /clearAppCache\(\);\s*(?:\/\/[^\n]*\n\s*)?forgetChatDrafts\(\);/);
+  // The conversations kept for going back to them (lib/chat-kept.ts).
+  assert.match(step, /forgetChatDrafts\(\);\s*forgetConversations\(\);/);
   // In the desktop app, the mail accounts it watches while Flowplan is closed (lib/mail-desktop-watch.ts).
   assert.match(step, /import \{ forgetDesktopMailWatch \} from "@\/lib\/mail-desktop-watch";/);
   // Nothing that holds changes not sent yet is dropped here.

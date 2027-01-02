@@ -12,6 +12,7 @@ import { linkTargetInfo } from "./page-link-icons-store";
 import { foreignPageLink, parsePageLocation, pageLocationHash, inAppPageHash, inAppSettingsHash } from "@/lib/page-location";
 import { knownPage } from "./page-link-icons-store";
 import { stepOf } from "@/lib/history-nav";
+import { revealSpoiler } from "./reveal-spoiler";
 import { openFromCard, openModeOf, requestOpen, type OpenMode } from "@/lib/open-place";
 import type { ContactCardData } from "@/lib/contacts-io";
 import { ContactAvatar } from "./contacts";
@@ -36,16 +37,6 @@ type Card =
   // A link to an issue, pull request or merge request (#654).
   | { kind: "issue"; rect: DOMRect; result: IssuePreviewResult | null };
 
-// Spoiler text – and a flashcard's gap (lib/cloze-mark.ts) – in read-only
-// content opens (and closes) with a click; while writing it stays readable.
-export function revealSpoiler(event: MouseEvent | React.MouseEvent) {
-  const spoiler = (event.target as Element | null)?.closest?.("[data-spoiler], [data-cloze]");
-  // Inside editors the editor's own plugin opens spoilers.
-  if (!spoiler || spoiler.closest(".ProseMirror")) return false;
-  event.preventDefault();
-  spoiler.toggleAttribute("data-revealed");
-  return true;
-}
 // Where the page location begins in a link to a page of this instance; -1
 // for everything else, links to another Flowplan included.
 const elsewhere = (href: string) => foreignPageLink(href, location.origin, knownPage);

@@ -727,8 +727,17 @@ export function MyTasks({
     },
     [onError],
   );
+  // Only the latest answer counts, and the destination chosen while one was
+  // on its way stays: it still says the one from before.
+  const tasksTurn = useRef(0);
+  const targetTurn = useRef(0);
+  const takePersonal = useCallback((next: Personal | undefined, asked: number) => {
+    if (next) setPersonal((now) => (asked === targetTurn.current ? next : { ...next, target: now.target }));
+  }, []);
   const loadTasks = useCallback(async () => {
     if (!ready) return;
+    const turn = ++tasksTurn.current,
+      target = targetTurn.current;
     try {
       // The first list may have been asked for ahead (the sidebar's tab
       // hovered, lib/tab-prefetch.ts); every later one asks the server.
@@ -737,10 +746,10 @@ export function MyTasks({
       const first = !tasksAsked.current;
       tasksAsked.current = true;
       const result = await (first ? prefetchedOr(url, ask) : ask());
-      if (everywhereNow.current) return;
+      if (turn !== tasksTurn.current || everywhereNow.current) return;
       setTasks(result.tasks);
       setOthers(result.others || []);
-      if (result.personal) setPersonal(result.personal);
+      takePersonal(result.personal, target);
       setUnassigned(result.unassigned === true);
       const now = [...result.tasks, ...(result.others || []).flatMap((w) => w.tasks)].filter((task) => task.fresh).map(taskKey);
       if (now.length) setFresh((current) => new Set([...current, ...now]));
@@ -753,9 +762,9 @@ export function MyTasks({
           .catch(() => {});
       }
     } catch (e) {
-      loadFailed(e);
+      if (turn === tasksTurn.current) loadFailed(e);
     }
-  }, [ready, workspaceId, done, loadFailed, onSeen, compact]);
+  }, [ready, workspaceId, done, loadFailed, onSeen, compact, takePersonal]);
   // The records' filter: the shared choices plus the record-only ones;
   // `tasks` leaves out databases without a status or checkbox (#314). The
   // day is added when asking (a saved view keeps neither).
@@ -791,7 +800,8 @@ export function MyTasks({
   const allTurn = useRef(0);
   const loadAll = useCallback(async () => {
     if (!ready) return;
-    const turn = ++allTurn.current;
+    const turn = ++allTurn.current,
+      target = targetTurn.current;
     try {
       // Without the database and the search (they belong to one workspace).
       const { databases: _databases, query: _query, ...filter } = recordsFilter({ person, range, done }, today(), { zone: deviceZone() });
@@ -805,7 +815,7 @@ export function MyTasks({
       setRecords({ records: result.records, databases: [], limited: result.limited, views: [], properties: result.properties, statuses: result.statuses });
       setAllWorkspaces(result.workspaces);
       setAllLimits({ tasks: !!result.tasksLimited, workspaces: !!result.workspacesLimited });
-      if (result.personal) setPersonal(result.personal);
+      takePersonal(result.personal, target);
       setUnassigned(result.unassigned === true);
       const now = result.tasks.filter((task) => task.fresh).map(taskKey);
       if (now.length) setFresh((current) => new Set([...current, ...now]));
@@ -818,7 +828,7 @@ export function MyTasks({
     } catch (e) {
       if (turn === allTurn.current) loadFailed(e);
     }
-  }, [ready, workspaceId, done, wantRecords, chosenKey, person, range, loadFailed, onSeen]);
+  }, [ready, workspaceId, done, wantRecords, chosenKey, person, range, loadFailed, onSeen, takePersonal]);
   const reloadTasks = everywhere ? loadAll : loadTasks;
   const reloadRecords = everywhere ? loadAll : loadRecords;
   useEffect(() => {
@@ -947,8 +957,10 @@ export function MyTasks({
   };
   const chooseTarget = async (databaseId: string | null, journalId: string | null = null) => {
     setTargetBusy(true);
+    targetTurn.current++;
     try {
       const r = await api<{ target: TaskTarget }>("/api/command", { action: "task.target", workspaceId, databaseId, journalId });
+      targetTurn.current++;
       setPersonal((p) => ({ ...p, target: r.target }));
       setNotice("");
       setTargetOpen(false);

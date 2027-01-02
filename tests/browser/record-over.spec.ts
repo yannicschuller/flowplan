@@ -119,6 +119,54 @@ test("a record from the start page shows over it, and closing or Back returns th
   expect(errors).toEqual([]);
 });
 
+test("a record over the start page asks before a file on its way is lost, and its widget shows what was changed", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  test.skip(info.project.name === "mobile", "phones open the database (test above)");
+  test.setTimeout(150_000);
+  const { command, workspaceId, database } = await setup(page);
+  const trips = await database("Trips", "Lisbon");
+  const appearance = { header: { type: "none", value: "", position: 50 }, density: "comfortable", background: "none", icon: "", width: "normal" };
+  await command({ action: "home.save", workspaceId, layout: { version: 1, widgets: [{ id: "trips", kind: "database", size: "m", config: { pageId: trips, viewId: "all" } }], appearance } });
+  await page.goto("/#home");
+  const home = await hash(page);
+  const widget = page.locator('[data-widget-id="trips"]');
+  await widget.getByRole("button", { name: /Lisbon/ }).first().click({ timeout: 30_000 });
+  const record = page.locator(".record-dialog");
+  const title = record.getByRole("textbox", { name: "Titel des Eintrags" });
+  await title.fill("Porto");
+  const text = record.getByLabel("Dokumentinhalt", { exact: true });
+  await text.click({ timeout: 30_000 });
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/api/upload", async (route) => {
+    await held;
+    await route.abort().catch(() => {});
+  });
+  const asked = page.waitForRequest("**/api/upload");
+  await text.evaluate((el) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(2048)], "video.bin", { type: "application/octet-stream" }));
+    const { x, y } = el.getBoundingClientRect();
+    el.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data, clientX: x + 20, clientY: y + 10 }));
+  });
+  await asked;
+  const question = page.getByRole("alertdialog");
+  for (const leave of [() => page.keyboard.press("Escape"), () => page.goBack()]) {
+    await leave();
+    await expect(question).toContainText("„video.bin“ wird noch hochgeladen");
+    await question.getByRole("button", { name: "Hier bleiben" }).click();
+    await expect(question).toBeHidden();
+    await expect(text.locator(".upload-placeholder")).toHaveCount(1);
+  }
+  await page.goBack();
+  await question.getByRole("button", { name: "Verlassen" }).click();
+  await expect(record).toHaveCount(0);
+  expect(await hash(page)).toBe(home);
+  release();
+  // At once, not with the next load of the start page.
+  await expect(widget.getByRole("button", { name: /Porto/ }).first()).toBeVisible({ timeout: 10_000 });
+});
+
 test.describe("while the record still loads", () => {
   // Requests the service worker answers bypass page.route.
   test.use({ serviceWorkers: "block" });

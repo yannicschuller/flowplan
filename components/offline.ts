@@ -9,6 +9,7 @@
 import {
   APP_FILES,
   countsAsUpdate,
+  advanced,
   fileRefs,
   isFileKey,
   isPageKey,
@@ -23,6 +24,7 @@ import {
   recoveredRows,
   withFailed,
   type OfflineFailed,
+  type OfflineProgress,
 } from "@/lib/offline-plan";
 import { formatHeaders } from "@/lib/document-format";
 import { forgetChatDrafts } from "@/lib/chat-drafts";
@@ -261,7 +263,7 @@ export async function checkOfflineOwner(userId: string) {
 export async function enableOffline(
   userId: string,
   workspaceId: string,
-  onProgress: (done: number, total: number) => void,
+  onProgress?: (done: number, total: number) => void,
   includeRecords = false,
 ) {
   await registerServiceWorker();
@@ -537,12 +539,16 @@ let running: Promise<RefreshResult> | null = null;
 // devices shows a run it did not start itself, e.g. the one on opening.
 export const OFFLINE_SYNC = "flowplan-offline-sync";
 export const offlineRefreshing = () => !!running;
+// How far that run is, whoever started it; null: none, or nothing to tell yet.
+let step: OfflineProgress | null = null;
+export const offlineProgress = () => step;
+export const OFFLINE_PROGRESS = "flowplan-offline-progress";
 // How the last refresh of this tab ended, whoever started it (another tab's
 // says nothing about this one); null: none yet.
 let lastRun: RefreshResult["status"] | "failed" | null = null;
 export const offlineLastRun = () => lastRun;
-const syncChanged = () => {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(OFFLINE_SYNC));
+const syncChanged = (event = OFFLINE_SYNC) => {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(event));
 };
 // Brings the device copy up to date. Without full only what changed since
 // the last refresh is fetched (GET /api/offline/changes); full fetches every
@@ -576,6 +582,7 @@ export function refreshOffline(
     )
     .finally(() => {
       running = null;
+      step = null;
       syncChanged();
       void reportDesktopOffline();
     });
@@ -602,7 +609,13 @@ async function refreshNow({
   const live = async () => started === generation && (await offlineOwner()) === marker.user;
   let done = 0,
     total = 3;
-  const progress = () => onProgress?.(done, total);
+  let planned = false;
+  step = null;
+  const progress = () => {
+    step = advanced(step, done, total, planned);
+    syncChanged(OFFLINE_PROGRESS);
+    onProgress?.(done, total);
+  };
   progress();
   try {
     // A valid session for the same person first.
@@ -737,6 +750,7 @@ async function refreshNow({
     const pages = planPages({ keys, readable: changes.pages, changed: changes.changed, full: everything });
     await sweep(pages.drop);
     total += pages.fetch.length;
+    planned = true;
     progress();
     const fetchInto = async (url: string) => {
       try {

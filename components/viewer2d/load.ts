@@ -3,6 +3,8 @@
 // length, before the file is downloaded), then the worker
 // (parse-worker.ts), which answers with the scene to draw.
 import { modelTooLarge } from "@/lib/model-formats";
+import { downloadBytes } from "@/lib/download-bytes";
+import type { Progress } from "@/lib/progress-fetch";
 import { dwgVersion } from "@/lib/drawing-model";
 import type { DrawingScene } from "@/lib/drawing-scene";
 import type { DrawingJob, DrawingResult } from "./drawing-data";
@@ -28,7 +30,7 @@ const fail = (problem: DrawingProblem) => new DrawingLoadError(problem);
 
 export type LoadedDrawing = { scene: DrawingScene; release: string | null };
 
-export async function loadDrawing(src: string, format: "dxf" | "dwg", signal: AbortSignal): Promise<LoadedDrawing> {
+export async function loadDrawing(src: string, format: "dxf" | "dwg", signal: AbortSignal, onProgress: (progress: Progress) => void): Promise<LoadedDrawing> {
   let response: Response;
   try {
     response = await fetch(src, { credentials: "same-origin", signal });
@@ -42,7 +44,14 @@ export async function loadDrawing(src: string, format: "dxf" | "dwg", signal: Ab
     void response.body?.cancel().catch(() => {});
     throw fail({ kind: "too-large", limitMb: early });
   }
-  const buffer = await response.arrayBuffer();
+  let buffer: ArrayBuffer;
+  try {
+    buffer = await downloadBytes(response, onProgress);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw fail({ kind: "download" });
+  }
+  onProgress({ loaded: buffer.byteLength, total: buffer.byteLength });
   const late = modelTooLarge(format, buffer.byteLength);
   if (late) throw fail({ kind: "too-large", limitMb: late });
   const version = format === "dwg" ? dwgVersion(new Uint8Array(buffer, 0, Math.min(6, buffer.byteLength))) : null;

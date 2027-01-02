@@ -750,7 +750,7 @@ function PlaceStep({ draft, change, journals, databases, spaces, icalColor, cale
     let gone = false;
     setViews(null);
     setError("");
-    api<{ database?: { fields: Field[]; views: View[] } }>(`/api/pages/${pageId}`)
+    api<{ database?: { fields: Field[]; views: View[] } }>(`/api/pages/${pageId}?rows=none`)
       .then((r) => {
         if (gone) return;
         const d = r.database ?? { fields: [], views: [] };
