@@ -261,3 +261,7 @@
 body:has(.modal.size-dialog) .modal-overlay {
   z-index: calc(var(--z-viewer) + 1);
 }
+/* "px", "pt" and "°" take the same room, so the fields end in one line. */
+.size-dialog .number-unit {
+  min-width: 2ch;
+}

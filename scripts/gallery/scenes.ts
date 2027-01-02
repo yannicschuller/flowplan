@@ -12515,7 +12515,7 @@ const dialogScenes: Scene[] = [
       id: `notebook-size-${id}`,
       group: "Dialogs",
       title: id === "menu" ? "Notebook: More, over a selection" : "Notebook: size and rotation of a selection",
-      covers: id === "menu" ? ["components/ink/ink-size-menu.tsx", "components/ink/ink-selection-bar.tsx"] : ["components/size-dialog.tsx"],
+      covers: id === "menu" ? ["components/ink/ink-size-menu.tsx", "components/ink/ink-selection-bar.tsx", "components/ink/menu-placement.ts"] : ["components/size-dialog.tsx"],
       steps: async (page, ctx) => {
         const notebook = await ctx.fixture({ kind: "notebook", title: "Biology" });
         await ctx.open(`#page=${notebook}`);
@@ -12544,7 +12544,7 @@ const dialogScenes: Scene[] = [
       id: `notebook-size-${id}`,
       group: "Dialogs",
       title: id === "arrow" ? "Notebook: length and rotation of an arrow" : `Notebook: More, over a ${id}`,
-      covers: { picture: ["components/ink/ink-picture.tsx"], shape: ["components/ink/shape-editor.tsx"], arrow: ["components/size-dialog.tsx", "components/ink/ink-size-menu.tsx"] }[id],
+      covers: { picture: ["components/ink/ink-picture.tsx", "components/ink/menu-placement.ts"], shape: ["components/ink/shape-editor.tsx"], arrow: ["components/size-dialog.tsx", "components/ink/ink-size-menu.tsx"] }[id],
       steps: async (page, ctx) => {
         const notebook = await ctx.fixture({ kind: "notebook", title: "Biology" });
         const surface = (await (await ctx.api.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id as string;

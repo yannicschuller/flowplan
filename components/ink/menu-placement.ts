@@ -5,6 +5,8 @@
 // button sits at the right end of one row or at the left of the next one
 // depending on the width (sidebar shown or hidden, sheet overview open or
 // closed, portrait or landscape), so the place is measured, not assumed.
+// The dark bar over a selection, a shape, a picture or a text box reaches
+// beyond its buttons: there the menu goes below (or above) the whole bar.
 import { createContext, useCallback, useContext } from "react";
 import { safeInsets } from "../safe-area";
 import { followScroll, followShift, stopFollowing } from "@/lib/scroll-follow";
@@ -28,7 +30,8 @@ function overlap(a: AvoidRect, b: AvoidRect) {
 export function placeMenu(menu: HTMLElement, align: "start" | "end" = "end", avoid?: AvoidRect | null) {
   const anchor = menu.parentElement;
   if (!anchor) return;
-  const at = anchor.getBoundingClientRect();
+  const at = anchor.getBoundingClientRect(),
+    edge = (anchor.closest(".ink-selection-bar") ?? anchor).getBoundingClientRect();
   const safe = safeInsets();
   const vw = window.innerWidth,
     vh = window.innerHeight;
@@ -45,25 +48,25 @@ export function placeMenu(menu: HTMLElement, align: "start" | "end" = "end", avo
   // Below the button; above it when there is more room there – or when
   // below would cover what the menu is about (the text being styled) and
   // above would cover less of it.
-  const below = vh - safe.bottom - EDGE - (at.bottom + GAP),
-    above = at.top - GAP - (safe.top + EDGE);
+  const below = vh - safe.bottom - EDGE - (edge.bottom + GAP),
+    above = edge.top - GAP - (safe.top + EDGE);
   let goBelow = height <= below || below >= above;
   if (avoid) {
     const box = (top: number, h: number) => ({ left, right: left + width, top, bottom: top + h });
     const hBelow = Math.min(height, Math.max(120, below)),
       hAbove = Math.min(height, above);
-    const coverBelow = overlap(box(at.bottom + GAP, hBelow), avoid),
-      coverAbove = hAbove >= Math.min(height, 120) ? overlap(box(at.top - GAP - hAbove, hAbove), avoid) : Infinity;
+    const coverBelow = overlap(box(edge.bottom + GAP, hBelow), avoid),
+      coverAbove = hAbove >= Math.min(height, 120) ? overlap(box(edge.top - GAP - hAbove, hAbove), avoid) : Infinity;
     if (coverBelow > 0 && coverAbove < coverBelow) goBelow = false;
     else if (coverAbove > 0 && coverBelow < coverAbove) goBelow = true;
   }
   let top: number;
   if (goBelow) {
-    top = at.bottom + GAP;
+    top = edge.bottom + GAP;
     if (height > below) height = Math.max(120, below);
   } else {
     if (height > above) height = above;
-    top = at.top - GAP - height;
+    top = edge.top - GAP - height;
   }
   if (height < menu.offsetHeight) {
     menu.style.maxHeight = `${height}px`;

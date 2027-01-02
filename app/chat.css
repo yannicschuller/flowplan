@@ -1207,6 +1207,10 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:not(.chat-call-annou
     padding-left: 12px;
     padding-right: 12px;
   }
+  /* "12:23 PM" stays clear of the text beside it. */
+  .chat-message-gutter time {
+    font-size: var(--badge-text);
+  }
   .chat-messages > .skeleton-list {
     padding: 0 12px;
   }

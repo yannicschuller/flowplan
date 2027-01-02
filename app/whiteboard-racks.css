@@ -191,6 +191,15 @@
   font-size: var(--text-sm);
   padding: 5px 9px;
 }
+/* In a phone's sheet: clear of the line under the list (the panel's column
+   has a gap of its own), and as high as a finger needs. */
+.wb-lib-sheet .wb-rack-lib-actions {
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.wb-lib-sheet .wb-rack-lib-actions .button {
+  min-height: var(--control-touch);
+}
 
 /* ---- details ---- */
 .wb-rack-inspector {
