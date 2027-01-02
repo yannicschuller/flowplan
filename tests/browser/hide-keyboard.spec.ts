@@ -224,7 +224,8 @@ for (const at of ["nothing has the focus", "a button has the focus", "a picture 
     await expect.poll(() => page.evaluate(() => (window as unknown as { __handed: string[] }).__handed)).toEqual(["none"]);
     await expect(page.locator("[data-close-keyboard]")).toHaveCount(0);
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
-    await expect(editor).toHaveText(picture ? "AnfangEnde" : "Hello World");
+    // The picture stays selected and shows its empty caption.
+    await expect(editor).toHaveText(picture ? "AnfangBeschriftung hinzufügenEnde" : "Hello World");
   });
 
 test("app: the toolbar sits above a keyboard that resizes the web view", async ({ page }, info) => {
