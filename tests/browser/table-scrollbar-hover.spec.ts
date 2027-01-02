@@ -24,13 +24,17 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async (data: Record<string, unknown>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Aufgaben 870 ${Date.now()}`, kind: "database" });
+  // A workspace of its own: hundreds of pages of other specs in the sidebar
+  // make every recorded step (the trace keeps the whole page for each) take
+  // half a second, and this test takes hundreds.
+  const { id: workspaceId } = await command({ action: "workspace.create", name: `Scrollbalken ${Date.now()}` });
+  const boot = await (await page.request.get(`/api/bootstrap?workspace=${workspaceId}`)).json();
+  const db = await command({ action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: `Aufgaben 870 ${Date.now()}`, kind: "database" });
   const data = await (await page.request.get(`/api/pages/${db.id}`)).json();
   // As the report: sorted by the deadline, open tasks only; wider than the
   // pane, so the table scrolls sideways.
