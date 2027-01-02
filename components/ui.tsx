@@ -15,6 +15,7 @@ import { noticeBuild } from "@/lib/stale-copy";
 import { formatHeaders } from "@/lib/document-format";
 import { nativeApp, nativeRefresh, nativeSaveFile } from "@/lib/native-app";
 import { noteOwnAction } from "@/lib/notification-sound-client";
+import { recordsDeleted } from "@/lib/unfinished-imports";
 import { appCopyUnreachable } from "@/lib/offline-store";
 import { confirmDiscard } from "./confirm-dialog";
 import { useT } from "./i18n";
@@ -782,6 +783,7 @@ export async function api<T = Record<string, unknown>>(
       }
     : { cache: "no-store", headers: { ...formatHeaders, ...headers }, signal };
   if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
+  if (body && url === "/api/command") recordsDeleted(body);
   // A change of one's own: a rule or workflow it sets off makes no sound
   // (#401, lib/notification-sound-client.ts). Noted again with the answer –
   // what it set off may come in only then.

@@ -20,9 +20,15 @@ export function unfinishedImport(scope: string): UnfinishedImport {
 export const forgetImport = (scope: string) => void unfinished.delete(scope);
 // Records into a database (from a file, as cards or contacts).
 export const rowsImport = (pageId: string, content: string) => `rows.import:${pageId}:${content}`;
-// Every command this tab sends that may take records away. Whether an import
-// had brought them is not known, so nothing is forgotten, only marked.
-export function recordsDeleted({ action, operation, pageId }: { action?: unknown; operation?: unknown; pageId?: unknown }) {
+// Every command this tab sends (components/ui.tsx api()) that may take records
+// away. Whether an import had brought them is not known, so nothing is
+// forgotten, only marked.
+type Sent = { action?: unknown; operation?: unknown; pageId?: unknown; mutation?: Sent; op?: { kind?: unknown }; items?: { kind?: unknown; pageId?: unknown }[] };
+export function recordsDeleted({ action, operation, pageId, mutation, op, items }: Sent): void {
+  // In an embedded database, and a selection in My tasks.
+  if (action === "linked.command" && mutation) return recordsDeleted(mutation);
+  if (action === "tasks.batch" && op?.kind === "delete")
+    return items?.forEach((item) => item.kind === "record" && recordsDeleted({ action: "row.delete", pageId: item.pageId }));
   if (action !== "row.delete" && action !== "snapshot.restore" && !(action === "rows.bulk" && operation === "delete")) return;
   for (const [scope, known] of unfinished) if (scope.includes(String(pageId))) known.deleted = true;
 }

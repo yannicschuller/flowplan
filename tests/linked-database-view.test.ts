@@ -59,7 +59,7 @@ const { createRoot } = await import("react-dom/client");
 const { Editor, EditorContent } = await import("@tiptap/react");
 const { documentExtensions } = await import("../lib/document-schema");
 const { linkedDatabaseNode } = await import("../components/linked-database");
-const { rowsImport } = await import("../lib/unfinished-imports");
+const { forgetImport, importBegun, rowsImport } = await import("../lib/unfinished-imports");
 const { importRun } = await import("../lib/upload-retry");
 
 type Shown = { data: { rows: { cells: Record<string, unknown> }[] }; mutate: (m: Record<string, unknown>) => Promise<unknown>; onError: (message: string) => void };
@@ -160,5 +160,24 @@ test("an import whose answer got lost goes again as the same command, so its rec
   assert.equal(commands.length, 2);
   assert.deepEqual(commands[1], commands[0]);
   assert.equal(server.reads, reads + 1);
+  await block.close();
+});
+
+test("records deleted here or in My tasks: an import into their database that lost its answer asks before it goes on", async (t) => {
+  const block = await open(t);
+  const { api } = await import("../components/ui");
+  const inMyTasks = (op: string) => api("/api/command", { action: "tasks.batch", op: { kind: op }, items: [{ kind: "task", pageId: "doc" }, { kind: "record", pageId: "src", rowId: "r" }] });
+  const inView = () => view().mutate({ action: "row.delete", pageId: "src", rowId: "r" });
+  for (const remove of [inView, () => inMyTasks("delete")]) {
+    const scope = rowsImport("src", "other file");
+    const run = importRun(scope);
+    await assert.rejects(run.send({ action: "rows.import" }, async () => Promise.reject(new TypeError("Failed to fetch")), { wait: async () => {} }));
+    run.end(false);
+    await act(async () => void (await inMyTasks("done")));
+    assert.equal(importBegun(scope), false);
+    await act(async () => void (await remove()));
+    assert.equal(importBegun(scope), true);
+    forgetImport(scope);
+  }
   await block.close();
 });

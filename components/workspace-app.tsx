@@ -2354,6 +2354,7 @@ export default function WorkspaceApp({
   // batches of a large import (lib/import-batches.ts).
   const mutate = useCallback(
     async (b: Record<string, unknown>, options?: { refresh?: boolean }) => {
+      // Here as well as in api(): without a connection it waits in the queue.
       recordsDeleted(b);
       const rows = () =>
         applyQueue(

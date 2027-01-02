@@ -248,7 +248,6 @@ import type { PageReminder } from "@/lib/page-reminders";
 import { PullToRefresh } from "./pull-to-refresh-lazy";
 import { useToolbarKeys } from "./toolbar-keys";
 import { prefetchedOr } from "@/lib/tab-prefetch";
-import { recordsDeleted } from "@/lib/unfinished-imports";
 
 type Task = {
   pageId: string;
@@ -1517,9 +1516,7 @@ export function MyTasks({
     setBusy(key);
     setRecords((r) => r && { ...r, records: r.records.filter((x) => !(x.pageId === record.pageId && x.rowId === record.rowId)) });
     try {
-      const command = { action: "row.delete", pageId: record.pageId, rowId: record.rowId };
-      recordsDeleted(command);
-      await api("/api/command", command);
+      await api("/api/command", { action: "row.delete", pageId: record.pageId, rowId: record.rowId });
       showUndo(
         name ? t(`„${name}“ in den Papierkorb gelegt`, `“${name}” moved to the trash`) : t("Eintrag in den Papierkorb gelegt", "Record moved to the trash"),
         async () => {
