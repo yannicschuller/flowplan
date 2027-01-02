@@ -45,33 +45,45 @@ const inDialog = () => document.querySelector("[role=dialog] .error-alert")?.tex
 const host = document.createElement("div");
 document.body.append(host);
 const root = createRoot(host);
-const show = (open: boolean) => act(async () => root.render(h(Modal, { open, onClose: () => {}, title: "Import läuft", children: h("button", null, "Abbrechen") })));
+// A page that takes long to draw what the work brought (thousands of new records).
+const Slow = () => {
+  for (const until = performance.now() + 700; performance.now() < until; );
+  return null;
+};
+const page = (dialog: "open" | "closed" | "gone", slow = false) =>
+  root.render(h(React.Fragment, null, slow ? h(Slow) : null, dialog === "gone" ? null : h(Modal, { open: dialog === "open", onClose: () => {}, title: "Import läuft", children: h("button", null, "Abbrechen") })));
+const show = (dialog: "open" | "closed" | "gone") => act(async () => page(dialog));
 
 test("a dialog that closes right after its message hands it on; one that was there to read stays said", async () => {
-  await show(true);
-  await act(async () => {
-    reportError("Import gestoppt.");
-    root.render(null);
-  });
-  assert.match(said(), /Import gestoppt\./);
+  for (const closing of ["closed", "gone"] as const)
+    for (const slow of [false, true]) {
+      await show("open");
+      await act(async () => {
+        reportError("Import gestoppt.");
+        page(closing, slow);
+      });
+      assert.match(said(), /Import gestoppt\./, `${closing}, slow: ${slow}`);
+      await show("gone");
+      assert.equal(said(), "");
+    }
 
   // It stands in the dialog, and was read there.
-  await show(true);
+  await show("open");
   await act(async () => reportError("Zu viele Spalten."));
   assert.match(inDialog(), /Zu viele Spalten\./);
   assert.equal(said(), "");
   const now = Date.now();
   const clock = mock.method(Date, "now", () => now + 5_000);
-  await act(async () => root.render(null));
+  await show("gone");
   clock.mock.restore();
   assert.equal(said(), "");
 
   // Closed without a message, or after the message was put away.
-  await show(true);
-  await act(async () => root.render(null));
-  await show(true);
+  await show("open");
+  await show("gone");
+  await show("open");
   await act(async () => reportError("Weg damit."));
   await act(async () => document.querySelector<HTMLButtonElement>("[role=dialog] .error-alert button")!.click());
-  await act(async () => root.render(null));
+  await show("gone");
   assert.equal(said(), "");
 });

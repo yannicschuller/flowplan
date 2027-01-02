@@ -250,7 +250,8 @@ export function Modal({
     overlay = useRef<HTMLDivElement>(null),
     opener = useRef<FocusMark>([]),
     pressedInside = useRef(false),
-    // The newest message, and how to say it again outside of this dialog.
+    // The newest message, since when it stands here (0: not painted yet), and
+    // how to say it again outside of this dialog.
     last = useRef<{ at: number; again: () => void } | null>(null);
   // Noted as it happens: what was pressed may be gone with the click.
   useEffect(() => {
@@ -263,7 +264,7 @@ export function Modal({
   const showAlert = useCallback((e: ShownError | null) => {
     setAlert(e);
     if (e) setNotice(null);
-    last.current = e && { at: Date.now(), again: () => present(e) };
+    last.current = e && { at: 0, again: () => present(e) };
   }, []);
   // The content element as state too: the drag attaches once it is there.
   const [element, setElement] = useState<HTMLDivElement | null>(null);
@@ -294,7 +295,7 @@ export function Modal({
       notice: (text, copy) => {
         setAlert(null);
         setNotice({ text, copy });
-        last.current = { at: Date.now(), again: () => showNotice(text, copy) };
+        last.current = { at: 0, again: () => showNotice(text, copy) };
       },
     };
     dialogSinks.push(sink);
@@ -307,11 +308,13 @@ export function Modal({
       // in the progress window): nobody could read it there.
       const message = last.current;
       last.current = null;
-      if (message && Date.now() - message.at < UNREAD_MS) message.again();
+      if (message && (!message.at || Date.now() - message.at < UNREAD_MS)) message.again();
     };
   }, [open, showAlert]);
   useEffect(() => {
-    if (alert || notice) alertRef.current?.scrollIntoView?.({ block: "nearest" });
+    if (!alert && !notice) return;
+    alertRef.current?.scrollIntoView?.({ block: "nearest" });
+    if (last.current && !last.current.at) last.current.at = Date.now();
   }, [alert, notice]);
   // The heading sticks to the dialog's top edge (app/globals.css,
   // .modal-heading, #139): a line below it once the content has scrolled
