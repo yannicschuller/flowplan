@@ -76,8 +76,8 @@ test("notebook: add and reorder sheets, write with the pen, reload, change paper
   await expect(controls.getByText("Blatt 2 von 2")).toBeVisible();
 
   // Back to the first through the overview, then write on it with the pen; it saves itself.
-  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
-  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Seitenübersicht" }).click();
+  const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
+  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Blattübersicht" }).click();
   await thumbs.getByRole("button", { name: "Blatt 1", exact: true }).click();
   await expect(controls.getByText("Blatt 1 von 2")).toBeVisible();
   const box = (await sheet(page, 0).boundingBox())!;
@@ -111,7 +111,7 @@ test("notebook: add and reorder sheets, write with the pen, reload, change paper
   await expect(strokes(sheet(page, 0))).toHaveCount(0);
 
   // Dotted paper for the first sheet only.
-  await page.getByRole("navigation", { name: "Seitenübersicht" }).getByRole("button", { name: "Blatt 1", exact: true }).click();
+  await page.getByRole("navigation", { name: "Blattübersicht" }).getByRole("button", { name: "Blatt 1", exact: true }).click();
   await expect(controls.getByText("Blatt 1 von 2")).toBeVisible();
   await controls.getByRole("button", { name: "Papier ändern" }).click();
   const dialog = page.getByRole("dialog", { name: "Papier" });
@@ -140,8 +140,8 @@ test("the notebook's menus by keyboard: arrows, Escape, and the ink tools keep s
   const { create } = await setup(page);
   const tools = await openNotebook(page, await create(`Heft Tasten ${Date.now()}`, "notebook"));
   const controls = page.getByRole("toolbar", { name: "Notizbuch" });
-  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
-  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Seitenübersicht" }).click();
+  const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
+  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Blattübersicht" }).click();
   for (const button of [controls.getByRole("button", { name: "Weitere Aktionen" }), thumbs.getByRole("button", { name: "Aktionen für Blatt 1" })]) {
     await button.focus();
     await page.keyboard.press("Enter");
@@ -166,8 +166,8 @@ test("a sheet's menu: about eight entries, the rarer ones under \"Mehr\", deleti
   const id = await create(`Heft Menü ${Date.now()}`, "notebook");
   await command({ action: "notebook.sheet.add", pageId: id, count: 1 });
   await openNotebook(page, id, 2);
-  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
-  if (!(await thumbs.isVisible())) await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Seitenübersicht" }).click();
+  const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
+  if (!(await thumbs.isVisible())) await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Blattübersicht" }).click();
   const button = thumbs.getByRole("button", { name: "Aktionen für Blatt 1" });
   const menu = page.getByRole("menu", { name: "Blatt 1", exact: true });
   const level = page.getByRole("menu", { name: "Mehr", exact: true });
@@ -183,7 +183,7 @@ test("a sheet's menu: about eight entries, the rarer ones under \"Mehr\", deleti
 
   // Right or Enter into the second level, Left or Escape out of it alone.
   await page.keyboard.press("ArrowRight");
-  await expect(level.getByRole("menuitem")).toHaveText(["Seite als Kapitel markieren …", "Link einfügen …", "PDF davor einfügen …", "PDF danach einfügen …", "Papier ändern …", "In anderes Notizbuch …"]);
+  await expect(level.getByRole("menuitem")).toHaveText(["Blatt als Kapitel markieren …", "Link einfügen …", "PDF davor einfügen …", "PDF danach einfügen …", "Papier ändern …", "In anderes Notizbuch …"]);
   await expect(level.getByRole("menuitem").first()).toBeFocused();
   for (const [back, again] of [["ArrowLeft", "Enter"], ["Escape", "ArrowRight"]]) {
     await page.keyboard.press(back);
@@ -194,7 +194,7 @@ test("a sheet's menu: about eight entries, the rarer ones under \"Mehr\", deleti
   }
   // After the dialog of an entry the focus is at the sheet's button again.
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Seite als Kapitel markieren" });
+  const dialog = page.getByRole("dialog", { name: "Blatt als Kapitel markieren" });
   await expect(dialog.getByLabel("Titel des Kapitels")).toBeFocused();
   await expect(menu).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -220,8 +220,8 @@ test("a sheet's menu stays in a low window, its first and its last entry to be s
   await page.setViewportSize({ width: 1024, height: 690 });
   await openNotebook(page, id, 8);
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
-  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
-  if (!(await thumbs.isVisible())) await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Seitenübersicht" }).click();
+  const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
+  if (!(await thumbs.isVisible())) await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Blattübersicht" }).click();
   const button = thumbs.getByRole("button", { name: "Aktionen für Blatt 4" });
   const menu = page.getByRole("menu", { name: "Blatt 4", exact: true });
   for (const top of [300, 346, 380, 560]) {
@@ -261,8 +261,8 @@ test("a PDF becomes a notebook: one sheet per page, ink on top, exported again",
   expect(data.notebook.sheets[0].background.width).toBe(612);
 
   // Write on page 2.
-  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
-  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Seitenübersicht" }).click();
+  const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
+  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Blattübersicht" }).click();
   await thumbs.getByRole("button", { name: "Blatt 2", exact: true }).click();
   await expect(controls.getByText("Blatt 2 von 3")).toBeVisible();
   const box = (await sheet(page, 1).boundingBox())!;
@@ -523,8 +523,8 @@ test("notebooks on the phone: sheets fit the width, the overview opens over them
   const box = (await sheet(page, 0).boundingBox())!;
   expect(box.width).toBeLessThanOrEqual(width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Seitenübersicht" }).click();
-  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
+  await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Blattübersicht" }).click();
+  const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
   await expect(thumbs).toBeVisible();
 
   // The menus and the colour picker are bottom sheets with a title; a tap beside closes them.
@@ -552,7 +552,7 @@ test("notebooks on the phone: sheets fit the width, the overview opens over them
   await expect(menu.getByRole("menuitem", { name: "Mehr …" })).toBeFocused();
   await beside();
   await expect(menu).toHaveCount(0);
-  await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Seitenübersicht" }).click();
+  await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Blattübersicht" }).click();
   await expect(thumbs).toBeHidden();
   await page.getByRole("toolbar", { name: "Schreibwerkzeuge" }).getByRole("button", { name: "Eigene Farbe" }).click();
   const picker = page.getByRole("dialog", { name: "Eigene Farbe" });
@@ -867,8 +867,8 @@ test("screenshots: iPad and desktop, light and dark", async ({ page }, info) => 
       await command({ action: "notebook.sheet.add", pageId: id, paper: { template: "cornell" } });
       await openNotebook(page, id, 2);
       const controls = page.getByRole("toolbar", { name: "Notizbuch" });
-      const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
-      if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Seitenübersicht" }).click();
+      const thumbs = page.getByRole("navigation", { name: "Blattübersicht" });
+      if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Blattübersicht" }).click();
       await thumbs.getByRole("button", { name: "Blatt 1", exact: true }).click();
       await expect(controls.getByText("Blatt 1 von 2")).toBeVisible();
       const tools = page.getByRole("toolbar", { name: "Schreibwerkzeuge" });
@@ -943,7 +943,7 @@ test("page overview: bookmark, filter, select and delete with undo, contents, pr
   await command({ action: "notebook.sheet.add", pageId: id, count: 5 });
   await openNotebook(page, id, 6);
   await page.getByRole("button", { name: "Alle Blätter und Inhalt" }).click();
-  const overview = page.getByRole("dialog", { name: "Seitenübersicht" });
+  const overview = page.getByRole("dialog", { name: "Blattübersicht" });
   await expect(overview.locator(".notebook-cell")).toHaveCount(6);
   // Bookmark sheet 2 and filter.
   await overview.locator('.notebook-cell[data-index="1"]').hover();

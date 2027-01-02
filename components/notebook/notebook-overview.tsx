@@ -1,5 +1,5 @@
 "use client";
-// The page overview of a notebook ("Seitenübersicht", toolbar or ⌘⇧O): every
+// The sheet overview of a notebook ("Blattübersicht", toolbar or ⌘⇧O): every
 // sheet as a picture in a grid that only draws the rows in view (1000
 // sheets stay smooth), with
 //  - a bookmark per sheet (ribbon) and the filter "Nur Lesezeichen",
@@ -514,11 +514,11 @@ export function NotebookOverview({
       : null;
 
   return (
-    <section className="notebook-overview" role="dialog" aria-modal="false" aria-label={t("Seitenübersicht", "Page overview")}>
+    <section className="notebook-overview" role="dialog" aria-modal="false" aria-label={t("Blattübersicht", "Sheet overview")}>
       <header className="notebook-overview-head">
         <div className="notebook-tabs" role="tablist" aria-label={t("Ansicht", "View")} onKeyDown={choiceKeys}>
           <button type="button" role="tab" aria-selected={tab === "pages"} tabIndex={tab === "pages" ? 0 : -1} className={tab === "pages" ? "active" : ""} onClick={() => onTab("pages")}>
-            {t("Seiten", "Pages")}
+            {t("Blätter", "Sheets")}
           </button>
           <button type="button" role="tab" aria-selected={tab === "outline"} tabIndex={tab === "outline" ? 0 : -1} className={tab === "outline" ? "active" : ""} onClick={() => onTab("outline")}>
             {t("Inhalt", "Contents")}

@@ -5452,7 +5452,7 @@ const pages: Scene[] = [
           if (settings) {
             await button(page, "Customize").click();
             await page.getByRole("button", { name: "Settings of Agenda" }).click();
-            await waitDialog(page, "Agenda settings");
+            await waitDialog(page, "“Agenda” settings");
             return;
           }
           await page.locator('.home-month-grid [data-date="2026-10-16"]').click();

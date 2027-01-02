@@ -482,20 +482,28 @@
 
 /* Touch targets on a phone (#1354, tests/browser/hit-areas.spec.ts): every
    control of the inbox can be hit in 44 × 44 px. The filter, "Alle als
-   gelesen markieren" and a row's urgent buttons keep their drawn size and
-   reach up and down invisibly; ⋯ is 44 px with its drawn place kept (the
-   negative margins). */
+   gelesen markieren", "Ältere laden" and a row's urgent buttons keep their drawn size and
+   reach up and down invisibly, the arrow of a formatted message on every
+   side; ⋯ is 44 px with its drawn place kept (the negative margins). */
 @media (pointer: coarse) and (max-width: 767.98px) {
   .inbox-toolbar {
     row-gap: var(--space-3);
   }
-  :is(.inbox-filter > button, .inbox-toolbar > .button, .inbox-cta > .button) {
+  :is(.inbox-filter > button, .inbox-toolbar > .button, .inbox-cta > .button, .inbox-load > .button) {
     position: relative;
   }
-  :is(.inbox-filter > button, .inbox-toolbar > .button, .inbox-cta > .button)::after {
+  :is(.inbox-filter > button, .inbox-toolbar > .button, .inbox-cta > .button, .inbox-load > .button)::after {
     content: "";
     position: absolute;
     inset: min(0px, calc((100% - var(--control-touch)) / 2)) 0;
+  }
+  .inbox .notification-open {
+    position: relative;
+  }
+  .inbox .notification-open::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
   }
   .inbox .inbox-more {
     width: var(--control-touch);
