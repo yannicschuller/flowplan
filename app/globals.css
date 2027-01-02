@@ -20781,10 +20781,19 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
 .whiteboard.wb-layout-dock .wb-style-scroll .wb-arrange {
   position: static;
 }
+/* What runs for everyone: below undo and redo, which stand below a page's
+   title card (--wb-head-h), and below the selection's style bar. */
 .whiteboard.wb-layout-dock .wb-running {
-  top: calc(56px + var(--wb-inset-top));
+  top: calc(60px + var(--wb-inset-top) + var(--wb-head-h, 0px));
   left: calc(8px + var(--wb-inset-left));
   right: calc(8px + var(--wb-inset-right));
+}
+.whiteboard.wb-layout-dock:has(> .wb-style-bar:not([data-moved])) .wb-running {
+  top: calc(114px + var(--wb-inset-top) + var(--wb-head-h, 0px));
+}
+/* Only looking: there is no undo and redo to keep clear of. */
+.whiteboard.wb-layout-dock:not(:has(> .wb-corner-start)) .wb-running {
+  top: calc(var(--wb-inset-top) + max(60px, 8px + var(--wb-head-h, 0px)));
 }
 .whiteboard.wb-layout-dock .wb-present-start {
   justify-content: center;

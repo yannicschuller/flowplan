@@ -889,6 +889,11 @@ p.wb-frame-notes {
 .wb-menu-sheet .wb-arrange-menu > button {
   font-size: var(--text-base);
 }
+/* Over fields and swatches, which start at the sheet's edge; over entries
+   the text stays in line with theirs. */
+.wb-menu-sheet :is(.wb-table-colors, .wb-own-color-menu) > small {
+  padding-inline: 0;
+}
 .wb-menu-sheet .wb-arrange-row {
   flex-wrap: wrap;
 }
