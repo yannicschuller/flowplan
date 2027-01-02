@@ -203,6 +203,12 @@ Namen und hat `aria-pressed`, oder er wechselt den Namen und hat keins.
   feine Führungslinie je Ebene.
 - **Leere Zustände und Skelette** nutzen `--surface`/`--hover`, keine
   eigenen Grautöne.
+- **Warten** hat ein Zeichen je Sache: Was eine Fläche füllt, hat ein Skelett
+  in seiner Form (`components/skeleton.tsx`, `page-skeleton.tsx`; die Balken
+  erscheinen erst nach 150 ms, schon bekannte Titel stehen als Text). Was
+  nach einem Klick nachlädt und keinen Platz hat (Dialog, Panel, Werkzeug),
+  zeigt nach 300 ms die Linie am oberen Rand (`components/progress-line.tsx`),
+  über `loadView()` von selbst. Auffrischen im Hintergrund zeigt nichts.
 - **Tastenkürzel in Tooltips** immer über `useKeyboardHints().suffix(…)`
   (`lib/keyboard-hints.ts`): `t("Schließen", "Close") + keyHints.suffix("Escape")`
   ergibt „Schließen (Esc)“, auf dem Mac „(⌘ G)“, sonst „(Ctrl + G)“, und

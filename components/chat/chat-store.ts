@@ -1,19 +1,27 @@
 "use client";
 // The chat's conversations in this tab (#951): one list per workspace
 // (GET /api/chat/channels), shared by the sidebar section and the open
-// conversations, fetched again when the live signal names a conversation
-// (components/use-workspace-signals.ts, CHAT_CHANGED_EVENT) and when the
-// tab is shown again – and when a voice room's call changes ("calls"
-// part). Loaded with the chat only (components/chat/).
+// conversations. When the live signal names conversations
+// (components/use-workspace-signals.ts, CHAT_CHANGED_EVENT), or a voice
+// room's call changes ("calls" part), these alone are fetched again; the
+// whole list after a reconnect, when the tab is shown again, and with a
+// signal once it is FULL_EVERY_MS old (what no signal tells of: the
+// notification level set on another device). Loaded with the chat only
+// (components/chat/).
 import { useSyncExternalStore } from "react";
-import type { ChannelSummary } from "@/lib/chat";
-import { nextUnmute } from "@/lib/chat-client";
+import type { ChannelPlace, ChannelSummary } from "@/lib/chat";
+import { CHANNELS_ASKED, nextUnmute, withConversations } from "@/lib/chat-client";
 import { api } from "../ui";
 import { CHAT_CHANGED_EVENT } from "../use-workspace-signals";
 
 // showTyping: "Anzeigen, wenn ich schreibe" (lib/chat-typing.ts).
 export type ChatList = { enabled: boolean; retentionDays: number | null; showTyping?: boolean; channels: ChannelSummary[]; direct: ChannelSummary[] };
-type Entry = { list: ChatList | null; error: unknown; loading: Promise<void> | null; again: boolean };
+// What to fetch: the whole list, or these conversations.
+type Asked = "all" | ReadonlySet<string>;
+// `again`: what came in while asking; `full`: when the whole list was fetched.
+type Entry = { list: ChatList | null; error: unknown; loading: Promise<void> | null; again: Asked | null; full: number };
+const FULL_EVERY_MS = 5 * 60_000;
+const both = (a: Asked | null, b: Asked): Asked => (a === "all" || b === "all" ? "all" : new Set([...(a ?? []), ...b]));
 
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
@@ -25,7 +33,7 @@ const emit = () => {
 };
 const entryOf = (workspaceId: string) => {
   let entry = entries.get(workspaceId);
-  if (!entry) entries.set(workspaceId, (entry = { list: null, error: null, loading: null, again: false }));
+  if (!entry) entries.set(workspaceId, (entry = { list: null, error: null, loading: null, again: null, full: 0 }));
   return entry;
 };
 
@@ -46,25 +54,36 @@ function watchUnmute() {
 
 // `anew`: asked for by hand ("Erneut versuchen"), without waiting for a
 // request that does not answer.
-export function loadChatList(workspaceId: string, anew = false): Promise<void> {
+export const loadChatList = (workspaceId: string, anew = false) => load(workspaceId, "all", anew);
+function load(workspaceId: string, asked: Asked, anew = false): Promise<void> {
   const entry = entryOf(workspaceId);
   if (entry.loading && !anew) {
     // A change came in while asking: once more after this answer.
-    entry.again = true;
+    entry.again = both(entry.again, asked);
     return entry.loading;
   }
+  const only = entry.list && asked !== "all" && asked.size <= CHANNELS_ASKED && Date.now() - entry.full < FULL_EVERY_MS ? [...asked] : null;
   entry.loading = (async () => {
+    const url = `/api/chat/channels?workspace=${encodeURIComponent(workspaceId)}`;
     try {
-      entry.list = await api<ChatList>(`/api/chat/channels?workspace=${encodeURIComponent(workspaceId)}`);
+      const answer = await api<ChatList & { order?: ChannelPlace[] }>(only ? `${url}&ids=${only.join(",")}` : url);
+      // entry.list, not `known`: changed here meanwhile (patchConversation).
+      const { list, also } = withConversations(entry.list, answer);
+      entry.list = list;
+      if (also.length) entry.again = both(entry.again, new Set(also));
+      if (!only) entry.full = Date.now();
       entry.error = null;
     } catch (error) {
       entry.error = error;
+      // What was missed comes with the whole list.
+      entry.full = 0;
     } finally {
       entry.loading = null;
       emit();
       if (entry.again) {
-        entry.again = false;
-        void loadChatList(workspaceId);
+        const again = entry.again;
+        entry.again = null;
+        void load(workspaceId, again);
       }
     }
   })();
@@ -106,15 +125,19 @@ export function knownConversation(id: string | null | undefined): ChannelSummary
   return undefined;
 }
 
-// Changes from the live signal and the tab coming back: the list again,
-// a little later, once for a burst of signals. After a reconnect (every
-// conversation may have changed: null) within a moment of its own: after a
-// restart all tabs hear that at once, and the list is much to ask for.
-const RECONNECT_SPREAD_MS = 2000;
+// Changes from the live signal and the tab coming back: what changed again,
+// a little later, once for a burst of signals, and not in the same instant
+// in every tab that hears of it. After a reconnect (every conversation may
+// have changed: null) within a longer moment: after a restart all tabs hear
+// that at once, and the whole list is much to ask for.
+const SPREAD_MS = 400,
+  RECONNECT_SPREAD_MS = 2000;
 let timer: number | null = null,
-  due = 0;
-function refetchSoon(event?: Event) {
-  const wait = 300 + (event instanceof CustomEvent && event.detail === null ? Math.random() * RECONNECT_SPREAD_MS : 0);
+  due = 0,
+  wanted: Asked | null = null;
+function refetchSoon(asked: Asked, spread = 0) {
+  wanted = both(wanted, asked);
+  const wait = 300 + Math.random() * spread;
   if (timer !== null) {
     if (due <= Date.now() + wait) return;
     window.clearTimeout(timer);
@@ -122,9 +145,16 @@ function refetchSoon(event?: Event) {
   due = Date.now() + wait;
   timer = window.setTimeout(() => {
     timer = null;
+    const now = wanted ?? "all";
+    wanted = null;
+    // Hidden: the whole list once the tab is shown.
     if (document.visibilityState === "hidden") return;
-    for (const workspaceId of entries.keys()) void loadChatList(workspaceId);
+    for (const workspaceId of entries.keys()) void load(workspaceId, now);
   }, wait);
+}
+function chatsChanged(e: Event) {
+  const ids = (e as CustomEvent<string[] | null>).detail;
+  refetchSoon(ids ? new Set(ids) : "all", ids ? SPREAD_MS : RECONNECT_SPREAD_MS);
 }
 // A call started, ended or changed who is in it (the live signal's "calls"
 // part): the list again when it is a voice room's (schema 187) – the
@@ -132,15 +162,15 @@ function refetchSoon(event?: Event) {
 function callsChanged(e: Event) {
   const keys = (e as CustomEvent<string[] | null>).detail;
   const voice = [...entries.values()].some((entry) => entry.list?.channels.some((c) => c.rules?.voice && (!keys || keys.includes(`channel:${c.id}`))));
-  if (voice) refetchSoon(e);
+  if (voice) refetchSoon(keys ? new Set(keys.filter((k) => k.startsWith("channel:")).map((k) => k.slice("channel:".length))) : "all", keys ? SPREAD_MS : RECONNECT_SPREAD_MS);
 }
 let watching = false;
 function watch() {
   if (watching || typeof window === "undefined") return;
   watching = true;
-  window.addEventListener(CHAT_CHANGED_EVENT, refetchSoon);
+  window.addEventListener(CHAT_CHANGED_EVENT, chatsChanged);
   window.addEventListener("flowplan:calls-changed", callsChanged);
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refetchSoon());
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refetchSoon("all"));
 }
 
 const subscribe = (listener: () => void) => {

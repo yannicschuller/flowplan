@@ -72,8 +72,7 @@ import { AiWriter, blocksFromHtml, type AiWriterRequest } from "./ai-writer";
 import { useAi, useAiAvailability, useAiBlockedHint } from "./ai-context";
 import { AiResultsPanel, type AiResultsRequest } from "./ai-results";
 import { transcribeRecording } from "@/lib/transcribe-client";
-import { transcriptHtml, transcriptText } from "@/lib/transcript";
-import { insertBelow } from "@/lib/insert-below";
+import { voiceTextBelow } from "@/lib/voice-text";
 import { canRecordInApp, recordInApp } from "@/lib/native-voice";
 import type { Transcript } from "@/lib/transcribe";
 import { aiTargetPlugin } from "@/lib/ai/target";
@@ -134,7 +133,7 @@ import {
   applyBlockChange,
   moveSelectedBlock,
 } from "@/lib/block-shortcuts";
-import { BlockGaps } from "@/lib/block-gaps";
+import { BlockGaps, caretBelow } from "@/lib/block-gaps";
 import { TextTurnShortcut, turnIntoText } from "@/lib/block-turn";
 import { useCanCreatePages } from "./create-rights";
 import { readTable, tableTitle } from "@/lib/table-read";
@@ -301,9 +300,11 @@ import { canShiftText, pressTab } from "@/lib/block-indent";
 import { closeKeyboard } from "./close-keyboard";
 import { useSoftKeyboard } from "./mobile-tab-bar";
 import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
-import { fitsSurface, PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
-import { WorkflowButtonView } from "./workflow-button";
+import { fitsSurface, pagePlugins, type PluginInfo } from "./plugin-block";
+import { PluginBlockView } from "./plugin-block-node";
+import { WorkflowButtonView } from "./workflow-button-node";
 import { useNotSaved } from "./not-saved";
+import { useEditorWork } from "./editor-work";
 import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/lib/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/lib/callout-types";
@@ -336,7 +337,8 @@ import {
 } from "@/lib/document-schema";
 import { BlockCaptions, refreshCaptions } from "./block-captions-view";
 import { PageBreak } from "@/lib/page-break-node";
-import { compressImage } from "@/lib/image-compress";
+import { compressImage, isCompressibleImage, markedPicture } from "@/lib/image-compress";
+import { uploadTurn } from "@/lib/turns";
 import { primePlaceholder } from "./image-placeholder";
 import { imagePlaceholderView } from "./image-placeholder-view";
 import { handlesWhileEditable, LAZY_IMAGE, viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
@@ -367,16 +369,21 @@ import { IssueLinkStates, issueStateLabel } from "./issue-links";
 import { chipTitle, pageChipContent } from "@/lib/page-chip";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { isCancelled, sendWithProgress, postUpload } from "@/lib/upload-progress";
+import { trayUpload } from "./tray-upload";
 import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { ensureReadable } from "@/lib/unreadable-file";
-import { addPlaceholder, announce, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/lib/upload-placeholders";
+import { addPlaceholder, belowTyped, announce, placeholderAtCaret, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/lib/upload-placeholders";
 import { blockPaste, syncDomSelection, syncDomSelectionOnKey } from "@/lib/block-paste";
 import { shortcutLetter } from "@/lib/keymap";
+import { editorHtml, editorWords } from "@/lib/editor-html";
+import { registerWords } from "@/lib/word-count";
 import { fileBlock } from "@/lib/file-blocks";
 import { useDatabaseEntries } from "./database-picker";
 import { useMedia } from "./use-media";
 import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
+import { checkDocument } from "./document-check";
 import { LiveSource } from "./live-source";
+import { claimStream } from "./stream-budget";
 // Blocks of the toolbar (#292) that go in at the caret, not in a block of
 // their own: they belong in the sentence.
 // Delay of a save after a change: with others in the document, and alone (#515).
@@ -685,9 +692,10 @@ function DocumentEditor({
     });
   };
   useEffect(() => () => cancelAnimationFrame(tickFrame.current), []);
-  // The document as HTML (for the save, the page's export and print): the
-  // whole document serialised, so not on every keystroke – when saving, and
-  // otherwise at most once a second.
+  // The document as HTML (for the page's export and presentation, and the
+  // pages it links): not on every keystroke but at most once a second, and
+  // only the blocks that changed (lib/editor-html.ts). The server makes its
+  // own from the saved state.
   const htmlStale = useRef(false),
     htmlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const currentHtml = useRef(() => lastHtml.current);
@@ -1659,7 +1667,7 @@ function DocumentEditor({
         currentHtml.current = () => {
           if (htmlStale.current && !editor.isDestroyed) {
             htmlStale.current = false;
-            lastHtml.current = editor.getHTML();
+            lastHtml.current = editorHtml(editor.state.doc);
             onHtml(lastHtml.current);
           }
           return lastHtml.current;
@@ -1890,7 +1898,6 @@ function DocumentEditor({
             update: bytesTo64(update),
             vector: bytesTo64(Y.encodeStateVector(doc)),
             client: liveId,
-            html: currentHtml.current(),
             ...(ride ? { presence: ride.presence } : {}),
           }, accountHeaders());
           ride?.done(result.peers || null);
@@ -1920,11 +1927,9 @@ function DocumentEditor({
         // check (new document version, missed updates) runs less often.
         if (live.current && Date.now() - lastPoll.current < 20_000) return;
         lastPoll.current = Date.now();
-        // With the ETag of the last answer: unchanged (304) is the same
-        // object, and its state was applied already.
-        const result = await apiIfChanged<{ state: string | null; generation: string }>(
-          rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`,
-        );
+        // Only what this editor lacks (components/document-check.ts).
+        // Unchanged it is the same object, and its state was applied already.
+        const result = await checkDocument(doc, { pageId, rowId, generation });
         if (result !== lastChecked.current) {
           lastChecked.current = result;
           // A restored or guest-edited document has a new CRDT identity. The parent
@@ -2076,6 +2081,9 @@ function DocumentEditor({
   // Push channel: changes and cursor moves of the others arrive at once.
   useEffect(() => {
     if (typeof EventSource === "undefined" || !liveOn) return;
+    // Synced blocks beyond the second do without where streams are scarce.
+    const claimed = embedded ? claimStream() : undefined;
+    if (claimed === null) return;
     const params = new URLSearchParams({ page: pageId, generation, client: liveId });
     if (rowId) params.set("row", rowId);
     // What this editor has: "ready" brings what it lacks of the stored
@@ -2087,10 +2095,14 @@ function DocumentEditor({
     // into it ahead of the first save – that save replaces the blank page
     // (lib/document-server.ts), the catch-up would have kept both.
     caughtUp.current = false;
-    const vector = initial.current.state && created.current && !draftRef.current ? bytesTo64(Y.encodeStateVector(doc)) : "";
-    if (vector && vector.length <= MAX_VECTOR_CHARS) params.set("vector", vector);
+    const catchUp = !!initial.current.state && created.current && !draftRef.current;
     params.set("format", String(DOCUMENT_FORMAT));
-    const source = new LiveSource(`/api/documents/live?${params}`);
+    const source = new LiveSource(() => {
+      const vector = catchUp ? bytesTo64(Y.encodeStateVector(doc)) : "";
+      if (vector && vector.length <= MAX_VECTOR_CHARS) params.set("vector", vector);
+      else params.delete("vector");
+      return `/api/documents/live?${params}`;
+    });
     const key = `${pageId}:${rowId || ""}:${generation}`;
     source.onmessage = (event) => {
       let message: { type: string; update?: string; generation?: string; others?: boolean; peer?: LiveCursor["peer"] };
@@ -2156,8 +2168,9 @@ function DocumentEditor({
       live.current = false;
       setLiveState(key, false);
       source.close();
+      claimed?.();
     };
-  }, [doc, pageId, rowId, generation, liveId, sync, applyRemote, liveOn]);
+  }, [doc, pageId, rowId, generation, liveId, sync, applyRemote, liveOn, embedded]);
   useEffect(
     () =>
       registerDocumentFlush(async () => {
@@ -2249,7 +2262,7 @@ function DocumentEditor({
         editable
       )
         editor.commands.setContent(initial.current.html);
-      lastHtml.current = editor.getHTML();
+      lastHtml.current = editorHtml(editor.state.doc);
       htmlStale.current = false;
       onHtml(lastHtml.current);
       ready.current = true;
@@ -2418,6 +2431,10 @@ function DocumentEditor({
     if (!editor || embedded) return;
     return registerAiReader(pageId, rowId, () => (editor.isDestroyed ? "" : selectionText(editor.state.doc, 0, editor.state.doc.content.size)));
   }, [editor, pageId, rowId, embedded]);
+  useEffect(() => {
+    if (!editor || embedded || rowId) return;
+    return registerWords(pageId, () => (ready.current && !editor.isDestroyed ? editorWords(editor.state.doc) : undefined));
+  }, [editor, pageId, rowId, embedded]);
   // Summaries from the side panel or a record's dialog land here.
   useEffect(() => {
     if (!editor || !editable || embedded) return;
@@ -2456,9 +2473,10 @@ function DocumentEditor({
       untrack();
     };
   }, [editor, editable, pageId, rowId]);
+  const beginWork = useEditorWork(() => (editor && !editor.isDestroyed ? editor.view.dom : null));
   // `as`: "clip" – a recorded video clip becomes a clip block (lib/clips.ts).
-  // Answers the stored file's address (undefined: not uploaded).
-  async function upload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | undefined> {
+  // Answers the stored file's address (undefined: not uploaded, null: cancelled).
+  async function upload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | null | undefined> {
     // A file that cannot be read (#799): its own message, not "No connection".
     try {
       await ensureReadable(original);
@@ -2488,6 +2506,13 @@ function DocumentEditor({
     // the caret moved on meanwhile.
     let request: ReturnType<typeof sendWithProgress<{ url: string; placeholder?: Parameters<typeof primePlaceholder>[1] }>> | null = null;
     let cancelled = false;
+    let done: (() => void) | undefined;
+    const cancel = () => {
+      cancelled = true;
+      request?.cancel();
+      slot?.remove();
+    };
+    let arrived: (() => void) | undefined;
     const slot =
       !queue && editor && !editor.isDestroyed
         ? addPlaceholder(
@@ -2499,11 +2524,7 @@ function DocumentEditor({
               cancel: (name) => t(`Hochladen von „${name}“ abbrechen`, `Cancel uploading “${name}”`),
               of: (loaded, total) => t(`${loaded} von ${total}`, `${loaded} of ${total}`),
             },
-            () => {
-              cancelled = true;
-              request?.cancel();
-              slot?.remove();
-            },
+            cancel,
           )
         : null;
     try {
@@ -2515,9 +2536,15 @@ function DocumentEditor({
           onError((error as Error).message);
           return;
         }
+      // From here on leaving would lose it. Not before: a draft day that
+      // somebody created meanwhile opens in place of this one by itself.
+      if (!queue) arrived = beginWork({ file: original.name, cancel });
+      // Many at once take turns; the placeholder stays, with its cancel button.
+      done = await uploadTurn(isCompressibleImage(original));
+      if (cancelled) return null;
       // Photos shrink before upload; the alt text keeps the original name.
       const file = await compressImage(original);
-      if (cancelled) return;
+      if (cancelled) return null;
       let data: { url: string; placeholder?: Parameters<typeof primePlaceholder>[1] };
       if (queue) {
         const kept = await queue(pageId, file);
@@ -2546,6 +2573,7 @@ function DocumentEditor({
           onStatus: (status) => endedSession("/api/upload", status),
         });
         data = await request.done;
+        if (cancelled) return null;
       }
       primePlaceholder(data.url, data.placeholder);
       let content: JSONContent | JSONContent[];
@@ -2562,23 +2590,32 @@ function DocumentEditor({
       // with pages made from a file, #569).
       else if (as === "clip") content = { type: "media", attrs: { src: data.url, kind: "clip", title: file.name } };
       else content = fileBlock({ url: data.url, name: file.name, type: file.type }) as JSONContent;
-      if (!editor || editor.isDestroyed) return;
-      const at = slot ? placeholderPosition(editor.state, slot.id) : null;
+      // Gone meanwhile, e.g. another version of the page was restored. The
+      // editor goes a moment after its page does.
+      if (!editor || editor.isDestroyed || !editor.view.dom.isConnected) {
+        showNotice(t(`„${original.name}“ wurde hochgeladen, aber nicht in die Seite eingefügt. Bitte füge die Datei noch einmal ein.`, `“${original.name}” was uploaded but not added to the page. Please add the file again.`));
+        return;
+      }
+      const below = slot ? belowTyped(editor.state, slot.id, (Array.isArray(content) ? content[0] : content).type!) : null;
+      const at = below ?? (slot ? placeholderPosition(editor.state, slot.id) : null);
       const drop = (tr: Transaction) => (slot && removePlaceholder(tr, slot.id), true);
       // A step of its own in the undo history: a file that arrives while
       // someone types on was taken back together with the typing.
       beginUndoStep(editor.state);
       // Still where the file was dropped (or no placeholder): as before, at
-      // the selection; moved on: at the placeholder, the caret stays.
-      if (at === null || editor.state.selection.from === at) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr)).run();
+      // the selection; moved on or still writing: at the placeholder or below
+      // the text, the caret stays.
+      if (at === null || (below === null && slot && placeholderAtCaret(editor.state, slot.id))) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr) && caretBelow(tr)).run();
       else editor.chain().insertContentAt(at, content, { updateSelection: false }).command(({ tr }) => drop(tr)).run();
       beginUndoStep(editor.state);
       if (slot) announce(t(`„${original.name}“ hochgeladen`, `“${original.name}” uploaded`));
       return data.url;
     } catch (e) {
-      if (isCancelled(e)) return;
+      if (isCancelled(e)) return null;
       onError((e as Error).message);
     } finally {
+      done?.();
+      arrived?.();
       slot?.remove();
     }
   }
@@ -2587,46 +2624,30 @@ function DocumentEditor({
   // A voice note: the audio, below it the spoken words (from the server's
   // transcription, or from the app's on the device) and, when asked, the
   // AI's summary or tasks.
-  // `uploaded`: the audio is on the page (not called when that failed).
+  // `uploaded`: the audio is on the page (not called when that failed: its
+  // dialog stays open with the recording, nothing is made into text yet).
   const insertVoice = async (file: File, toText: boolean, summarize: boolean, actions: boolean, transcript: Transcript | null = null, seconds?: number, uploaded?: () => void) => {
-    if (!(await upload(file))) return;
-    uploaded?.();
+    const url = await upload(file);
+    if (url) uploaded?.();
+    else if (url === null || uploaded) return;
     if (!toText) return;
-    onStatus("transcribing");
     try {
-      // Long recordings go up in chunks (lib/transcribe-client.ts); the
-      // app may have transcribed on the device already.
-      const data = transcript || (await transcribeRecording(file, pageId, { seconds }));
-      const speaker = (n: number) => t(`Sprecher ${n}`, `Speaker ${n}`);
-      // With segments: a toggle with timestamps (and speakers, when the
-      // service separated them) instead of plain paragraphs.
-      const block = transcriptHtml(data, { title: t("Transkript", "Transcript"), speaker });
-      if (block && editor && !editor.isDestroyed) {
-        insertBelow(editor, block);
-        const at = editor.state.selection.from;
-        if (summarize) setAiRequest({ kind: "transcript", from: at, to: at, text: transcriptText(data, speaker) });
-        if (actions && aiWorkspace)
-          setTranscriptActions({ source: { kind: "page", pageId, text: transcriptText(data, speaker).slice(0, 120_000), date: todayLocal() } });
-        return;
-      }
-      const paragraphs = String(data.text || "")
-        .split(/\n{2,}|(?<=[.!?])\s+(?=[A-ZÄÖÜ])/)
-        .map((p) => p.trim())
-        .filter(Boolean);
-      if (paragraphs.length) {
-        if (editor && !editor.isDestroyed) insertBelow(editor, paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })));
-        // The summary goes below the transcript, through the preview.
-        if (summarize && editor && !editor.isDestroyed) {
-          const at = editor.state.selection.from;
-          setAiRequest({ kind: "transcript", from: at, to: at, text: paragraphs.join("\n\n") });
-        }
-        if (actions && aiWorkspace)
-          setTranscriptActions({ source: { kind: "page", pageId, text: paragraphs.join("\n\n").slice(0, 120_000), date: todayLocal() } });
-      } else onError(t("In der Aufnahme wurde keine Sprache erkannt.", "No speech was recognised in the recording."));
+      const said = await voiceTextBelow(editor, {
+        file,
+        url,
+        t,
+        ready: transcript,
+        begin: beginWork,
+        transcribe: (options) => transcribeRecording(file, pageId, { seconds, ...options }),
+        lost: (text) => showNotice(t("Die Sprachnotiz ist jetzt Text, konnte aber nicht in die Seite eingefügt werden. Du kannst ihn hier kopieren.", "The voice note is text now, but it could not be added to the page. You can copy it here."), text),
+      });
+      if (said === "empty") return onError(t("In der Aufnahme wurde keine Sprache erkannt.", "No speech was recognised in the recording."));
+      if (!said) return;
+      // The summary goes below the transcript, through the preview.
+      if (summarize) setAiRequest({ kind: "transcript", from: said.at, to: said.at, text: said.text });
+      if (actions && aiWorkspace) setTranscriptActions({ source: { kind: "page", pageId, text: said.text.slice(0, 120_000), date: todayLocal() } });
     } catch (error) {
       onError((error as Error).message);
-    } finally {
-      onStatus("saved");
     }
   };
   // In the app the recording is native (lib/native-voice.ts).
@@ -3611,9 +3632,9 @@ function DocumentEditor({
       const form = new FormData();
       form.set("pageId", pageId);
       form.set("file", file);
-      const r = await postUpload(form, { headers: idempotencyHeaders() });
-      const data = await r.json();
-      if (!r.ok) throw new Error(serverMessage(data.error));
+      const stop = new AbortController();
+      const arrived = beginWork({ file: original.name, cancel: () => stop.abort() });
+      const data = await trayUpload<{ url: string; placeholder?: Parameters<typeof primePlaceholder>[1] }>(form, undefined, stop.signal).finally(arrived);
       primePlaceholder(data.url, data.placeholder);
       if (editor.isDestroyed) return;
       const now = heldNode(editor.state, image);
@@ -3625,7 +3646,7 @@ function DocumentEditor({
       );
       beginUndoStep(editor.state);
     } catch (e) {
-      onError((e as Error).message);
+      if (!isCancelled(e)) onError((e as Error).message);
     }
   }
   // The markup window open: the editor lets go of the focus and the native
@@ -3694,7 +3715,7 @@ function DocumentEditor({
     requireConnection();
     const form = new FormData();
     form.set("pageId", pageId);
-    form.set("file", new File([result.blob], `${(current.attrs.alt || "bild").replace(/\.[a-z0-9]+$/i, "")}-markiert.${result.blob.type === "image/png" ? "png" : "jpg"}`, { type: result.blob.type }));
+    form.set("file", await markedPicture(result.blob, current.attrs.alt));
     const response = await postUpload(form, { headers: idempotencyHeaders() });
     const data = await response.json();
     if (!response.ok) throw new Error(serverMessage(data.error));
@@ -4846,7 +4867,7 @@ function DocumentEditor({
           onPick={(file) => {
             setMediaPicker(false);
             // The same block as an upload of the file (lib/file-blocks.ts).
-            editor?.chain().focus().insertContent(fileBlock({ url: file.url, name: file.name, type: file.mime }) as JSONContent).run();
+            editor?.chain().focus().insertContent(fileBlock({ url: file.url, name: file.name, type: file.mime }) as JSONContent).command(({ tr }) => caretBelow(tr)).run();
           }}
         />
       )}

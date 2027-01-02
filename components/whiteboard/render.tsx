@@ -2,7 +2,7 @@
 import { useT } from "../i18n";
 import { pressureOutline } from "@/lib/whiteboard-tools";
 import { LibraryIcon } from "../library-icons";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { placeholderKey, usePlaceholder } from "../image-placeholder";
 import { safeImageSource, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { connectorGeometry, connectorLabelBox, contentBounds, shapePath } from "@/lib/whiteboard-geometry";
@@ -15,6 +15,7 @@ import { LibraryShapeView } from "./library-shape";
 import { TimelineItemView } from "./timeline-item";
 import { hasRichText } from "@/lib/whiteboard-richtext";
 import { cleanCrop } from "@/lib/whiteboard-embeds";
+import { useLinkTargetsVersion } from "../page-link-icons-store";
 import { LinkBadge, PlainText, RichText, TagChips } from "./rich-text";
 import { FlowletShape } from "./flowlet-item";
 import { isBoardFlowlet } from "@/lib/flowlet-surfaces";
@@ -23,7 +24,6 @@ import { boardCommentBadge, boardCommentColor } from "@/lib/whiteboard-comments"
 import { TableCellContent } from "./link-card";
 import { cellFill, isHeadCell, tableShape } from "@/lib/whiteboard-tables";
 import { CardExcerpt } from "./card-preview";
-import { fullPageCard, type CardView } from "@/lib/whiteboard-page-cards";
 import { cardStyleOf, pinColor, pinGlyph, pinLayout, PIN_IMAGE } from "@/lib/whiteboard-pins";
 import { loadView } from "../load-view";
 // The whole document on large page cards (#549): the read-only renderer
@@ -59,6 +59,9 @@ export type PageRef = {
 // Geometry lives in lib/whiteboard-geometry.ts so the server can draw boards
 // too (SVG in the Markdown export).
 export { shapePath, connectorGeometry, contentBounds } from "@/lib/whiteboard-geometry";
+const measureCut = (el: HTMLElement | null, tell: (cut: boolean) => void) => {
+  if (el) tell(el.scrollHeight > el.clientHeight + 1);
+};
 function TextBox({
   item,
   padding = 10,
@@ -84,12 +87,15 @@ function TextBox({
   // after every render, like the board lays out the text (CSS).
   const box = useRef<HTMLDivElement>(null);
   const [cut, setCut] = useState(false);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const over = el.scrollHeight > el.clientHeight + 1;
-    if (over !== cut) setCut(over);
-  });
+  useLayoutEffect(() => measureCut(box.current, setCut));
+  // The titles of mentioned pages come later, too (rich-text.tsx).
+  useLinkTargetsVersion();
+  // A typeface that arrives later changes the height.
+  useEffect(() => {
+    const again = () => measureCut(box.current, setCut);
+    document.fonts?.addEventListener("loadingdone", again);
+    return () => document.fonts?.removeEventListener("loadingdone", again);
+  }, []);
   const fit = hasTextFit(item) ? textFitOf(item) : null;
   const w = Math.max(1, item.w),
     h = Math.max(1, item.h - top);
@@ -187,9 +193,10 @@ function ShapeBody({
   editing,
   cards,
   deviceCards,
-  fullCards,
+  fullCard,
 }: {
   item: WhiteboardItem;
+  // The other elements: only what `drawnFromOthers` names may read them.
   items: Map<string, WhiteboardItem>;
   pages: PageRef[];
   editing?: ReactNode;
@@ -197,8 +204,8 @@ function ShapeBody({
   cards?: Map<string, RowCard>;
   // The board shows its own card for devices instead of their tooltip.
   deviceCards?: boolean;
-  // The board's view: large page cards in it show the whole document (#549).
-  fullCards?: CardView;
+  // A large page card in view: shows the whole document (#549).
+  fullCard?: boolean;
 }) {
   const t = useT();
   const colors = useBoardColors();
@@ -474,7 +481,7 @@ function ShapeBody({
       const kindLabel =
         page?.kind === "database" ? t("Datenbank", "Database") : page?.kind === "whiteboard" ? t("Whiteboard", "Whiteboard") : t("Seite", "Page");
       // Large enough and in view (#549): the whole document, scrollable.
-      if (page?.kind === "document" && fullCards && fullPageCard(item, fullCards))
+      if (page?.kind === "document" && fullCard)
         return (
           <g transform={transform}>
             <rect width={item.w} height={item.h} rx={10} fill={colors.fill("#ffffff")} stroke={colors.line("#dee2e6")} filter="url(#wb-shadow)" />
@@ -700,7 +707,14 @@ function PinShape({
     </g>
   );
 }
-export function WhiteboardShape(props: Parameters<typeof ShapeBody>[0]) {
+// Lines follow the elements they join, racks and devices their cables and place.
+const drawnFromOthers = (item: WhiteboardItem) => ["connector", "rack", "device"].includes(item.type);
+type ShapeProps = Parameters<typeof ShapeBody>[0];
+// Drawn again only when something of the element changes: not while the board
+// is panned or zoomed, or something else on it is moved.
+const sameShape = (before: ShapeProps, next: ShapeProps) =>
+  (Object.keys({ ...before, ...next }) as (keyof ShapeProps)[]).every((key) => Object.is(before[key], next[key]) || (key === "items" && !drawnFromOthers(next.item)));
+export const WhiteboardShape = memo(function WhiteboardShape(props: ShapeProps) {
   const { item } = props;
   const decorated = !item.covered && (item.link || (item.type === "sticky" && item.tags?.length));
   if (!decorated) return <ShapeBody {...props} />;
@@ -714,7 +728,7 @@ export function WhiteboardShape(props: Parameters<typeof ShapeBody>[0]) {
       </g>
     </>
   );
-}
+}, sameShape);
 // A cropped picture: the whole picture moved and clipped to the part.
 function CroppedImage({ src, w, h, crop }: { src: string; w: number; h: number; crop: { x: number; y: number; w: number; h: number } }) {
   const fw = w / crop.w,

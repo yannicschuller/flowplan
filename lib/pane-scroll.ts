@@ -14,8 +14,40 @@ type Kept = { place: string; top: number };
 // Entries kept (the oldest go first).
 export const KEPT_ENTRIES = 200;
 // How long a restored position waits for the place's content to grow tall
-// enough (a document or database loading).
+// enough (a document or database loading), and how long the height has to
+// stay the same before the position is left alone.
 const RESTORE_MS = 2500;
+const QUIET_MS = 500;
+
+// Brings the pane back to `target`, as soon as it is tall enough, and keeps
+// it there while its content still comes in: what grows above would push the
+// text away (Safari does not correct for that itself). Ends once the height
+// is steady, after RESTORE_MS, when the reader scrolls (stop) or something
+// else does (a jump to a heading). Answers stop().
+export function returnTo(el: Pick<HTMLElement, "scrollTop" | "scrollHeight">, target: number, ended: () => void) {
+  const started = performance.now();
+  let frame = 0,
+    height = -1,
+    changed = started,
+    set = -1;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    ended();
+  };
+  const step = () => {
+    const now = performance.now();
+    if (el.scrollHeight !== height) {
+      height = el.scrollHeight;
+      changed = now;
+    } else if (el.scrollTop !== set) return stop();
+    if (el.scrollTop !== target) el.scrollTop = target;
+    set = el.scrollTop;
+    if (now - started > RESTORE_MS || (set >= target - 1 && now - changed > QUIET_MS)) stop();
+    else frame = requestAnimationFrame(step);
+  };
+  step();
+  return stop;
+}
 
 // Where the pane goes for `place` in the history entry `key`: its kept
 // position when that entry showed this place before, else the top.
@@ -70,23 +102,15 @@ export function usePaneScroll(pane: RefObject<HTMLElement | null>, place: string
     const target = place === null ? 0 : paneTarget(kept.current, shownIn.current, place);
     el.scrollTop = 0;
     if (target <= 0) return;
-    // The content may still be loading: the position as soon as the pane
-    // is tall enough, until the reader scrolls or a moment has passed.
-    const started = performance.now();
-    let frame = 0;
-    const stop = () => {
-      cancelAnimationFrame(frame);
-      for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) el.removeEventListener(type, stop, true);
-      if (restoring.current === stop) restoring.current = null;
-    };
-    const step = () => {
-      el.scrollTop = target;
-      if (el.scrollTop >= target - 1 || performance.now() - started > RESTORE_MS) stop();
-      else frame = requestAnimationFrame(step);
-    };
-    restoring.current = stop;
-    for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) el.addEventListener(type, stop, { capture: true, passive: true });
-    step();
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"];
+    let stop = () => {};
+    const interrupt = () => stop();
+    for (const type of events) el.addEventListener(type, interrupt, { capture: true, passive: true });
+    restoring.current = interrupt;
+    stop = returnTo(el, target, () => {
+      for (const type of events) el.removeEventListener(type, interrupt, true);
+      if (restoring.current === interrupt) restoring.current = null;
+    });
     return stop;
   }, [pane, place]);
 

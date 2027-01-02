@@ -23,7 +23,7 @@ import { all, one, run, sql } from "./db";
 import { HttpError } from "./auth";
 import { allow } from "./action-limits";
 import { fsrsCardId, retrievability, type Memory, type StudyRating } from "./fsrs";
-import { CARD_OPS, dueDayOf, foldCard, isBuried, isLeech, withDueDay } from "./study-actions";
+import { CARD_OPS, MAX_CARD_ACTION, dueDayOf, foldCard, isBuried, isLeech, withDueDay } from "./study-actions";
 import { addDays, daysBetween, studyClock, studyDay } from "./study-day";
 import { MAX_QUERY, matchesCardQuery, parseCardQuery, type SearchableCard } from "./study-search";
 import { hiddenFieldsFor } from "./field-access";
@@ -35,7 +35,6 @@ import { UNDO_WINDOW, cardParams, cardsOfRows, deckOf, effective, foldEvents, me
 const uuid = z.string().uuid();
 const zoneInput = z.string().max(100).optional();
 const cardRef = z.object({ rowId: uuid, sub: z.string().max(40) });
-export const MAX_CARD_ACTION = 500;
 // At most this many cards in the list (like the offline copy).
 export const MAX_CARD_LIST = 5000;
 

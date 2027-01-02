@@ -1,47 +1,127 @@
 // A voice note in the page is its recording and below it the words
-// (components/editor.tsx insertVoice, #1481): the recording just inserted
-// is still selected when the words are there at once (recognised on the
-// device), and must not be replaced by them.
+// (lib/voice-text.ts, #1481): they go below the recording wherever the
+// caret is by then, and a placeholder keeps the place meanwhile.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { Window } from "happy-dom";
+import { readFileSync } from "node:fs";
 import type { JSONContent } from "@tiptap/core";
+import * as doc from "./helpers/document-editor";
 
-process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-voice-insert-"));
-const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
-}
-if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
-after(async () => {
-  await win.happyDOM.close();
-});
-const { documentExtensions } = await import("../lib/document-schema");
+after(() => doc.closeWindow());
 const { fileBlock } = await import("../lib/file-blocks");
-const { insertBelow } = await import("../lib/insert-below");
-const { transcriptHtml } = await import("../lib/transcript");
+const { voiceTextBelow } = await import("../lib/voice-text");
+const { UploadPlaceholders } = await import("../lib/upload-placeholders");
 const { Editor } = await import("@tiptap/core");
+const { documentExtensions } = await import("../lib/document-schema");
+type Transcript = import("../lib/transcribe").Transcript;
 
-const words = transcriptHtml({ segments: [{ start: 0, end: 1, text: "Milch und Brot kaufen." }] }, { title: "Transkript", speaker: String })!;
-for (const [name, content] of [
-  ["a transcript with times", words],
-  ["plain paragraphs", [{ type: "paragraph", content: [{ type: "text", text: "Milch und Brot kaufen." }] }]],
-] as [string, string | JSONContent[]][])
-  for (const html of ["<p></p>", "<p>Davor</p><p></p><p>Danach</p>"])
-    test(`${name} goes below the recording in ${html}`, () => {
-      const element = win.document.createElement("div");
-      win.document.body.appendChild(element);
-      const editor = new Editor({ element: element as unknown as HTMLElement, extensions: documentExtensions, content: html });
-      editor.commands.setTextSelection(html === "<p></p>" ? 1 : 8);
-      editor.chain().insertContent(fileBlock({ url: "/api/files/1", name: "a.webm", type: "audio/webm" }) as JSONContent).run();
-      insertBelow(editor, content);
-      const kinds = editor.getJSON().content!.map((n) => n.type);
-      const audio = kinds.indexOf("media");
-      assert.ok(audio >= 0, `the recording stays: ${kinds}`);
-      assert.match(JSON.stringify(editor.getJSON().content![audio + 1]), /Milch und Brot kaufen\./);
+const URL = "/api/files/1";
+const file = new File([new Uint8Array(3_000_000)], "a.webm", { type: "audio/webm" });
+const t = (de: string, en: string) => (void de, en);
+const timed: Transcript = { text: "Milk and bread.", segments: [{ start: 0, end: 1, text: "Milk and bread." }], speakers: false };
+const plain: Transcript = { text: "Milk and bread.", segments: [], speakers: false };
+// A page with the caret where the recording goes, and the recording put in.
+function withRecording(html: string, at: number) {
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const editor = new Editor({ element, extensions: [...documentExtensions, UploadPlaceholders], content: html });
+  editor.commands.setTextSelection(at);
+  editor.chain().insertContent(fileBlock({ url: URL, name: "a.webm", type: "audio/webm" }) as JSONContent).run();
+  return editor;
+}
+const kinds = (editor: InstanceType<typeof Editor>) => editor.getJSON().content!.map((n) => n.type);
+const held = { begun: 0, over: 0 };
+const begin = () => {
+  held.begun++;
+  return () => void held.over++;
+};
+const never = () => assert.fail("not asked for");
+
+for (const [name, ready] of [["a transcript with times", timed], ["plain paragraphs", plain]] as const)
+  for (const html of ["<p></p>", "<p>Before</p><p></p><p>After</p>"])
+    test(`${name} recognised on the device go below the recording in ${html}`, async () => {
+      const editor = withRecording(html, html === "<p></p>" ? 1 : 9);
+      const said = await voiceTextBelow(editor, { file, url: URL, t, ready, begin: never, transcribe: never, lost: never });
+      assert.ok(said && said !== "empty");
+      const audio = kinds(editor).indexOf("media");
+      assert.ok(audio >= 0, `the recording stays: ${kinds(editor)}`);
+      assert.match(JSON.stringify(editor.getJSON().content![audio + 1]), /Milk and bread\./);
+      assert.equal(editor.state.doc.resolve(said.at).parent.textContent.endsWith("Milk and bread."), true);
       editor.destroy();
     });
+
+test("words that take a while: a placeholder below the recording, and writing goes on undisturbed", async () => {
+  const editor = withRecording("<p>Before</p><p></p><p>After</p>", 9);
+  let arrive!: (data: Transcript) => void;
+  let report!: (share: number) => void;
+  const waiting = voiceTextBelow(editor, {
+    file,
+    url: URL,
+    t,
+    ready: null,
+    begin,
+    transcribe: ({ onProgress }) => ((report = onProgress), new Promise((resolve) => (arrive = resolve))),
+    lost: never,
+  });
+  const box = () => editor.view.dom.querySelector<HTMLElement>(".upload-placeholder")!;
+  const placeOf = (type: string) => doc.positionOf(editor.state.doc, type);
+  const bar = () => box().querySelector('[role="progressbar"]')!;
+  assert.ok(box().compareDocumentPosition(editor.view.nodeDOM(placeOf("media"))!) & Node.DOCUMENT_POSITION_PRECEDING, "below the recording");
+  assert.ok(box().compareDocumentPosition(editor.view.nodeDOM(editor.state.doc.content.size - editor.state.doc.lastChild!.nodeSize)!) & Node.DOCUMENT_POSITION_FOLLOWING, "above what follows");
+  assert.match(box().textContent!, /^Turning the voice note into text …$/);
+  // Nobody can say how far it is; while a long recording goes up, one can.
+  assert.equal(bar().hasAttribute("aria-valuenow"), false);
+  assert.equal(bar().getAttribute("aria-label"), "Turning the voice note into text …");
+  report(0.5);
+  assert.equal(bar().getAttribute("aria-valuenow"), "50");
+  report(1);
+  assert.equal(bar().hasAttribute("aria-valuenow"), false);
+  // The person writes on below.
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+  doc.typeText(editor, " that");
+  arrive(timed);
+  assert.ok(await waiting);
+  assert.equal(box(), null);
+  const at = kinds(editor).indexOf("media");
+  assert.match(JSON.stringify(editor.getJSON().content![at + 1]), /Milk and bread\./);
+  doc.typeText(editor, " day");
+  assert.equal(editor.state.doc.lastChild!.textContent, "After that day", "the caret stayed");
+  assert.deepEqual(held, { begun: 1, over: 1 });
+  editor.destroy();
+});
+
+test("cancelled: nothing comes and the request ends; gone meanwhile: the words are not lost", async () => {
+  const editor = withRecording("<p></p>", 1);
+  let stopped = false;
+  const cancelled = voiceTextBelow(editor, {
+    file,
+    url: URL,
+    t,
+    ready: null,
+    begin,
+    transcribe: ({ signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => ((stopped = true), reject(signal.reason)))),
+    lost: never,
+  });
+  const button = editor.view.dom.querySelector<HTMLButtonElement>(".upload-placeholder button")!;
+  assert.equal(button.getAttribute("aria-label"), "Cancel turning the voice note into text");
+  button.click();
+  assert.equal(await cancelled, null);
+  assert.equal(stopped, true);
+  assert.equal(editor.view.dom.querySelector(".upload-placeholder"), null);
+  assert.equal(JSON.stringify(editor.getJSON()).includes("Milk"), false);
+
+  let arrive!: (data: Transcript) => void;
+  const lost: string[] = [];
+  const late = voiceTextBelow(editor, { file, url: URL, t, ready: null, begin, transcribe: () => new Promise((resolve) => (arrive = resolve)), lost: (text) => lost.push(text) });
+  editor.destroy();
+  arrive(plain);
+  assert.equal(await late, null);
+  assert.deepEqual(lost, ["Milk and bread."]);
+});
+
+test("on a touch screen the small button that cancels is 44 px to hit", () => {
+  const css = readFileSync("app/mobile-ux.css", "utf8");
+  const lists = [...css.matchAll(/:where\(([^{}]*)\)(::after)? \{([^}]*)\}/g)].filter(([, list]) => list.split(",").some((one) => one.trim() === ".upload-placeholder-cancel"));
+  assert.match(lists.find(([, , after]) => after)![3], /inset: min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/);
+  assert.match(lists.find(([, , after]) => !after)![3], /position: relative;/);
+});

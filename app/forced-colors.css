@@ -28,6 +28,11 @@
     outline: 3px solid CanvasText;
     outline-offset: 1px;
   }
+  /* The bars of a placeholder. */
+  .sk {
+    forced-color-adjust: none;
+    background-color: GrayText;
+  }
   /* Switches: a frame, and the knob and the track drawn in system colours. */
   .switch,
   .menu-switch,

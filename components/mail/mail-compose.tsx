@@ -20,7 +20,7 @@ import { safeCollisionPadding } from "../safe-area";
 import type { MailAddress, OutgoingAttachment, OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { forwardAttachments, forwardHeader, forwardSubject, quoteText, replyRecipients, replySubject, replyThreading } from "@/lib/mail/mime";
 import { addressedTo, senderAddress, senderOptions, type MailAccount, type MailSnippet } from "@/lib/mail-app/accounts";
-import { composeBody, htmlWithSignature, insertText, matchSnippets, ownText, slashQuery, withOwnText } from "@/lib/mail-app/compose";
+import { autosaveGap, composeBody, htmlWithSignature, insertText, matchSnippets, ownText, slashQuery, withOwnText } from "@/lib/mail-app/compose";
 import { fillPlaceholders, hasPlaceholders, oneLine } from "@/lib/mail-app/placeholders";
 import { sanitizeMailHtml } from "@/lib/mail/sanitize";
 import { completeToken, currentToken, formatAddressForField, parseAddressList, suggestAddresses, type Address } from "@/lib/mail-app/addresses";
@@ -247,8 +247,9 @@ export function MailCompose({
   onSchedule?: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount, planned: () => void) => void;
   // Closed: sent, discarded or kept as a draft.
   onClose: () => void;
-  // Queued for sending (the undo toast is the caller's).
-  onSend: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => void;
+  // Queued for sending (the undo toast is the caller's). `storing`: a copy
+  // of it is still going into "Entwürfe", and where it is then.
+  onSend: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount, storing?: Promise<ComposeDraft["saved"]>) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -269,17 +270,23 @@ export function MailCompose({
   const settled = useRef(false);
   const failure = useRef<unknown>(null);
   const savingRef = useRef<Promise<unknown>>(Promise.resolve());
+  // On its way to "Entwürfe" now, and when it may go there again by itself.
+  const storing = useRef(false);
+  const againAt = useRef(0);
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const account = runtime.account(draft.accountId) ?? snapshot.accounts[0] ?? null;
   const senders = useMemo(() => senderOptions(snapshot.accounts), [snapshot.accounts]);
   const from = account ? senderAddress(account, draft.from) : "";
   const gate = useAiGate(`compose:${draft.key}`);
+  const size = draft.attachments.reduce((n, a) => n + a.content.length, 0);
+  const gap = autosaveGap(size);
   const update = (patch: Partial<ComposeDraft>) => {
     changed.current = true;
+    // "Entwurf gespeichert" would stand there for too long before it is true again.
+    if (gap) setSavedAt(null);
     setDraft((d) => ({ ...d, ...patch }));
   };
-  const size = draft.attachments.reduce((n, a) => n + a.content.length, 0);
 
   // The contacts database's addresses (Mail settings), loaded with the helpers.
   const [contacts, setContacts] = useState<Address[]>([]);
@@ -376,24 +383,35 @@ export function MailCompose({
       if (!acc || !changed.current) return;
       changed.current = false;
       failure.current = null;
+      storing.current = true;
       try {
         const saved = await runtime.saveDraft(acc.id, draftMessage(current, acc).message, current.saved);
         if (saved) {
           draftRef.current = { ...draftRef.current, saved };
           setDraft((d) => ({ ...d, saved }));
         }
-        setSavedAt(Date.now());
+        if (!gap || !changed.current) setSavedAt(Date.now());
       } catch (e) {
         changed.current = true;
         failure.current = e;
         setSavedAt(null);
       }
+      storing.current = false;
+      againAt.current = Date.now() + autosaveGap(current.attachments.reduce((n, a) => n + a.content.length, 0));
     });
     return savingRef.current;
   };
   useEffect(() => {
     if (!changed.current) return;
-    const timer = setTimeout(() => void saveDraft(), 4000);
+    let timer: ReturnType<typeof setTimeout>;
+    const saveIn = (ms: number) => {
+      timer = setTimeout(() => {
+        const left = storing.current ? 4000 : gap ? againAt.current - Date.now() : 0;
+        if (left > 0) saveIn(left);
+        else void saveDraft();
+      }, ms);
+    };
+    saveIn(4000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.to, draft.cc, draft.bcc, draft.subject, draft.body, draft.attachments, draft.accountId, draft.from]);
@@ -406,19 +424,31 @@ export function MailCompose({
     document.addEventListener("visibilitychange", hidden);
     return () => document.removeEventListener("visibilitychange", hidden);
   }, []);
+  // With large attachments the last words wait longer, and go up longer: the
+  // browser asks before the page closes, also while they still go up after
+  // the panel went away.
+  const waits = useRef(false);
+  waits.current = gap > 0;
   // However it leaves the screen (closed, another mail, another page, Mail
   // locked), it is stored now – or offered again where that fails.
   const lost = useRef(onLost);
   lost.current = onLost;
   const aiUndo = useRef<number | undefined>(undefined);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const leaving = (event: BeforeUnloadEvent) => {
+      if (settled.current || !waits.current || !(changed.current || storing.current)) return;
+      void saveNow.current();
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", leaving);
+    return () => {
       if (aiUndo.current !== undefined) dismissToast(aiUndo.current);
-      if (settled.current) return;
-      void saveNow.current().then(() => changed.current && lost.current(draftRef.current, failure.current));
-    },
-    [],
-  );
+      void (settled.current ? savingRef.current : saveNow.current()).then(() => {
+        window.removeEventListener("beforeunload", leaving);
+        if (!settled.current && changed.current) lost.current(draftRef.current, failure.current);
+      });
+    };
+  }, []);
 
   // Back keeps the draft and closes, as Escape does. On a phone the window is
   // a modal dialog, which back finds by itself.
@@ -471,7 +501,7 @@ export function MailCompose({
       settled.current = true;
       const unsaved = changed.current;
       changed.current = false;
-      onSend({ ...filled, unsaved }, built.message, account);
+      onSend({ ...filled, unsaved }, built.message, account, storing.current ? savingRef.current.then(() => draftRef.current.saved) : undefined);
     }
   };
 

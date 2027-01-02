@@ -161,6 +161,16 @@ test("the start checks size, fields, the number of open uploads and their bytes"
   await startUpload(randomUUID(), { purpose: "upload", name: "d", size: MB, type: "", fields: {} }, limits());
 });
 
+test("an archive on its way to be restored leaves room for the person's other uploads", async () => {
+  const user = randomUUID();
+  const restore = { purpose: "import" as const, name: "backup.zip", size: 1500 * MB, type: "", fields: { target: "archive" } };
+  await startUpload(user, restore, limits(2048 * MB));
+  await startUpload(user, { purpose: "upload", name: "a", size: 90 * MB, type: "", fields: {} }, limits());
+  assert.equal(await status(startUpload(user, { ...restore, size: 2000 * MB }, { ...limits(2048 * MB), maxOpenBytes: 3000 * MB })), 413);
+  // Named so, a file to store still counts with the others.
+  assert.equal(await status(startUpload(user, { purpose: "upload", name: "b", size: 120 * MB, type: "", fields: { target: "archive" } }, { ...limits(), maxBytes: 200 * MB })), 413);
+});
+
 // Parallel starts of one person take turns (a lock per person): they cannot
 // all pass the count of open uploads and their bytes.
 for (const mode of ["disk", "bucket"] as const)
@@ -205,6 +215,23 @@ test("the start asks for room with the bytes of the person's unfinished uploads 
   assert.equal(await status(at("upload")), 413);
   assert.deepEqual(seen, [0, 10 * MB]);
   assert.equal((await openUploads(user)).length, 2);
+});
+
+test("uploads that got nothing for half an hour make room for a new one, those on their way do not", async () => {
+  const user = randomUUID();
+  for (let i = 0; i < 3; i++) await start(user, 5 * MB);
+  assert.equal(await status(start(user, MB)), 429);
+  const [first, second, third] = await openUploads(user);
+  const later = Date.now() + chunked.IDLE_MS + 60_000;
+  const again = () => startUpload(user, { purpose: "upload", name: "b", size: MB, type: "", fields: {}, partSize: MB }, limits(), later);
+  // One of them gets a part just now.
+  const touched = resolve(dir, "tmp", "uploads", readdirSync(resolve(dir, "tmp", "uploads")).find((name) => name.endsWith(first.id))!, "meta.json");
+  utimesSync(touched, later / 1000, later / 1000);
+  await again();
+  const left = (await openUploads(user, later)).map((u) => u.id);
+  assert.ok(left.includes(first.id));
+  assert.ok(!left.includes(second.id) && !left.includes(third.id));
+  assert.equal(left.length, 2);
 });
 
 test("unfinished uploads are swept after six hours", async () => {
@@ -291,7 +318,7 @@ function server(user: string, options: { failPut?: (offset: number, attempt: num
 }
 const memory = () => {
   const map = new Map<string, string>();
-  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k), map };
+  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k), key: (i: number) => [...map.keys()][i] ?? null, get length() { return map.size; }, map };
 };
 (globalThis as unknown as { __flowplanChunkedUpload?: unknown }).__flowplanChunkedUpload = { partSize: MB };
 
@@ -331,6 +358,55 @@ test("a failed part is sent again from where the server is; a lost answer is not
   assert.deepEqual(puts, ["0", String(MB), String(MB), String(2 * MB)]);
 });
 
+test("a part counts while it goes out, and sent again the share does not go back", async () => {
+  const user = randomUUID();
+  const data = randomBytes(2 * MB + 10);
+  const { fetch } = server(user);
+  // The browser's request (lib/progress-fetch.ts): half of the part, then all
+  // of it; the second part breaks off once.
+  let broken = 0;
+  class Part {
+    status = 0;
+    statusText = "";
+    responseText = "";
+    url = "";
+    upload: { onprogress?: (e: { loaded: number; total: number; lengthComputable: boolean }) => void } = {};
+    onload?: () => void;
+    onerror?: () => void;
+    open(_method: string, url: string) {
+      this.url = url;
+    }
+    setRequestHeader() {}
+    abort() {}
+    async send(body: Blob) {
+      this.upload.onprogress?.({ loaded: body.size / 2, total: body.size, lengthComputable: true });
+      if (this.url.endsWith(`offset=${MB}`) && !broken++) return this.onerror?.();
+      this.upload.onprogress?.({ loaded: body.size, total: body.size, lengthComputable: true });
+      const response = await fetch(this.url, { method: "PUT", body });
+      Object.assign(this, { status: response.status, responseText: await response.text() });
+      this.onload?.();
+    }
+  }
+  const seen: number[] = [];
+  const statuses: number[] = [];
+  const response = await uploadInParts(new File([data], "film.mp4"), {
+    purpose: "upload",
+    fields: {},
+    fetch,
+    Request: Part as unknown as typeof XMLHttpRequest,
+    storage: null,
+    wait: async () => {},
+    onProgress: ({ loaded }) => seen.push(loaded),
+    onStatus: (status) => statuses.push(status),
+  });
+  assert.equal(((await response.json()) as { size: number }).size, data.length);
+  assert.equal(broken, 2);
+  // All of it only with the server's answer.
+  assert.deepEqual(seen, [0, MB / 2, MB, 1.5 * MB, 2 * MB, 2 * MB + 5, data.length - 1, data.length]);
+  // Start, three parts, the question after the lost one, the end.
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200]);
+});
+
 test("after a reload the same file continues its upload; refusals are answers; cancel drops it", async () => {
   const user = randomUUID();
   const data = randomBytes(3 * MB);
@@ -357,6 +433,42 @@ test("after a reload the same file continues its upload; refusals are answers; c
   await assert.rejects(uploadInParts(new File([data], "b"), { purpose: "upload", fields: {}, fetch: third.fetch, storage: null, signal: controller.signal, wait: async () => {} }));
   await new Promise((r) => setTimeout(r, 50));
   assert.ok(third.calls.some((c) => c.startsWith("DELETE")));
+});
+
+test("uploads given up for a lost connection make room for the next file", async () => {
+  const user = randomUUID();
+  const storage = memory();
+  const send = (name: string, fetch: typeof globalThis.fetch) => uploadInParts(new File([randomBytes(MB + 1)], name), { purpose: "upload", fields: {}, fetch, storage, wait: async () => {} });
+  const lost = server(user, { failPut: () => "error" });
+  for (const name of ["a", "b", "c"]) await assert.rejects(send(name, lost.fetch), TypeError);
+  assert.equal((await openUploads(user)).length, 3);
+  const online = server(user);
+  assert.equal((await send("d", online.fetch)).status, 200);
+  assert.equal(online.calls.filter((c) => c.startsWith("DELETE")).length, 3);
+  assert.equal((await openUploads(user)).length, 0);
+  assert.equal(storage.map.size, 0);
+  // Three really on their way: the fourth is refused, they go on.
+  const answers: (() => void)[] = [];
+  const slow = server(user);
+  const held = (async (input: string, init?: RequestInit) => {
+    if (init?.method === "PUT") await new Promise<void>((done) => answers.push(done));
+    return await slow.fetch(input, init);
+  }) as typeof globalThis.fetch;
+  const three = ["e", "f", "g"].map((name) => send(name, held));
+  while (answers.length < 3) await new Promise((done) => setTimeout(done, 5));
+  assert.equal((await send("h", online.fetch)).status, 429);
+  const going = setInterval(() => answers.splice(0).forEach((done) => done()), 5);
+  assert.deepEqual((await Promise.all(three)).map((r) => r.status), [200, 200, 200]);
+  clearInterval(going);
+});
+
+test("cancelled during the pause before a part goes out again: over at once", { timeout: 30_000 }, async (t) => {
+  // No pause ends by itself.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const controller = new AbortController();
+  const lost = server(randomUUID(), { failPut: () => (setImmediate(() => controller.abort()), "error") });
+  await assert.rejects(uploadInParts(new File([randomBytes(MB)], "b"), { purpose: "upload", fields: {}, fetch: lost.fetch, storage: null, signal: controller.signal }));
+  assert.equal(lost.calls.filter((c) => c.startsWith("PUT")).length, 1);
 });
 
 test("a completion that loses its connection is sent again and makes one file", async () => {

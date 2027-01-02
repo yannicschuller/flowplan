@@ -53,6 +53,7 @@ export function SidePanel({
   icon,
   actions,
   onClose,
+  onEvict,
   children,
   className = "",
   inline = false,
@@ -68,6 +69,8 @@ export function SidePanel({
   icon?: ReactNode;
   actions?: ReactNode;
   onClose: () => void;
+  // Another panel takes the column: no question can keep this one.
+  onEvict?: () => void;
   children: ReactNode;
   className?: string;
   // Beside the content of a published page instead of the shell's column.
@@ -95,11 +98,13 @@ export function SidePanel({
   };
   const close = useRef(onClose);
   close.current = onClose;
+  const evicted = useRef(onClose);
+  evicted.current = onEvict ?? onClose;
   // The shell's column: claimed while open, the panel before closes.
   const docked = !inline && !!root && !sheet;
   useLayoutEffect(() => {
     if (inline || !root) return;
-    claimDock({ owner, kind, width, docked, onEvict: () => close.current() });
+    claimDock({ owner, kind, width, docked, onEvict: () => evicted.current() });
     return () => releaseDock(owner);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner, inline, root]);

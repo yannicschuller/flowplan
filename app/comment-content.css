@@ -59,8 +59,7 @@
   max-width: 100%;
   min-width: 0;
 }
-.comment-file.missing,
-.comment-file.uploading {
+.comment-file.missing {
   padding: 6px 10px;
   border: 1px dashed var(--border);
   border-radius: var(--radius-md);
@@ -161,8 +160,7 @@
   color: var(--text);
   line-height: 1;
 }
-.comment-file.missing .comment-file-remove,
-.comment-file.uploading .comment-file-remove {
+.comment-file.missing .comment-file-remove {
   position: static;
 }
 .comment-link-cards {

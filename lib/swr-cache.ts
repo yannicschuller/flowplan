@@ -144,15 +144,25 @@ export function createSwrCache({
     },
     // `maxBytes`: a larger entry this kind may keep in the tab's storage
     // (documents, DOCUMENT_PERSIST_BYTES), at most half of all it holds.
-    set<T>(key: string, value: T, { version = "", policy, maxBytes }: { version?: string; policy: CachePolicy; maxBytes?: number }) {
+    // `storedStays`: too little is new to write a large entry again; the one
+    // in the tab's storage stays as it is, the one in memory is this.
+    set<T>(key: string, value: T, { version = "", policy, maxBytes, storedStays = false }: { version?: string; policy: CachePolicy; maxBytes?: number; storedStays?: boolean }) {
       if (!owner) return;
       if (policy === "none") {
         remove(key);
         return;
       }
+      // The copy shown from here is no new one to write.
+      const before = memory.get(key);
+      if (before?.value === value && before.version === version && before.persist && policy === "persist") {
+        memory.delete(key);
+        memory.set(key, { ...before, at: now() });
+        return;
+      }
       let persist = policy === "persist" && !!storage;
       const entry: CacheEntry<T> = { at: now(), persist, version, value };
-      if (persist) {
+      const stays = storedStays && persist && !!memory.get(key)?.persist;
+      if (persist && !stays) {
         const raw = safe(() => JSON.stringify(entry), "");
         const limit = Math.min(Math.max(maxBytes ?? 0, maxPersistBytes), Math.floor(maxStoredBytes / 2));
         persist = !!raw && raw.length <= limit;
@@ -170,7 +180,7 @@ export function createSwrCache({
       memory.delete(key);
       memory.set(key, entry);
       evict();
-      if (persist) trimStorage();
+      if (persist && !stays) trimStorage();
       listeners.forEach((l) => l(key));
     },
     delete: remove,

@@ -43,6 +43,8 @@ import { layerHost } from "../layer-host";
 import { fadeAtEnd } from "../scroll-fade";
 import { downloadBlob } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
+import { ListSkeleton } from "../skeleton";
+import { OmittedRow, type LoadAttachment } from "./omitted-row";
 import { confirmRemoval } from "./confirm-removal";
 import { moving } from "./undo-move";
 import type { MovedMail } from "@/lib/mail-app/moved";
@@ -189,7 +191,7 @@ export function MailReader({
     </button>
   );
 
-  const files = (mail?.attachments ?? []).filter((a) => !(a.related && a.contentId) || a.disposition === "attachment");
+  const files = useMemo(() => (mail?.attachments ?? []).filter((a) => !(a.related && a.contentId) || a.disposition === "attachment"), [mail]);
   const date = mail?.date ?? new Date(envelope.date);
   const dateText = formatDateTime(date, LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
   const flagged = isFlagged(envelope);
@@ -341,9 +343,9 @@ export function MailReader({
         {error ? (
           <EmptyState size="sm" role="alert" icon={<EnvelopeOpen />} title={t("Die Mail lässt sich nicht laden", "The mail can't be loaded")} text={mailErrorText(error, t, ctx.boot)} />
         ) : !mail ? (
-          <p className="muted mail-reader-loading" role="status">
-            {t("Wird geladen …", "Loading …")}
-          </p>
+          <div className="mail-loading">
+            <ListSkeleton rows={4} />
+          </div>
         ) : body ? (
           <iframe
             className="mail-frame"
@@ -372,7 +374,8 @@ export function MailReader({
           key={`${account}/${folder}/${uid}`}
           files={files}
           omitted={mail?.omitted ?? []}
-          onFetch={(file, use) => act(async () => use(await runtime.attachment(account, folder, uid, file)))}
+          load={(file, options) => runtime.attachment(account, folder, uid, file, options)}
+          onError={(e) => ctx.notifyError(mailErrorText(e, t, ctx.boot))}
         />
       )}
     </article>
@@ -383,7 +386,7 @@ export function MailReader({
 // (lib/mail/partial.ts), fetched from the server on a click. A click on the
 // name or preview opens pictures and PDFs in the viewer and saves everything
 // else (#1985).
-function Attachments({ files, omitted, onFetch }: { files: ParsedAttachment[]; omitted: OmittedAttachment[]; onFetch: (file: OmittedAttachment, use: (bytes: Uint8Array) => unknown) => void }) {
+function Attachments({ files, omitted, load, onError }: { files: ParsedAttachment[]; omitted: OmittedAttachment[]; load: LoadAttachment; onError: (error: unknown) => void }) {
   const t = useT();
   const { show, viewer } = useLocalFileViewer();
   const save = (file: ParsedAttachment | OmittedAttachment, name: string, bytes: Uint8Array) =>
@@ -408,11 +411,12 @@ function Attachments({ files, omitted, onFetch }: { files: ParsedAttachment[]; o
       </button>
     );
   };
-  const [urls, setUrls] = useState<string[]>([]);
+  // Addresses for the pictures that show a preview.
+  const [urls, setUrls] = useState<(string | null)[]>([]);
   useEffect(() => {
-    const made = files.map((f) => URL.createObjectURL(new Blob([f.content as BlobPart], { type: f.mimeType || "application/octet-stream" })));
+    const made = files.map((f) => (attachmentView(f)?.kind === "image" ? URL.createObjectURL(new Blob([f.content as BlobPart], { type: f.mimeType || "application/octet-stream" })) : null));
     setUrls(made);
-    return () => made.forEach((u) => URL.revokeObjectURL(u));
+    return () => made.forEach((u) => u && URL.revokeObjectURL(u));
   }, [files]);
   const count = files.length + omitted.length;
   return (
@@ -423,10 +427,9 @@ function Attachments({ files, omitted, onFetch }: { files: ParsedAttachment[]; o
       <ul>
         {files.map((file, i) => {
           const name = file.filename || t(`Anhang ${i + 1}`, `Attachment ${i + 1}`);
-          const image = attachmentView(file)?.kind === "image";
           return (
             <li key={i} className="mail-attachment">
-              {opener(file, name, image && urls[i] ? <img src={urls[i]} alt="" className="mail-attachment-preview" /> : <Paperclip size={18} aria-hidden="true" />, (use) => void use(file.content))}
+              {opener(file, name, urls[i] ? <img src={urls[i]!} alt="" className="mail-attachment-preview" /> : <Paperclip size={18} aria-hidden="true" />, (use) => void use(file.content))}
               <span className="muted">{formatBytes(file.content.length)}</span>
               <IconButton
                 size="sm"
@@ -440,11 +443,16 @@ function Attachments({ files, omitted, onFetch }: { files: ParsedAttachment[]; o
         {omitted.map((file, i) => {
           const name = file.filename || t(`Anhang ${files.length + i + 1}`, `Attachment ${files.length + i + 1}`);
           return (
-            <li key={`omitted-${file.section}`} className="mail-attachment">
-              {opener(file, name, <Paperclip size={18} aria-hidden="true" />, (use) => onFetch(file, use))}
-              <span className="muted">{formatBytes(file.size)}</span>
-              <IconButton size="sm" label={t(`${name} herunterladen`, `Download ${name}`)} icon={<DownloadSimple size={16} />} onClick={() => onFetch(file, (bytes) => save(file, name, bytes))} />
-            </li>
+            <OmittedRow
+              key={`omitted-${file.section}`}
+              file={file}
+              name={name}
+              size={formatBytes(file.size)}
+              load={load}
+              onError={onError}
+              opener={(withBytes) => opener(file, name, <Paperclip size={18} aria-hidden="true" />, withBytes)}
+              save={(bytes) => save(file, name, bytes)}
+            />
           );
         })}
       </ul>

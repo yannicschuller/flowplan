@@ -163,6 +163,36 @@ test("every record: all=1 is the page's records, slim", async () => {
   }
 });
 
+test("every record in parts: the same records in the same order", async () => {
+  // Two records at one position, on both sides of a part's end.
+  const [, , tenth, eleventh] = (await rows(pid)).slice(7, 11);
+  await run("UPDATE rows SET position=? WHERE id=?", tenth.position, eleventh.id);
+  for (const user of [ana, ben]) {
+    const whole = (await windowRows(user, pid, { all: true })) as Window;
+    const seen = new Set(whole.rows.map((r) => String(r.id)));
+    for (const limit of [10, 70, 230, 1000]) {
+      const got: Record<string, unknown>[] = [];
+      let after: string | undefined;
+      do {
+        const part = (await windowRows(user, pid, { all: true, limit, after })) as Window & { next?: string };
+        assert.equal(part.total, whole.total);
+        assert.ok(part.rows.length <= limit);
+        got.push(...part.rows);
+        after = part.next;
+        // A part is whole, and names no record hidden from this person.
+        if (after) assert.deepEqual([part.rows.length, seen.has(after.split("~")[1])], [limit, true]);
+      } while (after);
+      const byId = (list: Record<string, unknown>[]) => new Map(list.map((r) => [r.id, r]));
+      assert.equal(got.length, whole.total, `${user.name} ${limit}`);
+      assert.deepEqual(byId(got), byId(whole.rows));
+      assert.deepEqual(got.map((r) => r.position), whole.rows.map((r) => r.position));
+    }
+  }
+  await assert.rejects(() => windowRows(ana, pid, { all: true, limit: 10, after: "1 OR 1=1~x" }), (e: { status?: number }) => e.status === 400);
+  await assert.rejects(() => windowRows(eve, pid, { all: true, limit: 10 }), (e: { status?: number }) => e.status === 403 || e.status === 404);
+  await run("UPDATE rows SET position=? WHERE id=?", eleventh.position, eleventh.id);
+});
+
 test("the footer, select all and the CSV cover every record of the view", async () => {
   for (const user of [ana, ben])
     for (const viewId of ["all", "calc", "open", "light", "lightFiltered"]) {

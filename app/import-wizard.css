@@ -449,30 +449,6 @@
 .import-wizard-busy p {
   margin: 0;
 }
-.import-wizard-running {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.import-wizard-progress {
-  flex: 1 1 auto;
-  display: grid;
-  gap: 6px;
-  font-size: var(--text-sm);
-  color: var(--secondary);
-}
-.import-wizard-progress progress {
-  width: 100%;
-  height: 8px;
-  accent-color: var(--blue);
-}
-.step-dialog-failed p {
-  margin: 0;
-}
-.step-dialog-failed p + p {
-  margin-top: 6px;
-}
-
 /* ---- Aside and result */
 .import-wizard-aside {
   display: grid;

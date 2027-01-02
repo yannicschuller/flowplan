@@ -71,7 +71,7 @@ export function checkNotes(data) {
       errors.push(`"${key}" is not a list`);
       continue;
     }
-    if (list.length > 60) errors.push(`"${key}" has more than 60 items`);
+    if (list.length > 200) errors.push(`"${key}" has more than 200 items`);
     list.forEach((item, i) => {
       const where = `${key}[${i}]`;
       if (!item || typeof item !== "object" || Array.isArray(item)) return errors.push(`${where} is not an object`);

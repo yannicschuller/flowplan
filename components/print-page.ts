@@ -91,6 +91,14 @@ export function printDocument(html: string) {
         return `<!doctype html>${parsed.documentElement.outerHTML}`;
       });
     if (way === "in-page") {
+      // The server took longer than the tap counts: another one prints it.
+      if (navigator.userActivation?.isActive === false)
+        return void showToast({
+          text: tr("Der Export ist fertig.", "The export is ready."),
+          duration: 10 * 60_000,
+          stays: true,
+          action: { label: tr("Drucken", "Print"), run: () => printDocument(html) },
+        });
       const parsed = new DOMParser().parseFromString(html, "text/html");
       return printInPage([...parsed.head.querySelectorAll("style"), ...parsed.body.children].map((el) => document.importNode(el, true) as HTMLElement));
     }

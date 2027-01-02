@@ -67,7 +67,7 @@ function useTaskSchema(id: string, t: T) {
   useEffect(() => {
     if (!id) return;
     let active = true;
-    api<{ database: Database; page: Page; role: string }>(`/api/pages/${id}`)
+    api<{ database: Database; page: Page; role: string }>(`/api/pages/${id}?rows=none`)
       .then((r) => {
         if (!active) return;
         const problem =

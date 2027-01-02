@@ -15,3 +15,7 @@ export const PAGES_BULK_MAX = 1000;
 export const ROWS_BULK_MAX = 500;
 // file.delete from the media library (lib/file-trash.ts).
 export const FILES_BULK_MAX = 500;
+// undo.batch (lib/undo-batch.ts): what takes back one record, page or file, and
+// how many of them in one transaction. A longer undo goes in parts.
+export const UNDO_ACTIONS = ["row.update", "row.trash.restore", "page.restore", "page.unarchive", "page.move", "file.restore"] as const;
+export const UNDO_STEPS_MAX = 500;

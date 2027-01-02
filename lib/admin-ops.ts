@@ -567,7 +567,7 @@ export async function saveMaintenance(actorId: string, input: unknown, now = Dat
 
 /* ---------- Worker ---------- */
 
-const runtime = globalThis as unknown as { flowplanOpsTimer?: ReturnType<typeof setInterval>; flowplanOpsSwept?: number };
+const runtime = globalThis as unknown as { flowplanOpsTimer?: ReturnType<typeof setInterval>; flowplanOpsSwept?: number; flowplanSmallPicturesTidied?: number };
 // Every ten minutes: counters written, health alerts checked; once a day the
 // old counters go.
 export function startOpsWorker() {
@@ -577,6 +577,11 @@ export function startOpsWorker() {
     // Every instance writes its own counters; the sweeps and the alerts
     // are the leader's (cluster mode, lib/cluster/leader.ts).
     await flushOpsEvents().catch((error) => console.error("Operations sweep failed", error));
+    // … and so is its folder of small pictures (lib/small-pictures.ts).
+    if (now - (runtime.flowplanSmallPicturesTidied ?? 0) >= DAY) {
+      runtime.flowplanSmallPicturesTidied = now;
+      await (await import("./small-pictures")).tidySmallPictures({ now, orphans: true }).catch((error) => console.error("Small pictures not tidied:", (error as Error).message));
+    }
     await leaderDuty("ops-sweeps", async () => {
       try {
         // Idempotency keys live 24 hours (lib/idempotency.ts).
@@ -592,6 +597,8 @@ export function startOpsWorker() {
         // Shared short-lived state: outcomes of background jobs past their
         // hour, expired print views and their staged copies.
         await (await import("./background-jobs")).sweepBackgroundJobs(now);
+        // Exports nobody fetched.
+        await (await import("./stored-exports")).sweepStoredExports(now);
         // What imports interrupted by the end of their process made
         // (lib/importers/batches.ts).
         await (await import("./importers/batches")).sweepAbandonedImports(now);

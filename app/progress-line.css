@@ -1,0 +1,45 @@
+/* ---------- The line at the top edge while a press still loads (components/progress-line.tsx) ----------
+   Over everything, dialogs and the presentation too, without taking a tap;
+   below the notch and the status bar. Only transform and opacity move. */
+.progress-line {
+  position: fixed;
+  inset: var(--safe-top, 0px) 0 auto;
+  z-index: var(--z-toast);
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  /* Softly in: a wait that ends right after it came is no flash. */
+  animation: fade-in var(--motion-slow) ease backwards;
+}
+/* With less motion or none a still line over the whole width. */
+.progress-line > span {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion]) .progress-line > span {
+    width: 40%;
+    border-radius: var(--radius-full);
+    animation: progress-line 1.2s ease-in-out infinite;
+  }
+}
+@keyframes progress-line {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (forced-colors: active) {
+  .progress-line > span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+@media print {
+  .progress-line {
+    display: none;
+  }
+}

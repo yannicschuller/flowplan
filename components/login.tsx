@@ -9,6 +9,7 @@
 // bottom, in reach of the thumb.
 import { BrandLogo, useBrand } from "./brand-logo";
 import { formReturnPath, loginReturnPath } from "@/lib/page-location";
+import { wholeCatalog } from "@/lib/i18n-whole";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { loadView } from "./load-view";
 import { ArrowRight, ArrowSquareOut, EnvelopeSimple, Fingerprint, ShieldCheck, SpinnerGap } from "@phosphor-icons/react";
@@ -97,7 +98,7 @@ async function post(path: string, body?: unknown) {
   if (!response.ok) {
     // The table of server messages is large and only needed after a failure:
     // loaded then, so it stays out of the sign-in page's script.
-    const { serverMessage } = await import("@/lib/i18n-errors");
+    const [{ serverMessage }] = await Promise.all([import("@/lib/i18n-errors"), wholeCatalog()]);
     // The status goes along: a passkey the instance does not know (401)
     // leads to the browser in the desktop app. A dormant account
     // (lib/dormant-accounts.ts) says so, with a request token without e-mail.

@@ -34,12 +34,16 @@
 }
 /* Whatever the icon is – an emoji, an icon of the set or an uploaded
    picture – and whatever size was chosen for it above the title. */
+.sk-head.icon-inline .sk-icon-box > svg,
 .document-header.icon-inline .large-page-icon > svg,
+.sk-head.icon-inline .sk-icon-box > img,
 .document-header.icon-inline .large-page-icon > img,
+.sk-head.icon-inline .sk-icon-box > .page-emoji,
 .document-header.icon-inline .large-page-icon > .page-emoji {
   width: 0.95em !important;
   height: 0.95em !important;
 }
+.sk-head.icon-inline .sk-icon-box > .page-emoji,
 .document-header.icon-inline .large-page-icon > .page-emoji {
   font-size: 0.85em !important;
   line-height: 1;
@@ -90,6 +94,7 @@
   }
   /* The icon takes some of the line: a long word breaks with a hyphen
      where the browser knows the language, not just anywhere. */
+  .sk-head.icon-inline .sk-title-box,
   .document-header.icon-inline .page-title {
     hyphens: auto;
   }

@@ -330,7 +330,7 @@ export async function moveRow(
       // Only the record's value changes where there is no place to keep: more
       // records than an order holds, or the first card of an empty column in
       // a view without an order of its own.
-      if (order.length > MAX_ORDERED_ROWS || (!to.rows.length && !b.clearSorts && !view.rowOrder && !view.groupRowOrder)) return { ok: true };
+      if (order.length > MAX_ORDERED_ROWS || (!to.rows.length && !b.clearSorts && !view.rowOrder && !view.groupRowOrder)) return { ok: true, version: d.version };
     }
   }
   order = order.filter((r) => r !== row.id);
@@ -381,9 +381,12 @@ export async function moveRow(
         }
       : v,
   );
-  if (JSON.stringify(views) !== JSON.stringify(d.views)) {
+  // The version after it: the next move of the same person can carry it
+  // before the database is loaded anew (components/move-queue.ts).
+  const changed = JSON.stringify(views) !== JSON.stringify(d.views);
+  if (changed) {
     if (context) await context.save(views);
     else await save(pageId, views);
   }
-  return { ok: true };
+  return { ok: true, version: changed ? d.version + 1 : d.version };
 }

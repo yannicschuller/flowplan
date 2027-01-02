@@ -1,5 +1,5 @@
 "use client";
-import { LOCALE_TAG } from "@/lib/locale-tag";
+import { dayText, LOCALE_TAG } from "@/lib/locale-tag";
 import { fieldWritable, scheduleEdge, scheduleWritable, type ScheduleEdge } from "@/lib/record-rights";
 import { useLocale, useT } from "./i18n";
 import { Select } from "./select";
@@ -46,9 +46,9 @@ import { cellText } from "@/lib/database";
 import {
   calendarDays,
   calendarLayout,
-  calendarRange,
+  calendarPatch,
+  calendarRanges,
   calendarWeekStart,
-  rangeOnDay,
   daySegments,
   calendarClock,
   type CalendarConfig,
@@ -67,9 +67,10 @@ import {
   dateInZone,
   validZone,
 } from "@/lib/date-values";
-import { scheduleFields, dateDay } from "@/lib/database-timeline";
+import { scheduleFields, schedulePatch, dateDay } from "@/lib/database-timeline";
+import { entriesByDay, usePeriodTexts } from "./calendar-entries";
+import { useLandings } from "./landings";
 import { formatFieldDate } from "@/lib/field-format";
-import { useClockVersion } from "@/lib/use-clock";
 import { addDays } from "@/lib/date-grid";
 import { weekNumber } from "@/lib/calendar-week";
 import { datesChanged } from "@/lib/row-patch";
@@ -79,6 +80,8 @@ import { announce } from "@/lib/announce";
 import { opensKeyboard } from "./dialog-focus";
 import { firstField, focusSoon } from "./focus-after";
 
+// Records without a date drawn at once; more follow with a button.
+const UNDATED_STEP = 100;
 const PX = 1; // One elapsed minute per pixel; DST days have 23/24/25 real hours.
 type Drag = {
   row: Row;
@@ -146,8 +149,6 @@ export default function DatabaseCalendar({
 }) {
   const t = useT();
   const locale = useLocale();
-  // Times of properties without their own format follow the clock (#1276).
-  useClockVersion();
   const [local, setLocal] = useState<CalendarConfig>(),
     [anchor, setAnchor] = useState(() => overview?.day ??
       dateInZone(view.calendar?.timeZone || browserZone()),
@@ -215,12 +216,20 @@ export default function DatabaseCalendar({
   useEffect(() => {
     if (firstShown && lastShown) shows.current?.(firstShown, lastShown, anchor);
   }, [firstShown, lastShown, anchor]);
+  // An entry that was moved stands where it was let go until the saved dates
+  // arrive, instead of jumping back first; it can be moved on after that.
+  const landings = useLandings(baseRows);
+  const landed = landings.rows;
+  // The view's settings wait for a move that is being saved, and a record
+  // for its own.
+  const waiting = busy || landings.saving;
+  const held = (row: Row) => busy || landings.has(row.id);
   // Repeating entries appear as read-only occurrences within the shown days.
   const rows = useMemo(() => {
-    if (!start || !days.length) return baseRows;
+    if (!start || !days.length) return landed;
     const from = days[0].date,
       to = days[days.length - 1].date;
-    return baseRows.flatMap((row) => {
+    return landed.flatMap((row) => {
       const rule = parseRecurrence(row.recurrence);
       const first = row.cells[start.id];
       if (!rule || typeof first !== "string" || !first) return [row];
@@ -255,7 +264,7 @@ export default function DatabaseCalendar({
         })),
       ];
     });
-  }, [baseRows, start, end, days, zone]);
+  }, [landed, start, end, days, zone]);
   const occurrence = (id: string) => id.includes(OCCURRENCE_SEPARATOR);
   // A dated record loses its date (#970) – dragged into the list of records
   // without a date, or "Termin entfernen" – with the rights a change of
@@ -278,12 +287,11 @@ export default function DatabaseCalendar({
     onOpen(rowId, date, zone);
   };
   const ranges = useMemo(
-    () =>
-      new Map(
-        rows.map((row) => [row.id, calendarRange(row, fields, view, zone)]),
-      ),
+    () => calendarRanges(rows, fields, view, zone),
     [rows, fields, view, zone],
   );
+  const byDay = useMemo(() => entriesByDay(rows, ranges, days), [rows, ranges, days]);
+  const texts = usePeriodTexts(start, end, zone);
   // Whole-day entries are dragged with pointer events (components/
   // pointer-drag.ts, #100): with the mouse by the entry, on touch devices by
   // its handle. The day under the pointer is the target (month cells and
@@ -363,7 +371,7 @@ export default function DatabaseCalendar({
     }
   }, [rows, version, canEdit]);
   async function configure(next: CalendarConfig) {
-    if (pending.current) return;
+    if (pending.current || landings.saving) return;
     if (!validZone(next.timeZone)) {
       setError(
         t("Bitte eine gültige IANA-Zeitzone eingeben, zum Beispiel Europe/Berlin.", "Please enter a valid IANA time zone, for example Europe/Berlin."),
@@ -393,7 +401,7 @@ export default function DatabaseCalendar({
     change: CalendarChange | { operation: "clear" },
     close = false,
   ) {
-    if (pending.current || !movable(row, scheduleEdge(change.operation))) return;
+    if (pending.current || landings.has(row.id) || !movable(row, scheduleEdge(change.operation))) return;
     // Somebody else moved the record while its dialog was open: said once,
     // with the dates as they are now. Saved again, the draft counts.
     const now = close && !draft?.warned ? rows.find((r) => r.id === row.id) : undefined;
@@ -403,11 +411,15 @@ export default function DatabaseCalendar({
       setError(t(`Der Eintrag wurde inzwischen geändert (jetzt ${dates}). Wiederhole den Schritt, um das zu ersetzen.`, `The record was changed in the meantime (now ${dates}). Repeat the step to replace this.`));
       return;
     }
-    pending.current = true;
-    setBusy(true);
     setError("");
-    try {
-      await onSchedule({
+    // The dialog waits for the answer; an entry that was dragged does not
+    // keep the others from being moved.
+    if (close) {
+      pending.current = true;
+      setBusy(true);
+    }
+    const save = () =>
+      onSchedule({
         action: "row.schedule",
         viewId: view.id,
         version: schemaVersion,
@@ -415,14 +427,40 @@ export default function DatabaseCalendar({
         rowVersion: row.version,
         change,
       });
+    try {
+      const cells = landing(row, change);
+      await (cells ? landings.land(row, cells, save) : save());
       if (close) setDraft(null);
     } catch (e) {
+      // It goes back to where it was.
+      follow(row);
       // The server noticed it first: that was the warning.
       if (close && (e as { status?: number }).status === 409) setDraft((d) => d && { ...d, warned: true });
       setError(serverMessage((e as Error).message));
     } finally {
-      pending.current = false;
-      setBusy(false);
+      if (close) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+  }
+  // An entry moved to another day is drawn there anew: the focus it had goes
+  // along.
+  const section = useRef<HTMLElement>(null);
+  function follow(row: Row) {
+    const had = document.activeElement;
+    focusSoon(
+      () => (had?.isConnected ? had : section.current?.querySelector(`[data-entry="${CSS.escape(row.id)}"] :is(.calendar-event, .calendar-agenda-event, .calendar-time-body)`)),
+      had,
+    );
+  }
+  // The dates as the server will store them (lib/row-schedule.ts); nothing
+  // for a change it is going to refuse.
+  function landing(row: Row, change: CalendarChange | { operation: "clear" }): Record<string, unknown> | null {
+    try {
+      return change.operation === "clear" ? schedulePatch(row, fields, view, change) : calendarPatch(row, fields, view, change);
+    } catch {
+      return null;
     }
   }
   function edit(row: Row) {
@@ -444,6 +482,7 @@ export default function DatabaseCalendar({
     if (
       !movable(segment.row, scheduleEdge(operation)) ||
       pending.current ||
+      landings.has(segment.row.id) ||
       event.button !== 0
     )
       return;
@@ -594,7 +633,7 @@ export default function DatabaseCalendar({
     row: Row,
     day: CalendarDay,
   ) {
-    if (!movable(row) || busy) return;
+    if (!movable(row) || held(row)) return;
     const chip = event.currentTarget.closest<HTMLElement>(
       ".calendar-chip, .calendar-agenda-item",
     );
@@ -641,6 +680,7 @@ export default function DatabaseCalendar({
         className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}${variant === "cell" ? (range?.timed ? " timed" : " whole-day") : ""}${task ? ` checkable${task.done ? " checked" : ""}` : ""}${tinted(row)}`}
         style={tint(row)}
         key={row.id}
+        data-entry={row.id}
       >
         {task?.box}
         <button
@@ -649,7 +689,7 @@ export default function DatabaseCalendar({
           }
           title={
             range
-              ? `${formatFieldDate(range.start, start, zone)} – ${formatFieldDate(range.end, end ?? start, zone)}${optionName(row)}`
+              ? `${texts.from(range)} – ${texts.to(range)}${optionName(row)}`
               : title(row)
           }
           // By touch a month cell's entry is held and moved itself (#1569: no
@@ -659,7 +699,7 @@ export default function DatabaseCalendar({
           }}
           onKeyDown={(e) => {
             // Alt + ←/→ moves the entry by a day, Alt + ↑/↓ by a week.
-            if (!e.altKey || !movable(row) || busy) return;
+            if (!e.altKey || !movable(row)) return;
             const days = {
               ArrowLeft: -1,
               ArrowRight: 1,
@@ -667,7 +707,10 @@ export default function DatabaseCalendar({
               ArrowDown: 7,
             }[e.key];
             if (!days) return;
+            // Also while its last move is saved: Alt + ← would leave the page.
             e.preventDefault();
+            if (held(row)) return;
+            follow(row);
             void apply(row, version, {
               operation: "move-calendar",
               days,
@@ -681,9 +724,9 @@ export default function DatabaseCalendar({
               {/* A later day of an entry over midnight: when it ends, not
                   the start again. */}
               {range.startMs >= day.start
-                ? calendarClock(range.start, zone, start?.timeFormat)
+                ? texts.fromTime(range)
                 : range.endMs <= day.end
-                  ? t(`bis ${calendarClock(range.end, zone, (end ?? start)?.timeFormat)}`, `until ${calendarClock(range.end, zone, (end ?? start)?.timeFormat)}||time`)
+                  ? t(`bis ${texts.toTime(range)}`, `until ${texts.toTime(range)}||time`)
                   : "…"}{" "}
             </span>
           )}
@@ -701,7 +744,7 @@ export default function DatabaseCalendar({
           <button
             className="calendar-drag"
             aria-label={t(`${title(row)} verschieben`, `Move ${title(row)}`)}
-            disabled={busy}
+            disabled={held(row)}
             data-no-edge-swipe=""
             onPointerDown={(e) => beginChipDrag(e, row, day)}
           >
@@ -715,7 +758,7 @@ export default function DatabaseCalendar({
               `Termin für ${title(row)} bearbeiten`,
               `Edit date of ${title(row)}`,
             )}
-            disabled={busy}
+            disabled={held(row)}
             onClick={() => edit(row)}
           >
             <CalendarBlank size={14} />
@@ -725,10 +768,7 @@ export default function DatabaseCalendar({
     );
   }
   const onDay = (day: CalendarDay, sorted = !!overview) => {
-    const shown = rows.filter((row) => {
-      const range = ranges.get(row.id);
-      return range && rangeOnDay(range, day);
-    });
+    const shown = byDay.get(day.date) ?? [];
     // In "Alle Kalender" and the week overview by time: what goes on from the day before after
     // the whole days and before what starts that day.
     if (!sorted) return shown;
@@ -736,7 +776,7 @@ export default function DatabaseCalendar({
       const range = ranges.get(row.id)!;
       return range.timed ? Math.max(range.startMs, day.start) : -Infinity;
     };
-    return shown.sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
+    return [...shown].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
   };
   // The chosen day of a phone's month is the anchor (or the next day shown
   // when weekends are hidden).
@@ -746,7 +786,7 @@ export default function DatabaseCalendar({
       days[days.length - 1]
     : undefined;
   const dayLabel = (date: string) =>
-    Temporal.PlainDate.from(date).toLocaleString(LOCALE_TAG, {
+    dayText(date, LOCALE_TAG, {
       weekday: "long",
       day: "numeric",
       month: "long",
@@ -788,15 +828,16 @@ export default function DatabaseCalendar({
   // grid changes (within a month not even its heading).
   function show(date: string) {
     setAnchor(date);
-    const month = Temporal.PlainDate.from(date).toLocaleString(LOCALE_TAG, { month: "long", year: "numeric" });
+    const month = dayText(date, LOCALE_TAG, { month: "long", year: "numeric" });
     announce(config.mode === "month" ? month : config.mode === "week" ? `${t("Kalenderwoche", "Calendar week")} ${weekOf(date)}, ${month}` : dayLabel(date));
   }
-  const undated = rows.filter((r) => !ranges.get(r.id));
+  const undated = useMemo(() => rows.filter((r) => !ranges.get(r.id)), [rows, ranges]);
+  const [undatedLimit, setUndatedLimit] = useState(UNDATED_STEP);
   const unscheduleTarget =
     chipDrag ??
     (drag?.operation === "move-time" && (drag.moved || drag.unschedule) && clearable(drag.row) ? { row: drag.row, over: !!drag.unschedule } : null);
   return (
-    <section className="calendar-view" aria-label={t("Kalender", "Calendar")}>
+    <section className="calendar-view" aria-label={t("Kalender", "Calendar")} ref={section}>
       {/* One row on every width: ‹ Heute › and the period. The options
           follow on wide screens; on phones (and narrow panes) they fold
           behind the sliders button, so the row never wraps (#346). */}
@@ -825,7 +866,7 @@ export default function DatabaseCalendar({
             <CaretRight />
           </button>
           <h2>
-            {Temporal.PlainDate.from(anchor).toLocaleString(LOCALE_TAG, {
+            {dayText(anchor, LOCALE_TAG, {
               month: "long",
               year: "numeric",
             })}
@@ -852,7 +893,7 @@ export default function DatabaseCalendar({
         >
           <Select
             aria-label={t("Kalender: Ansicht", "Calendar: view")}
-            disabled={busy}
+            disabled={waiting}
             value={layout}
             onChange={(e) =>
               void configure(withLayout(config, e.target.value as CalendarLayout))
@@ -868,7 +909,7 @@ export default function DatabaseCalendar({
               <input
                 type="checkbox"
                 aria-label={t("Kalender: Kalenderwochen anzeigen", "Calendar: show week numbers")}
-                disabled={busy}
+                disabled={waiting}
                 checked={!!config.weekNumbers}
                 onChange={(e) => {
                   const { weekNumbers: _, ...rest } = config;
@@ -881,7 +922,7 @@ export default function DatabaseCalendar({
           {!overview && <>
           <Select
             aria-label={t("Kalender: Wochenbeginn", "Calendar: week start")}
-            disabled={busy}
+            disabled={waiting}
             value={firstDay}
             onChange={(e) =>
               void configure({
@@ -904,7 +945,7 @@ export default function DatabaseCalendar({
                 "Kalender: Wochenenden anzeigen",
                 "Calendar: show weekends",
               )}
-              disabled={busy}
+              disabled={waiting}
               checked={weekends}
               onChange={(e) =>
                 void configure({ ...config, showWeekends: e.target.checked })
@@ -969,7 +1010,7 @@ export default function DatabaseCalendar({
               aria-label={t("Kalender: Zeitzone", "Calendar: time zone")}
               value={zoneDraft}
               onChange={(e) => setZoneDraft(e.target.value)}
-              disabled={busy}
+              disabled={waiting}
               list="calendar-timezones"
             />
           </label>
@@ -988,7 +1029,7 @@ export default function DatabaseCalendar({
           </datalist>
           <button
             className="button"
-            disabled={busy || zoneDraft === zone}
+            disabled={waiting || zoneDraft === zone}
           >
             {t("Übernehmen", "Apply")}
           </button>
@@ -1169,7 +1210,8 @@ export default function DatabaseCalendar({
                         aria-current={day.date === today ? "date" : undefined}
                       >
                         <strong>
-                          {Temporal.PlainDate.from(day.date).toLocaleString(
+                          {dayText(
+                            day.date,
                             LOCALE_TAG,
                             {
                               weekday: "short",
@@ -1192,18 +1234,8 @@ export default function DatabaseCalendar({
                           >
                             {t("Ganztägig", "All day")}{(canEdit || planOn(day.date)) && <span aria-hidden> +</span>}
                           </button>
-                          {rows
-                            .filter((r) => {
-                              const range = calendarRange(
-                                r,
-                                fields,
-                                view,
-                                zone,
-                              );
-                              return (
-                                range && !range.timed && rangeOnDay(range, day)
-                              );
-                            })
+                          {onDay(day, false)
+                            .filter((r) => !ranges.get(r.id)?.timed)
                             .map((r) => eventChip(r, day))}
                         </div>
                       </header>
@@ -1274,29 +1306,14 @@ export default function DatabaseCalendar({
                             );
                           },
                         )}
-                        {daySegments(rows, fields, view, zone, day, ranges).map(
+                        {daySegments(onDay(day, false), fields, view, zone, day, ranges).map(
                           (segment) => {
-                            const actual = rows.find(
-                                (r) => r.id === segment.row.id,
-                              )!,
-                              original = calendarRange(
-                                actual,
-                                fields,
-                                view,
-                                zone,
-                              )!,
+                            const actual = segment.row,
                               name = title(actual),
                               label = t(
-                                `${name}: ${formatFieldDate(segment.range.start, start, zone)} bis ${formatFieldDate(segment.range.end, end ?? start, zone)}`,
-                                `${name}: ${formatFieldDate(segment.range.start, start, zone)} to ${formatFieldDate(segment.range.end, end ?? start, zone)}`,
+                                `${name}: ${texts.from(segment.range)} bis ${texts.to(segment.range)}`,
+                                `${name}: ${texts.from(segment.range)} to ${texts.to(segment.range)}`,
                               ),
-                              gesture = {
-                                ...segment,
-                                row: actual,
-                                range: original,
-                                start: Math.max(original.startMs, day.start),
-                                end: Math.min(original.endMs, day.end),
-                              },
                               active =
                                 drag?.row.id === actual.id &&
                                 drag.day.date === day.date
@@ -1325,6 +1342,7 @@ export default function DatabaseCalendar({
                                 key={actual.id}
                                 className={`calendar-time-event${size} ${drag?.row.id === actual.id ? "is-dragging" : ""}${tinted(actual)}`}
                                 data-row-id={actual.id}
+                                data-entry={actual.id}
                                 style={{
                                   ...tint(actual),
                                   top:
@@ -1341,13 +1359,13 @@ export default function DatabaseCalendar({
                               >
                                 <button
                                   className="calendar-time-body"
-                                  aria-disabled={busy}
+                                  aria-disabled={held(actual)}
                                   title={label + optionName(actual)}
                                   style={{
                                     touchAction: movable(actual) ? "none" : "auto",
                                   }}
                                   onPointerDown={(e) =>
-                                    begin(e, gesture, day, "move-time")
+                                    begin(e, segment, day, "move-time")
                                   }
                                   {...handlers}
                                   onClick={(e) => {
@@ -1365,7 +1383,6 @@ export default function DatabaseCalendar({
                                     }
                                     if (
                                       !movable(actual) ||
-                                      busy ||
                                       !e.altKey ||
                                       ![
                                         "ArrowUp",
@@ -1376,6 +1393,8 @@ export default function DatabaseCalendar({
                                     )
                                       return;
                                     e.preventDefault();
+                                    if (held(actual)) return;
+                                    follow(actual);
                                     if (
                                       e.key === "ArrowLeft" ||
                                       e.key === "ArrowRight"
@@ -1397,15 +1416,15 @@ export default function DatabaseCalendar({
                                 >
                                   <strong>{name}</strong>{" "}
                                   <span>
-                                    {calendarClock(segment.range.start, zone, start?.timeFormat)}
+                                    {texts.fromTime(segment.range)}
                                     –
-                                    {calendarClock(segment.range.end, zone, (end ?? start)?.timeFormat)}
+                                    {texts.toTime(segment.range)}
                                   </span>
                                 </button>
                                 {movable(actual) && (
                                   <button
                                     className="calendar-edit"
-                                    disabled={busy}
+                                    disabled={held(actual)}
                                     aria-label={t(`Termin für ${name} bearbeiten`, `Edit date of ${name}`)}
                                     onClick={() => edit(actual)}
                                   >
@@ -1425,11 +1444,11 @@ export default function DatabaseCalendar({
                                           key={edge}
                                           className={`calendar-time-resize ${edge}`}
                                           aria-label={edge === "start" ? t(`Beginn von ${name} ziehen`, `Drag start of ${name}`) : t(`Ende von ${name} ziehen`, `Drag end of ${name}`)}
-                                          aria-disabled={busy}
+                                          aria-disabled={held(actual)}
                                           onPointerDown={(e) =>
                                             begin(
                                               e,
-                                              gesture,
+                                              segment,
                                               day,
                                               edge === "start"
                                                 ? "resize-time-start"
@@ -1439,12 +1458,9 @@ export default function DatabaseCalendar({
                                           {...handlers}
                                           onKeyDown={(e) => {
                                             if (e.key === "Escape") cancel();
-                                            if (
-                                              !busy &&
-                                              (e.key === "ArrowUp" ||
-                                                e.key === "ArrowDown")
-                                            ) {
+                                            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                                               e.preventDefault();
+                                              if (held(actual)) return;
                                               shift(
                                                 actual,
                                                 edge === "start"
@@ -1482,13 +1498,14 @@ export default function DatabaseCalendar({
                 </p>
               )}
               {undated
+                .slice(0, undatedLimit)
                 .map((r) => (
                   <div className="calendar-unscheduled" key={r.id}>
                     <button onClick={() => openRow(r.id)}>{title(r)}</button>
                     {movable(r) && (
                       <button
                         className="button compact"
-                        disabled={busy}
+                        disabled={held(r)}
                         onClick={() => edit(r)}
                         aria-label={t(`Termin für ${title(r)} bearbeiten`, `Edit date of ${title(r)}`)}
                       >
@@ -1497,6 +1514,20 @@ export default function DatabaseCalendar({
                     )}
                   </div>
                 ))}
+              {undated.length > undatedLimit && (
+                <button
+                  type="button"
+                  className="text-button more-rows"
+                  onClick={() => {
+                    // On with the first one that was not there before.
+                    const zone = unscheduleZone.current;
+                    setUndatedLimit(undatedLimit + UNDATED_STEP);
+                    focusSoon(() => zone?.querySelectorAll(".calendar-unscheduled")[undatedLimit]?.querySelector("button"));
+                  }}
+                >
+                  {t(`Weitere ${Math.min(undated.length - undatedLimit, UNDATED_STEP)} von ${undated.length - undatedLimit} anzeigen`, `Show ${Math.min(undated.length - undatedLimit, UNDATED_STEP)} more of ${undated.length - undatedLimit}`)}
+                </button>
+              )}
             </div>
           )}
         </>

@@ -67,6 +67,7 @@ import { MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { uploadSource } from "./storage";
 import { offThread, type PoolJobOptions } from "./worker-pool";
+import { exportStep } from "./export-steps";
 import { splitViewSource, viewFromParams, viewQuery, viewSource } from "./image-view";
 import { drawImageView, viewableMime } from "./image-view-render";
 import { withLiveFileNames } from "./file-live-names-server";
@@ -707,8 +708,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     // Formatted text (#126) is inline Markdown already; the CSV gets plain text.
     if (isFormattedText(field, data.schema.fields)) {
       const md = cellText(value);
-      // "|" would end the table cell.
-      return { plain: toPlain(md), md: md.replace(/\|/g, "\\|"), numeric: false };
+      // "|" would end the table cell; one that is escaped already stays.
+      return { plain: toPlain(md), md: md.replace(/\\[^]|\|/g, (m) => (m === "|" ? "\\|" : m)), numeric: false };
     }
     const names = rollupNames(field, value, { fields: data.schema.fields, related: data.related, schemas: data.relatedSchemas, members: [...members].map(([id, name]) => ({ id, name })), t: ct });
     const plain =
@@ -854,7 +855,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     if (!patterns.has(journalId)) patterns.set(journalId, journalDayTitlePattern(journalId));
     return patterns.get(journalId)!;
   };
-  for (const page of selected) {
+  for (const [at, page] of selected.entries()) {
+    await exportStep(at + 1, selected.length);
     const path = paths.get(page.id)!,
       ctx = context(path, page);
     // Pages have frontmatter for their aliases, tags and properties (as

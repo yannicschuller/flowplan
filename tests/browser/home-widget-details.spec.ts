@@ -124,6 +124,12 @@ test("Schnell erfassen: a text below the title", async ({ page }, info) => {
   const button = widget.getByRole("button", { name: "Erfassen" });
   await expect(title).toBeVisible({ timeout: 30_000 });
   await expect(text).toHaveCount(0);
+  // The choice beside the title is there once the databases are known; the
+  // title is narrower from then on.
+  await expect(widget.getByLabel("Datenbank")).toBeVisible();
+
+  // The choice takes its place once the databases are known; measured after.
+  await expect(widget.getByRole("combobox", { name: "Datenbank" })).toBeVisible();
 
   // The choice takes its place once the databases are known; measured after.
   await expect(widget.getByRole("combobox", { name: "Datenbank" })).toBeVisible();

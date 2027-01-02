@@ -10,7 +10,8 @@
 // the summary run on the device (lib/ai/device.ts) – the decrypted text
 // never leaves it.
 import { holdNode } from "@/lib/held-position";
-import { postUpload } from "@/lib/upload-progress";
+import { isCancelled } from "@/lib/progress-fetch";
+import { trayUpload } from "./tray-upload";
 import { ensureReadable } from "@/lib/unreadable-file";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
@@ -52,7 +53,8 @@ import {
 } from "@phosphor-icons/react";
 import { LoadState } from "./load-state";
 import { useNotSaved } from "./not-saved";
-import { api, ApiError, download, needsConnection, reportError } from "./ui";
+import { useEditorWork } from "./editor-work";
+import { api, ApiError, download, needsConnection, reportError, showNotice } from "./ui";
 import { useT } from "./i18n";
 import { useToolbarKeys } from "./toolbar-keys";
 import { tr } from "@/lib/locale-tag";
@@ -62,7 +64,6 @@ import { exportName } from "@/lib/export-name";
 import type { SaveStatus } from "@/lib/save-status";
 import { beforeLock, openSpace, spaceKey } from "./e2ee-store";
 import { accountHeaders, openPartWriter, waitingParts, type PartWriter, type SealedPart } from "./unsent-store";
-import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { aiTargetPlugin } from "@/lib/ai/target";
 import { aiInsertedPlugin, selectionText } from "@/lib/ai/insert";
 import { registerAiReader } from "@/lib/ai/editor-bridge";
@@ -448,7 +449,8 @@ export default function EncryptedEditor({
   useEffect(() => {
     status("loading");
     void load();
-    const poll = setInterval(() => void load(), 20_000);
+    // A hidden tab does not ask; shown again, the stream says what it missed.
+    const poll = setInterval(() => document.visibilityState !== "hidden" && void load(), 20_000);
     let source: LiveSource | null = null;
     if (typeof EventSource !== "undefined") {
       const params = new URLSearchParams({ page: pageId, generation: "e2ee", client: liveId });
@@ -480,12 +482,15 @@ export default function EncryptedEditor({
     };
   }, [doc, pageId, liveId, load, decrypt, status]);
 
+  const beginWork = useEditorWork(() => (editor && !editor.isDestroyed ? editor.view.dom : null));
   async function upload(file: File) {
     const key = spaceKey(spaceId);
     if (!key || !editor) return;
     if (file.size > MAX_FILE_BYTES) return fail(t("Maximal 50 MB pro Datei.", "At most 50 MB per file."));
     if (needsConnection()) return;
     setUploading(true);
+    const stop = new AbortController();
+    const arrived = beginWork({ file: file.name, cancel: () => stop.abort() });
     try {
       // A file that cannot be read (#799): named, not a raw browser error.
       await ensureReadable(file);
@@ -494,17 +499,21 @@ export default function EncryptedEditor({
       form.set("pageId", pageId);
       form.set("purpose", "e2ee");
       form.set("file", new Blob([sealed as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }), "encrypted.bin");
-      const response = await postUpload(form, { headers: idempotencyHeaders() });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
+      const result = await trayUpload<{ id: string }>(form, file.name, stop.signal);
+      if (stop.signal.aborted) return;
+      // Closed meanwhile, e.g. locked by itself. The editor goes a moment
+      // after its page does: in between it would take the file and lose it.
+      if (editor.isDestroyed || !editor.view.dom.isConnected)
+        return showNotice(t(`„${file.name}“ wurde hochgeladen, aber nicht in die Seite eingefügt. Bitte füge die Datei noch einmal ein.`, `“${file.name}” was uploaded but not added to the page. Please add the file again.`));
       editor
         .chain()
         .focus()
         .insertContent({ type: "encryptedFile", attrs: { fileId: result.id, name: file.name, mime: file.type, size: file.size } })
         .run();
     } catch (error) {
-      fail((error as Error).message);
+      if (!isCancelled(error) && !stop.signal.aborted) fail((error as Error).message);
     } finally {
+      arrived();
       setUploading(false);
     }
   }

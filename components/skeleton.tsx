@@ -1,11 +1,13 @@
 "use client";
 // Placeholders in the shape of what is loading: a table, a board, a calendar,
 // a gallery, a list, a record, the inbox, search hits, a start page widget,
-// a settings section. They shimmer softly (still with reduced motion, and in
-// the dark theme on its own colors – app/globals.css, .sk) and tell screen
-// readers once that something is loading.
+// a settings section. They pulse softly (still with reduced motion – app/
+// globals.css, .sk), appear only when the answer takes a moment
+// (app/page-loading.css) and tell screen readers once that something is
+// loading.
 import { createContext, useContext, useLayoutEffect, type CSSProperties } from "react";
 import { useT } from "./i18n";
+import { usePlaceholderFollows } from "@/lib/placeholder-chain";
 
 // A region whose content may still load (the sidebar's tab panels,
 // components/workspace-app.tsx): told while a placeholder shows inside it,
@@ -134,8 +136,9 @@ function LinesBody({ rows, avatar = false, meta = true }: { rows: number; avatar
 // A labelled placeholder: one polite announcement, the shape is hidden.
 function Frame({ label, className = "", children }: { label: string; className?: string; children: React.ReactNode }) {
   useMarkBusy();
+  const follows = usePlaceholderFollows();
   return (
-    <div className={`skeleton ${className}`} role="status" aria-live="polite" aria-busy="true">
+    <div className={`skeleton ${className}`} data-follows={follows} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
       <div aria-hidden="true">{children}</div>
     </div>

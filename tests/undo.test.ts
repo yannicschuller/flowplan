@@ -76,15 +76,19 @@ test("deleted records come back from the record trash", () => {
 
 test("a bulk edit and a cleared date are put back on the current version", () => {
   const bulk = undoFor(
-    { action: "rows.bulk", pageId: "db", operation: "update", rows: [{ id: "r1" }, { id: "r2" }], cells: { status: "Erledigt" } },
+    { action: "rows.bulk", pageId: "db", operation: "update", rows: [{ id: "r1" }, { id: "r2" }, { id: "r3" }], cells: { status: "Erledigt" } },
     state(),
+    null,
+    // The old values come with the answer; r3 is not loaded here.
+    { previous: [{ id: "r1", version: 2, cells: { status: "Offen" } }, { id: "r2", version: 2, cells: { status: "" } }, { id: "r3", version: 8, cells: { status: "Offen" } }] },
   )!;
-  assert.equal(bulk.message, "2 Einträge geändert");
+  assert.equal(bulk.message, "3 Einträge geändert");
   // After the change and its reload: version 2, or 3 after an automation.
   const after = state([row("r1", { title: "Eins", status: "Erledigt", done: "x" }, 3), row("r2", { title: "Zwei", status: "Erledigt" }, 2)]);
   assert.deepEqual(bulk.commands(after), [
-    { action: "row.update", pageId: "db", rowId: "r1", version: 3, cells: { status: "Offen" } },
-    { action: "row.update", pageId: "db", rowId: "r2", version: 2, cells: { status: null } },
+    { action: "row.update", pageId: "db", rowId: "r1", version: 3, base: { status: "Erledigt" }, cells: { status: "Offen" } },
+    { action: "row.update", pageId: "db", rowId: "r2", version: 2, base: { status: "Erledigt" }, cells: { status: "" } },
+    { action: "row.update", pageId: "db", rowId: "r3", version: 8, base: { status: "Erledigt" }, cells: { status: "Offen" } },
   ]);
   // Someone else changed the value since: the version right after the
   // change makes the server refuse instead of overwriting.
@@ -194,4 +198,54 @@ test("the undo toast: a focusable button, Mod+Z, live regions, not while typing"
   act(() => dismissToast());
   assert.equal(polite.textContent, "");
   act(() => root.unmount());
+});
+
+// What "Rückgängig" runs (components/run-undo.ts).
+test("several steps go as one request; what could not be taken back is said", async () => {
+  const { runUndo } = await import("../components/run-undo");
+  const { ApiError } = await import("../components/ui");
+  const { currentToast } = await import("../components/toast");
+  const steps = (n: number) => Array.from({ length: n }, (_, i) => ({ action: "row.trash.restore", trashId: `r${i}` }));
+  const sent: Record<string, unknown>[] = [];
+  const through = async (command: Record<string, unknown>) => void sent.push(command);
+  await runUndo(steps(1), through);
+  assert.deepEqual(sent, steps(1), "one as it is");
+  sent.length = 0;
+  await runUndo(steps(3), through);
+  assert.deepEqual(sent, [{ action: "undo.batch", steps: steps(3) }]);
+  assert.equal(currentToast()?.text, "Rückgängig gemacht");
+  assert.equal(currentToast()?.detail, undefined);
+  // More than the server takes at once: in parts. One that is refused as a
+  // whole does not stop the next.
+  const sizes: number[] = [];
+  await runUndo(steps(1100), async (command) => {
+    sizes.push((command.steps as unknown[]).length);
+    if (sizes.length === 2) throw new ApiError("Eintrag nicht im Papierkorb.", 404);
+    return sizes.length === 1 ? { done: 498, skipped: 2, reason: "Datensatz wurde geändert. Bitte neu laden." } : { done: 100, skipped: 0 };
+  });
+  assert.deepEqual(sizes, [500, 500, 100]);
+  assert.match(currentToast()!.detail!, /^Bei 502 hat es nicht geklappt: Datensatz wurde geändert/);
+  // Nothing at all, or no answer: the error is the caller's to show.
+  await assert.rejects(runUndo(steps(2), async () => { throw new ApiError("Nein.", 403); }), /Nein/);
+  await assert.rejects(runUndo(steps(2), async () => { throw new TypeError("fetch failed"); }), /fetch failed/);
+  // Steps of other kinds stay single commands, in their order.
+  sent.length = 0;
+  const mixed = [{ action: "row.snapshot.restore" }, { action: "row.update" }];
+  await runUndo(mixed, through);
+  assert.deepEqual(sent, mixed);
+});
+test("a longer undo says that it runs until it is through", async () => {
+  const { runUndo } = await import("../components/run-undo");
+  const { currentToast } = await import("../components/toast");
+  let done = () => {};
+  const running = runUndo([{ action: "page.restore" }, { action: "page.restore" }], () => new Promise<void>((resolve) => (done = resolve)));
+  await sleep(50);
+  assert.notEqual(currentToast()?.text, "Wird zurückgenommen …", "not for a short one");
+  await sleep(500);
+  assert.equal(currentToast()?.text, "Wird zurückgenommen …");
+  done();
+  await running;
+  assert.equal(currentToast()?.text, "Rückgängig gemacht");
+  dismissToast();
+  assert.equal(currentToast(), null, "the message of the running one does not come back");
 });

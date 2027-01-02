@@ -8,7 +8,7 @@
 // their new version then. A change someone else made to the same values in
 // between makes the server refuse the undo instead of overwriting it.
 import { cellText } from "./cell-text";
-import { isEmptyValue } from "./empty-value";
+import { emptyLike, isEmptyValue } from "./empty-value";
 import { LOCALE_TAG, tr } from "./locale-tag";
 import { subtree, type Command, type PageLike } from "./optimistic-commands";
 import { scheduleFields } from "./database-timeline";
@@ -166,21 +166,22 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
           message: tr(`${rowsLabel(ids.length)} in den Papierkorb gelegt`, `${rowsLabel(ids.length)} moved to the trash`),
           commands: () => ids.map((id) => ({ action: "row.trash.restore", trashId: id })),
         };
-      if (b.operation === "update" && b.cells && typeof b.cells === "object" && data?.rows) {
-        const fieldIds = Object.keys(b.cells as object);
-        const old = new Map(
-          data.rows
-            .filter((r) => ids.includes(r.id))
-            .map((r) => [r.id, { version: r.version, cells: Object.fromEntries(fieldIds.map((f) => [f, r.cells[f] ?? null])) }]),
-        );
+      if (b.operation === "update" && b.cells && typeof b.cells === "object") {
+        // The old values from the server: also of records this browser has
+        // not loaded (a large database, lib/row-window.ts).
+        const old = new Map((result as { previous?: { id: string; version: number; cells: Record<string, unknown> }[] } | undefined)?.previous?.map((r) => [r.id, r]));
+        if (!old.size) return null;
         return {
-          message: tr(`${rowsLabel(ids.length)} geändert`, `${rowsLabel(ids.length)} changed`),
+          message: tr(`${rowsLabel(old.size)} geändert`, `${rowsLabel(old.size)} changed`),
           commands: (now) =>
             [...old].map(([rowId, previous]) => ({
               action: "row.update",
               pageId,
               rowId,
               version: versionAfter(now, pageId, rowId, previous.version, b.cells as Record<string, unknown>),
+              // A record not loaded here whose other values changed since
+              // (lib/row-patch.ts).
+              base: b.cells,
               cells: previous.cells,
             })),
         };
@@ -206,7 +207,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
             action: "row.update",
             pageId,
             rowId,
-            version: versionAfter(now, pageId, rowId, row.version, b.cells as Record<string, unknown>),
+            version: versionAfter(now, pageId, rowId, row.version + 1, b.cells as Record<string, unknown>),
             cells: Object.fromEntries(cleared.map(([fieldId]) => [fieldId, row.cells[fieldId]])),
           },
         ],
@@ -225,7 +226,6 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
         commands: (now) => {
           const after = now.data?.page.id === pageId ? now.data.rows?.find((r) => r.id === rowId) : undefined;
           const filled = row && after ? Object.keys(after.cells).filter((key) => isEmptyValue(row.cells[key]) && !isEmptyValue(after.cells[key])) : [];
-          const emptied = (value: unknown) => (Array.isArray(value) ? [] : typeof value === "string" ? "" : typeof value === "boolean" ? false : null);
           return [
             { action: "row.snapshot.restore", pageId, rowId, snapshotId },
             ...(row && after && filled.length
@@ -235,7 +235,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
                     pageId,
                     rowId,
                     version: after.version,
-                    cells: Object.fromEntries(filled.map((key) => [key, row.cells[key] ?? emptied(after.cells[key])])),
+                    cells: Object.fromEntries(filled.map((key) => [key, row.cells[key] ?? emptyLike(after.cells[key])])),
                   },
                 ]
               : []),
@@ -283,7 +283,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
           const previous = Object.fromEntries(
             [...new Set([...changed, ...Object.keys(row.cells).filter((key) => !(key in current.cells))])].map((key) => [
               key,
-              row.cells[key] ?? null,
+              row.cells[key] ?? emptyLike(current.cells[key]),
             ]),
           );
           return Object.keys(previous).length
@@ -421,10 +421,10 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
 // values are still what this change set (an automation may have touched
 // other properties since), else the one right after the change – then a
 // later edit by someone else makes the server refuse the undo.
-function versionAfter(now: UndoState, pageId: string, rowId: string, before: number, expected: Record<string, unknown>) {
+function versionAfter(now: UndoState, pageId: string, rowId: string, after: number, expected: Record<string, unknown>) {
   const row = now.data?.page.id === pageId ? now.data.rows?.find((r) => r.id === rowId) : undefined;
   const same = row && Object.entries(expected).every(([key, value]) => JSON.stringify(row.cells[key] ?? null) === JSON.stringify(value ?? null));
-  return same ? row.version : before + 1;
+  return same ? row.version : after;
 }
 
 // A record unscheduled in a timeline or calendar (#970): its start and end
@@ -454,7 +454,7 @@ function unschedulePlan(b: Command, data: PageLike | null): UndoPlan | null {
         action: "timeline.restore",
         pageId,
         viewId,
-        rows: [{ rowId, rowVersion: versionAfter(now, pageId, rowId, row.version, cleared), start: was.start, end: was.end }],
+        rows: [{ rowId, rowVersion: versionAfter(now, pageId, rowId, row.version + 1, cleared), start: was.start, end: was.end }],
       },
     ],
   };

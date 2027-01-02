@@ -1,14 +1,14 @@
 "use client";
-import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { useId, useState } from "react";
-import { downloadBlob, download as downloadText, Modal } from "./ui";
+import { download as downloadText, Modal } from "./ui";
 import { showToast } from "./toast";
 import { flushOpenDocuments } from "@/lib/document-flush";
 import { exportName } from "@/lib/export-name";
-import { docxUrl, downloadExport, downloadPdf, epubUrl, exportText, pdfUrl, printExport, textExportUrl } from "./export-download";
-import { requestPrint } from "./print-dialog";
+import { docxUrl, downloadPdf, epubUrl, exportText, pageMarkdown, pdfUrl, prepareExport, prepareLargeExport, prepareMarkdown, printExport, textExportUrl } from "./export-download";
+import { ExportProgress, useExportRun } from "./export-run";
+import { requestPrint, type PrintRequest } from "./print-dialog";
 import { showCopyRefused } from "./copy-refused";
 import { absoluteLinks, copyExport, storeDestination, storedDestination, type ExportDestination as Destination } from "@/lib/export-clipboard";
 
@@ -34,8 +34,8 @@ export function PageExportDialog({
     [children, setChildren] = useState(false),
     [treeChildren, setTreeChildren] = useState(true),
     [history, setHistory] = useState(false),
-    [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const { busy, stage, run, cancel } = useExportRun(onClose);
   const tree = format === "pdf" || format === "pdf-file" || format === "epub";
   const textFormat = TEXT_FORMATS.has(format);
   const toClipboard = textFormat && destination === "clipboard";
@@ -45,94 +45,70 @@ export function PageExportDialog({
     storeDestination(value);
   }
   // The text of a text format, fetched (or built) after open changes are saved.
-  async function text(): Promise<{ text: string; html?: string }> {
+  async function text(signal?: AbortSignal): Promise<{ text: string; html?: string }> {
     if (format === "legacy") {
       await flushOpenDocuments();
       const result = await legacy();
       const origin = window.location.origin;
       return { text: absoluteLinks(result.text, origin), html: result.html === undefined ? undefined : absoluteLinks(result.html, origin) };
     }
-    if (format === "jira" || format === "confluence") return { text: await exportText(textExportUrl(format, page.id)) };
-    return { text: await (await markdown()).text() };
+    if (format === "jira" || format === "confluence") return { text: await exportText(textExportUrl(format, page.id), { signal }) };
+    return { text: await pageMarkdown(page.id, signal) };
   }
-  async function markdown() {
-    await flushOpenDocuments();
-    const response = await fetch("/api/markdown-export", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        pageId: page.id,
-        format: format === "zip" ? "zip" : "markdown",
-        includeSubpages: format === "zip" && children,
-        history: format === "zip" && history,
-      }),
-    });
-    if (!response.ok)
-      throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again."));
-    return response;
-  }
-  async function run() {
-    setBusy(true);
+  async function start() {
     setError("");
     // The clipboard is asked right away, while the click still counts as
     // the person's own action (Safari and the iPhone app refuse it later);
     // the text follows once the server has it.
-    if (toClipboard) {
-      try {
-        const refused = await copyExport(text(), htmlLegacy);
+    if (toClipboard)
+      return await run(async ({ signal }) => {
+        const refused = await copyExport(text(signal), htmlLegacy);
         // Not taken by the browser: the text to copy by hand, in the dialog.
         if (refused !== null) return showCopyRefused(refused);
-        showToast({ text: t("In die Zwischenablage kopiert.", "Copied to the clipboard.") });
-        onClose();
-      } catch (error) {
-        setError(error instanceof Error ? error.message : t("Kopieren fehlgeschlagen. Bitte erlaube den Zugriff auf die Zwischenablage.", "Copying failed. Please allow access to the clipboard."));
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-    try {
-      await flushOpenDocuments();
-      if (format === "legacy") {
-        const result = await legacy();
-        downloadText(result.name, result.text, result.mime);
-      } else if (format === "docx") await downloadExport(docxUrl(page.id), `${exportName(page.title)}.docx`);
-      else if (format === "epub") await downloadExport(epubUrl({ pageId: page.id, children: treeChildren }), `${exportName(page.title)}.epub`);
-      else if (format === "pdf") {
-        // The print options (#215), then the browser's print dialog.
-        const url = pdfUrl({ pageId: page.id, children: treeChildren });
-        onClose();
-        requestPrint({ kind: "book", run: (options) => printExport(url, options) });
-        return;
-      } else if (format === "pdf-file") {
-        // The print options, then the PDF file from the server (#1205).
-        const target = { pageId: page.id, children: treeChildren };
-        onClose();
-        requestPrint({ kind: treeChildren ? "book" : "page", download: true, run: (options) => downloadPdf(target, options, `${exportName(page.title)}.pdf`) });
-        return;
-      }
-      else if (format === "jira") await downloadExport(textExportUrl("jira", page.id), `${exportName(page.title)}.jira.txt`);
-      else if (format === "confluence") await downloadExport(textExportUrl("confluence", page.id), `${exportName(page.title)}.confluence.xhtml`);
-      else downloadBlob(`${exportName(page.title)}.${format === "zip" ? "zip" : "md"}`, await (await markdown()).blob());
+        return () => void showToast({ text: t("In die Zwischenablage kopiert.", "Copied to the clipboard.") });
+      });
+    const name = exportName(page.title),
+      tree = { pageId: page.id, children: treeChildren };
+    const print = (request: Pick<PrintRequest, "kind" | "download" | "run">) => {
       onClose();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again."));
-    } finally {
-      setBusy(false);
-    }
+      requestPrint(request);
+    };
+    // The print options (#215) first: then the browser's print dialog, or the
+    // PDF file from the server (#1205).
+    if (format === "pdf") return print({ kind: "book", run: (options, _template, watch) => printExport(pdfUrl(tree), options, watch) });
+    if (format === "pdf-file") return print({ kind: treeChildren ? "book" : "page", download: true, run: (options, _template, watch) => downloadPdf(tree, options, `${name}.pdf`, null, watch) });
+    await run(async (watch) => {
+      if (format === "legacy") {
+        await flushOpenDocuments();
+        const result = await legacy();
+        return () => downloadText(result.name, result.text, result.mime);
+      }
+      if (format === "docx") return await prepareExport(docxUrl(page.id), `${name}.docx`, watch);
+      if (format === "epub") return treeChildren ? await prepareLargeExport(epubUrl(tree), watch) : await prepareExport(epubUrl(tree), `${name}.epub`, watch);
+      if (format === "jira") return await prepareExport(textExportUrl("jira", page.id), `${name}.jira.txt`, watch);
+      if (format === "confluence") return await prepareExport(textExportUrl("confluence", page.id), `${name}.confluence.xhtml`, watch);
+      const zip = format === "zip";
+      return await prepareMarkdown({ pageId: page.id, format: zip ? "zip" : "markdown", includeSubpages: zip && children, history: zip && history }, page.title, watch);
+    });
   }
+  const failed = (error: unknown) =>
+    setError(
+      error instanceof Error
+        ? error.message
+        : toClipboard
+          ? t("Kopieren fehlgeschlagen. Bitte erlaube den Zugriff auf die Zwischenablage.", "Copying failed. Please allow access to the clipboard.")
+          : t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again."),
+    );
   return (
     <Modal sheet
       open
       title={t("Seite exportieren", "Export page")}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
+      onClose={onClose}
     >
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void run();
+          void start().catch(failed);
         }}
       >
         <label>
@@ -246,11 +222,15 @@ export function PageExportDialog({
             {t("Enthält alle Einträge, Eigenschaften und Eintragsdokumente, unabhängig von Ansichtfiltern. Im ZIP liegt zusätzlich eine CSV-Tabelle.", "Contains all records, properties and record documents regardless of view filters. The ZIP also contains a CSV table.")}
           </p>
         )}
-        <p className="muted">
-          {toClipboard
-            ? t("Offene Dokumentänderungen werden vor dem Kopieren gespeichert.", "Open document changes are saved before copying.")
-            : t("Offene Dokumentänderungen werden vor dem Download gespeichert.", "Open document changes are saved before the download.")}
-        </p>
+        {stage ? (
+          <ExportProgress stage={stage} />
+        ) : (
+          <p className="muted">
+            {toClipboard
+              ? t("Offene Dokumentänderungen werden vor dem Kopieren gespeichert.", "Open document changes are saved before copying.")
+              : t("Offene Dokumentänderungen werden vor dem Download gespeichert.", "Open document changes are saved before the download.")}
+          </p>
+        )}
         {error && (
           <p role="alert" className="math-validation">
             {error}
@@ -260,18 +240,15 @@ export function PageExportDialog({
           <button
             type="button"
             className="button"
-            disabled={busy}
-            onClick={onClose}
+            onClick={busy ? cancel : onClose}
           >
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={busy}>
+          <button className="button primary" disabled={busy} aria-busy={busy || undefined}>
             {busy
-              ? format === "pdf" || format === "pdf-file"
-                ? t("Druckansicht wird vorbereitet …", "Preparing the print view …")
-                : toClipboard
-                  ? t("Wird kopiert …", "Copying …")
-                  : t("Export wird erstellt …", "Creating export …")
+              ? toClipboard
+                ? t("Wird kopiert …", "Copying …")
+                : t("Export wird erstellt …", "Creating export …")
               : format === "pdf"
                 ? t("Drucken / PDF", "Print / PDF")
                 : format === "pdf-file"

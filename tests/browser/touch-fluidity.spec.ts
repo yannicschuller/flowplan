@@ -6,7 +6,8 @@ import { holdToShowHandles } from "./tree-handles";
 //   and never move – the sideways shift of #377 stays gone – compact
 //   controls shrink around their own centre; it ends on lifting the finger,
 //   on a move and on a scroll;
-// - a dragged sheet fades an unfiltered scrim, never the blurred backdrop;
+// - a dragged sheet fades an unfiltered scrim, never the whole backdrop,
+//   which is not blurred on phones;
 // - the tab bar slides away while typing and takes no taps meanwhile;
 // - without the View Transitions API the new view fades in;
 // - light haptics in the app: a sheet swiped away, a ticked task.
@@ -282,7 +283,7 @@ test("a mouse press sets no touch feedback", async ({ page }, info) => {
   await page.mouse.up();
 });
 
-test("a dragged sheet fades an unfiltered scrim, not the blurred backdrop; swiped away it ticks in the app", async ({ page }, info) => {
+test("a dragged sheet fades an unfiltered scrim, not the whole backdrop; swiped away it ticks in the app", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Sheets are a phone matter.");
   await withApp(page);
   await signIn(page);
@@ -292,8 +293,8 @@ test("a dragged sheet fades an unfiltered scrim, not the blurred backdrop; swipe
   await expect.poll(() => sheet.evaluate((el) => el.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
   const overlay = page.locator(".modal-overlay");
   await expect.poll(() => overlay.evaluate((el: HTMLElement) => getComputedStyle(el).opacity)).toBe("1");
-  expect(await overlay.evaluate((el: HTMLElement) => getComputedStyle(el).backdropFilter)).toContain("blur");
-  // Every opacity the blurred layer had during the drag.
+  expect(await overlay.evaluate((el: HTMLElement) => getComputedStyle(el).backdropFilter)).toBe("none");
+  // Every opacity the backdrop had during the drag.
   await overlay.evaluate((el: HTMLElement) => {
     const w = window as unknown as { __overlay: string[] };
     w.__overlay = [];
@@ -314,7 +315,7 @@ test("a dragged sheet fades an unfiltered scrim, not the blurred backdrop; swipe
   }));
   expect(during.scrim).toBe(true);
   expect(during.opacity).toBe("1");
-  expect(during.blur).toContain("blur");
+  expect(during.blur).toBe("none");
   expect(during.tint).toBeLessThan(1);
   expect(during.tint).toBeGreaterThan(0);
   const opacities = await page.evaluate(() => (window as unknown as { __overlay: string[] }).__overlay);

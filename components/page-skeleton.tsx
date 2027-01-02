@@ -10,32 +10,33 @@
 // margins and breakpoints come from one place and the content replaces the
 // placeholder where it stands – on phones too. Only the bars themselves are
 // styled here (app/page-loading.css). Screen readers hear once that the
-// page loads (role="status"); the shapes are hidden from them.
+// page loads (role="status"); the shapes are hidden from them. Title and icon
+// that the page tree knows stand there as they will on the page, so the page
+// only fills in below its name.
 import { CalendarCheck, CheckSquare } from "@phosphor-icons/react";
 import { pageContentClass } from "./page-chrome";
 import { useT } from "./i18n";
 import { ListSkeleton, SettingsSkeleton, ViewShapeBody, type ViewShape } from "./skeleton";
+import { usePlaceholderFollows } from "@/lib/placeholder-chain";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
 import { showsFormattingToolbar } from "@/lib/toolbar-pref";
 import { useFormattingToolbar } from "@/lib/toolbar-pref-client";
-import { pageSkeletonVariant, skeletonBlockRoom, type PageSkeletonVariant } from "@/lib/page-skeleton";
-import type { PageKind } from "@/lib/types";
+import { knownPageHead, pageSkeletonVariant, skeletonBlockRoom, type KnownPageHead, type PageSkeletonVariant } from "@/lib/page-skeleton";
+import type { Page, PageKind } from "@/lib/types";
+import { PageIcon } from "./ui";
 
 type Variant = PageSkeletonVariant;
 
 // The page's head: icon, title, "+ Tag + Eigenschaft" (only where they can
 // be added – a read-only page has no such row).
-function HeadShape({ properties }: { properties: boolean }) {
+function HeadShape({ properties, known, cover }: { properties: boolean; known: KnownPageHead; cover: boolean }) {
   const iconPlace = usePageIconPref();
   return (
     <>
+      {cover && <span className="sk sk-page-cover" aria-hidden="true" />}
       <div className={`sk-head${iconPlace === "inline" ? " icon-inline" : ""}`} aria-hidden="true">
-        <span className="sk-icon-box">
-          <span className="sk sk-page-icon" />
-        </span>
-        <div className="sk-title-box">
-          <span className="sk sk-text sk-page-title" />
-        </div>
+        <span className={`sk-icon-box${known?.chosen ? " sk-chosen-icon" : ""}`}>{known ? <PageIcon name={known.icon} size={known.size} /> : <span className="sk sk-page-icon" />}</span>
+        <div className="sk-title-box">{known ? known.title : <span className="sk sk-text sk-page-title" />}</div>
       </div>
       {properties && (
         <div className="sk-page-properties" aria-hidden="true">
@@ -116,7 +117,7 @@ function DatabaseBodyShape({ view }: { view?: ViewShape }) {
 // The board: its canvas and the tool rail at the left edge (at the bottom
 // on phones), no text. With `label` it stands alone (the board's code
 // loads below a head that is there) and says what loads.
-function BoardShape({ label }: { label?: string }) {
+function BoardShape({ label, follows }: { label?: string; follows?: true }) {
   const rail = (
     <div className="sk-board-rail" aria-hidden="true">
       {Array.from({ length: 9 }, (_, i) => (
@@ -131,7 +132,7 @@ function BoardShape({ label }: { label?: string }) {
       </div>
     );
   return (
-    <div className="sk-board-canvas page-skeleton" data-skeleton="whiteboard" role="status" aria-live="polite" aria-busy="true">
+    <div className="sk-board-canvas page-skeleton" data-skeleton="whiteboard" data-follows={follows} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
       {rail}
     </div>
@@ -139,11 +140,22 @@ function BoardShape({ label }: { label?: string }) {
 }
 
 // The whiteboard's title card over the board's top left.
-function BoardTitleCardShape() {
+function BoardTitleCardShape({ known }: { known: KnownPageHead }) {
   return (
     <div className="sk-board-card" aria-hidden="true">
-      <span className="sk sk-board-card-icon" />
-      <span className="sk sk-board-card-title" />
+      {known ? (
+        <>
+          <span className="sk-board-card-mark">
+            <PageIcon name={known.icon} size={20} />
+          </span>
+          <span className="sk-board-card-name">{known.title}</span>
+        </>
+      ) : (
+        <>
+          <span className="sk sk-board-card-icon" />
+          <span className="sk sk-board-card-title" />
+        </>
+      )}
     </div>
   );
 }
@@ -173,7 +185,7 @@ function useLabel(variant: Variant) {
 }
 
 type PageLoadingProps = {
-  page?: { kind?: PageKind | string; font?: string; locked?: number } | null;
+  page?: Partial<Pick<Page, "kind" | "font" | "locked" | "title" | "icon" | "icon_size" | "cover" | "journal_date">> | null;
   variant?: Variant;
   fullWidth?: boolean;
   editable?: boolean;
@@ -196,11 +208,13 @@ export function pageLoadingLayoutClass(variant: Variant) {
 
 /** A page that opens, inside its .page-layout (pageLoadingLayoutClass):
  *  the page's column with the shape of its kind. `page`: what the page tree
- *  knows of it (kind, font, lock) – unknown: a document. */
+ *  knows of it (kind, font, lock, title and icon) – unknown: a document. */
 export function PageLoadingContent({ page, variant: given, fullWidth = false, editable = true, toolbar, view, marker = true }: PageLoadingProps) {
   const variant = given ?? pageSkeletonVariant(page?.kind);
   const label = useLabel(variant);
+  const follows = usePlaceholderFollows(!marker);
   const board = variant === "whiteboard";
+  const known = knownPageHead(page);
   // Locked pages show no handles, no toolbar and no "+ Tag".
   const writable = editable && !page?.locked;
   const kind = variant === "database" ? "database" : board ? "whiteboard" : (page?.kind ?? "document");
@@ -209,16 +223,17 @@ export function PageLoadingContent({ page, variant: given, fullWidth = false, ed
     { fullWidth, blockRoom: skeletonBlockRoom({ kind: variant, locked: page?.locked }, editable), extra: `${marker ? "page-skeleton" : "route-skeleton"}${board ? " board-full" : ""}` },
   );
   return (
-    <div className={className} data-skeleton={variant} role="status" aria-live="polite" aria-busy="true">
+    <div className={className} data-skeleton={variant} data-follows={follows} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
       {board ? (
         <>
           <BoardShape />
-          <BoardTitleCardShape />
+          <BoardTitleCardShape known={known} />
         </>
       ) : (
         <>
-          <HeadShape properties={writable} />
+          {/* A database's compact head, which the tree does not know, has no cover. */}
+          <HeadShape properties={writable} known={known} cover={!!page?.cover && variant !== "database"} />
           <BodyShape variant={variant} view={view} editable={writable} toolbar={toolbar} />
         </>
       )}
@@ -242,6 +257,7 @@ export function PageLoading(props: PageLoadingProps) {
  *  a whiteboard's canvas is the board's own box). */
 export function PageBodyLoading({ variant, view, editable = true }: { variant: Variant; view?: ViewShape; editable?: boolean }) {
   const t = useT();
+  const follows = usePlaceholderFollows();
   const label =
     variant === "whiteboard"
       ? t("Whiteboard wird geöffnet …", "Opening whiteboard …")
@@ -250,9 +266,9 @@ export function PageBodyLoading({ variant, view, editable = true }: { variant: V
         : variant === "document"
           ? t("Dokument wird geöffnet …", "Opening document …")
           : t("Wird geladen …", "Loading …");
-  if (variant === "whiteboard") return <BoardShape label={label} />;
+  if (variant === "whiteboard") return <BoardShape label={label} follows={follows} />;
   return (
-    <div className="page-skeleton page-body-skeleton" data-skeleton={variant} role="status" aria-live="polite" aria-busy="true">
+    <div className="page-skeleton page-body-skeleton" data-skeleton={variant} data-follows={follows} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
       <BodyShape variant={variant} view={view} editable={editable} />
     </div>
@@ -263,8 +279,9 @@ export function PageBodyLoading({ variant, view, editable = true }: { variant: V
  *  a section's head and cards (`home`: the start page's head and tiles). */
 export function SettingsScreenLoading({ home = false, marker = true }: { home?: boolean; marker?: boolean }) {
   const t = useT();
+  const follows = usePlaceholderFollows(!marker);
   return (
-    <div className={`utility-content settings-shell settings-page sv ${marker ? "page-skeleton" : "route-skeleton"}`} data-skeleton="settings" data-area="settings" role="status" aria-live="polite" aria-busy="true">
+    <div className={`utility-content settings-shell settings-page sv ${marker ? "page-skeleton" : "route-skeleton"}`} data-skeleton="settings" data-follows={follows} data-area="settings" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{t("Wird geladen …", "Loading …")}</span>
       <div className="sv-layout" data-home={home ? "true" : "false"} aria-hidden="true">
         <div className="sk-settings-side">
@@ -387,8 +404,9 @@ export function MyTasksLoading() {
  *  first paint knows which: the utility screens' column, a heading, rows. */
 export function UtilityListLoading({ marker = true }: { marker?: boolean }) {
   const t = useT();
+  const follows = usePlaceholderFollows(!marker);
   return (
-    <div className={`utility-content ${marker ? "page-skeleton" : "route-skeleton"}`} data-skeleton="list" role="status" aria-live="polite" aria-busy="true">
+    <div className={`utility-content ${marker ? "page-skeleton" : "route-skeleton"}`} data-skeleton="list" data-follows={follows} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{t("Wird geladen …", "Loading …")}</span>
       <div className="sk-utility-head" aria-hidden="true">
         <span className="sk sk-text sk-utility-title" />

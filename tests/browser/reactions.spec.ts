@@ -68,8 +68,8 @@ test("react to a comment and to a paragraph", async ({ page }, info) => {
     await expect(menu).toHaveCount(0);
   }
 
-  // The comment.
-  await page.getByRole("button", { name: "Kommentare" }).first().click();
+  // The comment. (The whole name: a page of another spec may begin with it.)
+  await page.getByRole("button", { name: /^Kommentare(, \d+)?$/ }).first().click();
   const comment = page.locator(".comment", { hasText: "Sieht gut aus" });
   await comment.getByRole("button", { name: "Reaktion hinzufügen" }).click();
   await comment.getByRole("button", { name: "Mit 👍 reagieren" }).click();

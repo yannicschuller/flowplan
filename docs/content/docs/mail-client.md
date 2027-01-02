@@ -20,13 +20,13 @@ Mail ist außerdem der Baustein **E-Mail**: Admins schalten ihn unter **Einstell
 
 Öffne den Tab **Mail** in der Seitenleiste (oder **Mail öffnen** in der Suche). Beim ersten Mal führt Flowplan durch **Mail einrichten**:
 
-1. Wähle eine **Mail-Passphrase** – mindestens 10 Zeichen, nicht dein Anmeldepasswort. Ein Satz aus mehreren Wörtern ist gut zu merken und stark.
+1. Wähle eine **Mail-Passphrase** – mindestens 10 Zeichen, nicht dein Anmeldepasswort; gut ist ein Satz aus mehreren Wörtern.
 2. Flowplan zeigt einmal deinen **Wiederherstellungsschlüssel**. Kopiere ihn oder lade ihn herunter und bewahre ihn sicher auf, dann bestätige.
 3. Mit **Konto hinzufügen** verbindest du dein erstes Postfach.
 
-Nach dem Neuladen und nach einer Weile ohne Aktivität ist Mail **gesperrt**: Die Schlüssel sind dann aus dem Speicher des Browsers verschwunden. Entsperre mit der Passphrase, einem Passkey oder – bei vergessener Passphrase – mit dem Wiederherstellungsschlüssel und einer neuen Passphrase. Nach wie vielen Minuten Mail sich sperrt, stellst du in den **Mail-Einstellungen** (Zahnrad) ein, Standard sind 30 Minuten. Dort änderst du auch die Passphrase, erzeugst einen neuen Wiederherstellungsschlüssel, fügst einen **Passkey zum Entsperren** hinzu oder löschst den Tresor.
+Nach dem Neuladen und nach 30 Minuten ohne Aktivität ist Mail **gesperrt**: Die Schlüssel sind dann aus dem Speicher des Browsers verschwunden. Entsperre mit der Passphrase, einem Passkey oder – bei vergessener Passphrase – mit dem Wiederherstellungsschlüssel und einer neuen Passphrase. In den **Mail-Einstellungen** (Zahnrad) änderst du diese Zeit und die Passphrase, erzeugst einen neuen Wiederherstellungsschlüssel, fügst einen **Passkey zum Entsperren** hinzu oder löschst den Tresor.
 
-**Schneller entsperren mit Touch ID, Face ID oder Windows Hello:** Hat dein Gerät eine eingebaute Anmeldung per Fingerabdruck oder Gesicht, fragt Flowplan nach dem Entsperren mit der Passphrase einmal **Nächstes Mal mit … entsperren?**. **Einrichten** legt auf diesem Gerät einen Passkey an, der den Tresor öffnet; danach erscheint auf dem Sperrbildschirm **Mit Passkey entsperren**. **Später** fragt beim nächsten Entsperren wieder, **Nicht mehr fragen** merkt sich das Gerät für dich. Solange kein Passkey eingerichtet ist, führt eine Zeile auf dem Sperrbildschirm zur Einstellung. Der Passkey braucht die PRF-Erweiterung von WebAuthn (die meisten aktuellen Browser können sie); kann er sie nicht, sagt Flowplan das, und die Passphrase bleibt der Weg.
+**Schneller entsperren mit Touch ID, Face ID oder Windows Hello:** Hat dein Gerät eine eingebaute Anmeldung per Fingerabdruck oder Gesicht, fragt Flowplan nach dem Entsperren mit der Passphrase einmal **Nächstes Mal mit … entsperren?**. **Einrichten** legt auf diesem Gerät einen Passkey an, der den Tresor öffnet; danach erscheint auf dem Sperrbildschirm **Mit Passkey entsperren**. **Später** fragt beim nächsten Entsperren wieder, **Nicht mehr fragen** merkt sich das Gerät für dich. Solange kein Passkey eingerichtet ist, führt eine Zeile auf dem Sperrbildschirm zur Einstellung. Der Passkey braucht die PRF-Erweiterung von WebAuthn (die meisten aktuellen Browser können sie); fehlt sie, sagt Flowplan das, und es bleibt die Passphrase.
 
 In der App für iPhone, iPad und Android, deren Fenster keine Passkeys anbietet, öffnen **Face ID**, **Touch ID** oder der **Fingerabdruck** den Tresor: beim Entsperren mit der Passphrase **In dieser App künftig mit Face ID entsperren** ankreuzen oder in den Mail-Einstellungen **In dieser App mit Face ID entsperren** wählen. Die App bewahrt einen zufälligen Schlüssel hinter der Biometrie des Geräts auf, der den Tresorschlüssel öffnet – der Server sieht ihn nie. Die Mail-Einstellungen listen die Apps; **Entfernen** nimmt einer App den Zugang. Genauso arbeitet die Desktop-App ab 1.6.0 auf einem Mac mit **Touch ID**, denn Passkeys können den Tresor dort nicht öffnen.
 
@@ -36,7 +36,7 @@ Gib deine Mailadresse ein: Flowplan sucht die Servereinstellungen in deinem Brow
 
 Viele Anbieter verlangen für Mailprogramme ein **App-Passwort**, das du in den Sicherheitseinstellungen deines Mailkontos erstellst ([Bekannte Anbieter](/mail-privacy#bekannte-anbieter)). **Mit Microsoft anmelden** öffnet ein Fenster von Microsoft; Flowplan bekommt nur das Anmelde-Token, nicht dein Passwort.
 
-**Verbindung testen und speichern** meldet sich zur Probe bei IMAP und SMTP an und legt das Konto erst danach in deinen Tresor. Du kannst mehrere Konten verbinden; **Alle Posteingänge** zeigt dann ihre Posteingänge zusammen. Über **…** neben einem Konto bearbeitest du es (eigener Name, Signatur, Passwort) oder entfernst es – die Mails beim Anbieter bleiben.
+**Verbindung testen und speichern** meldet sich zur Probe bei IMAP und SMTP an und legt das Konto erst danach in deinen Tresor. Bei mehreren Konten zeigt **Alle Posteingänge** ihre Posteingänge zusammen. Über **…** neben einem Konto bearbeitest du es (eigener Name, Signatur, Passwort) oder entfernst es – die Mails beim Anbieter bleiben.
 
 ### Konten einklappen {since=0.17.1}
 
@@ -79,9 +79,9 @@ Geöffnet sind gelesene ältere Mails auf eine Zeile zugeklappt; ein Klick öffn
 
 **Verfassen** öffnet ein Fenster (auf dem Handy den ganzen Bildschirm). Bei **An**, **Cc** und **Bcc** schlägt Flowplan Personen deines Arbeitsbereichs und Adressen vor, an die du schon geschrieben hast. Anhänge ziehst du hinein oder wählst sie aus, zusammen bis 20 MB. Deine Signatur steht schon darin. Während du schreibst, speichert Flowplan den Entwurf im Ordner **Entwürfe** deines Kontos.
 
-Einen gespeicherten Entwurf schreibst du weiter, indem du ihn in **Entwürfe** anklickst: Er öffnet sich im Fenster zum Schreiben, mit Empfängern (auch Bcc), Betreff, Text und Anhängen. Ist er schon im Lesebereich offen, nimmst du **Bearbeiten** oder `Enter`. Beim nächsten Speichern ersetzt Flowplan den alten Entwurf, nach dem Senden ist er weg. Entwürfe aus anderen Mailprogrammen mit HTML übernimmt Flowplan als Text.
+Ein Klick auf einen Entwurf in **Entwürfe** öffnet ihn wieder im Fenster zum Schreiben, mit Empfängern (auch Bcc), Betreff, Text und Anhängen. Ist er schon im Lesebereich offen, nimmst du **Bearbeiten** oder `Enter`. Beim nächsten Speichern ersetzt Flowplan den alten Entwurf, nach dem Senden ist er weg. Entwürfe aus anderen Mailprogrammen mit HTML übernimmt Flowplan als Text.
 
-Nach **Senden** (`Strg`/`⌘` + `Enter`) wartet die Mail einige Sekunden – Standard 5 – und lässt sich mit **Rückgängig** zurückholen. Dann geht sie über SMTP hinaus, und eine Kopie landet in **Gesendet** (bei Gmail und Microsoft legt der Anbieter sie selbst ab). Die Wartezeit stellst du unter **Senden rückgängig machen** ein.
+Nach **Senden** (`Strg`/`⌘` + `Enter`) wartet die Mail einige Sekunden (Standard 5, einstellbar unter **Senden rückgängig machen**) und lässt sich mit **Rückgängig** zurückholen. Dann geht sie über SMTP hinaus, und eine Kopie landet in **Gesendet** (bei Gmail und Microsoft legt der Anbieter sie selbst ab).
 
 ### Von einem Alias senden {since=0.17.0}
 
@@ -106,7 +106,7 @@ Die **Signatur** legst du je Konto unter **Konto bearbeiten** fest, als Text ode
 
 ## Suchen {since=0.16.0}
 
-Das Suchfeld über der Liste durchsucht den Ordner: sofort die Mails, die schon auf dem Gerät liegen, danach der Mailserver selbst. **In allen Ordnern suchen** nimmt jeden Ordner dazu. Die Suche läuft ohne Umweg über Flowplan.
+Das Suchfeld über der Liste durchsucht den Ordner: sofort die Mails auf dem Gerät, danach der Mailserver selbst. **In allen Ordnern suchen** nimmt jeden Ordner dazu. Die Suche läuft ohne Umweg über Flowplan.
 
 ## Mails in Flowplan verwenden {since=0.16.0}
 
@@ -117,7 +117,7 @@ Im Menü **…** einer Mail unter **In Flowplan übernehmen** {since=0.18.0}:
 - **Als Eintrag …** macht daraus einen Eintrag einer Datenbank deiner Wahl.
 - **In Seite einfügen …** fügt eine Mail-Karte in ein Dokument ein (siehe unten).
 
-Was du so in Flowplan speicherst, ist eine **normale Seite oder Aufgabe**: Sie liegt unverschlüsselt auf dem Server und ist für alle sichtbar, die Zugriff auf den Ort haben. Der Dialog sagt das jedes Mal.
+Was du so speicherst, ist eine **normale Seite oder Aufgabe**: unverschlüsselt auf dem Server und sichtbar für alle mit Zugriff auf den Ort. Der Dialog sagt das jedes Mal.
 
 Am Eintrag eines Kontakts siehst du die Mails mit ihm und hängst einzelne an ([CRM mit Flowplan](/crm#mails-am-eintrag)).
 
@@ -129,23 +129,23 @@ Was die Karte zeigt, wird wie normaler Seiteninhalt gespeichert und ist für all
 
 ## Postfächer teilen {since=0.16.0}
 
-Ein Konto, das du verbunden hast, teilst du mit einzelnen Personen oder einem ganzen Arbeitsbereich: **…** neben dem Konto → **Teilen …**. Alle mit Zugriff lesen die Mails, senden als diese Adresse, verschieben und markieren Mails. Ändern, weiter teilen und löschen darf nur, wer es geteilt hat.
+Ein verbundenes Konto teilst du mit einzelnen Personen oder einem ganzen Arbeitsbereich: **…** neben dem Konto → **Teilen …**. Alle mit Zugriff lesen die Mails, senden als diese Adresse, verschieben und markieren Mails. Ändern, weiter teilen und löschen darf nur, wer es geteilt hat.
 
-Geteilte Postfächer stehen im Tab **Mail** unter **Geteilte Postfächer**, mit „Geteilt von …“ oder „Geteilt mit …“; **Alle Posteingänge** zeigt sie mit. Gesendet wird als die Adresse des Postfachs, wer gesendet hat, speichert Flowplan nicht.
+Geteilte Postfächer stehen im Tab **Mail** unter **Geteilte Postfächer**, mit „Geteilt von …“ oder „Geteilt mit …“; **Alle Posteingänge** zeigt sie mit. Wer gesendet hat, speichert Flowplan nicht.
 
-Auch geteilt sieht der Server die Zugangsdaten nie: Dein Browser verschlüsselt das Konto mit einem eigenen Schlüssel des Postfachs und verschließt diesen für den Mail-Tresor jeder Person einzeln. Wer noch keinen Mail-Tresor hat, bekommt den Zugang, sobald die Person Mail eingerichtet hat und jemand mit Zugriff Mail öffnet. Gäste nie.
+Auch geteilt sieht der Server die Zugangsdaten nie: Dein Browser verschlüsselt das Konto mit einem eigenen Schlüssel des Postfachs und verschließt diesen für den Mail-Tresor jeder Person einzeln. Wer noch keinen Mail-Tresor hat, bekommt den Zugang nach dem Einrichten, sobald jemand mit Zugriff Mail öffnet. Gäste nie.
 
 **Freigabe verwalten …** entfernt Personen. Das Postfach bekommt dann sofort einen neuen Schlüssel. Wer es hatte, kann das Passwort aber schon kennen: Ändere es beim Anbieter und trage es unter **Konto bearbeiten** neu ein (bei **Mit Microsoft anmelden**: neu anmelden und alte Sitzungen beenden). **Teilen beenden** legt das Konto zurück in deinen Tresor; Mitglieder können ein Postfach **verlassen**.
 
 Zuweisen, Status und interne Notizen: [Team-Postfach](/crm#team-postfach).
 
-Admins schalten das Teilen unter **Mail** mit **Postfächer teilen erlauben** ab (Standard: an). Dann wird nichts Neues geteilt; bestehende geteilte Postfächer bleiben, bis ihre Eigentümer das Teilen beenden.
+Admins schalten das Teilen unter **Mail** mit **Postfächer teilen erlauben** ab (Standard: an). Bestehende geteilte Postfächer bleiben dann, bis ihre Eigentümer das Teilen beenden.
 
 ## Benachrichtigungen {since=0.16.0}
 
 Schalte in den Mail-Einstellungen **Neue Mails melden** ein, und erlaube dem Browser Benachrichtigungen. Solange Flowplan offen und Mail entsperrt ist, meldet der Browser neue Mails mit Absender und Betreff – zusammengestellt im Browser, nichts davon geht an den Server. Mit **Nicht stören** im Chat bleiben die Meldungen aus.
 
-In der [Desktop-App](/desktop-app) (ab 1.6.0) meldet Flowplan neue Mails auch, wenn das Fenster geschlossen oder Mail gesperrt ist: Schalte dafür je Konto in den Mail-Einstellungen **Neue Mails auch melden, wenn Flowplan geschlossen ist (nur auf diesem Mac/PC)** ein. Die Seite gibt dann die Anmeldung dieses einen Kontos (IMAP-Server, Benutzername und Passwort, bei Microsoft das Anmeldetoken) direkt an die App auf diesem Computer, nie an den Server. Die App bewahrt sie verschlüsselt im Schlüsselspeicher des Systems auf und verbindet sich selbst mit dem Mailserver. Solange sie läuft, auch nur in der Menüleiste oder im Infobereich, meldet sie neue Mails mit Absender und Betreff; ein Klick öffnet die Mail, und das App-Symbol zählt die ungelesenen dieser Posteingänge mit. Den Inhalt einer Mail lädt sie nie.
+In der [Desktop-App](/desktop-app) (ab 1.6.0) meldet Flowplan neue Mails auch, wenn das Fenster geschlossen oder Mail gesperrt ist: Schalte dafür je Konto in den Mail-Einstellungen **Neue Mails auch melden, wenn Flowplan geschlossen ist (nur auf diesem Mac/PC)** ein. Die Seite gibt dann die Anmeldung dieses Kontos (IMAP-Server, Benutzername und Passwort, bei Microsoft das Anmeldetoken) direkt an die App auf diesem Computer, nie an den Server. Die App bewahrt sie verschlüsselt im Schlüsselspeicher des Systems auf und verbindet sich selbst mit dem Mailserver. Solange sie läuft, auch nur in der Menüleiste oder im Infobereich, meldet sie neue Mails mit Absender und Betreff; ein Klick öffnet die Mail, und das App-Symbol zählt die ungelesenen dieser Posteingänge mit. Den Inhalt einer Mail lädt sie nie.
 
 Still bleibt sie bei **Nicht stören** im Chat, in der App oder im Fokus des Systems, und solange Flowplan offen und Mail entsperrt ist. Beim Ausschalten, **Abmelden**, **Tresor löschen** und wenn du das Profil in der App entfernst, löscht die App die gespeicherte Anmeldung. Ohne Schlüsselspeicher (etwa Linux ohne Secret Service) lässt sie sich nicht einschalten.
 
@@ -161,7 +161,7 @@ Mail braucht eine Verbindung zum Flowplan-Server. Listen und geöffnete Mails bl
 
 ## Grenzen {since=0.16.0}
 
-- Der Mailserver muss **TLS 1.3** können; ältere Server, die nur TLS 1.2 sprechen, lassen sich nicht verbinden.
+- Der Mailserver muss **TLS 1.3** können; Server mit nur TLS 1.2 lassen sich nicht verbinden.
 - IMAP nur über Port **993** (TLS), SMTP über **465** (TLS) oder **587** (STARTTLS). Nie unverschlüsselt.
 - Mails schreibst du als reinen Text; HTML-Mails liest du, beantwortest sie aber als Text.
 - Mail funktioniert nur, solange Flowplan offen ist. Nur die Apps können neue Mails auch bei geschlossenem Flowplan melden (siehe [Benachrichtigungen](#benachrichtigungen)).

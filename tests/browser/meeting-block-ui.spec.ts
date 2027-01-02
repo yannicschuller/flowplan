@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { expectButtonsFree } from "./dialog-buttons";
+import { holdRequests } from "./held-upload";
 
 // The meeting block's interface (#229, #228, #199 comment): anchored menus
 // that float above the content, a calm state after processing, the pickers
@@ -155,6 +156,19 @@ test("a failed meeting shows the error with its one action and the admin detail"
   await expect(block.locator(".button.primary")).toHaveCount(1);
   await expect(block.locator(".button.primary")).toHaveText("Erneut verarbeiten");
   await expect(block.locator(".meeting-error-detail")).toHaveText("Details für Admins: RangeError: Invalid array length");
+});
+
+test("while it is transcribed the line says on how much audio and for how long, and the share of a recording sent in parts", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "One run covers it.");
+  const progress = { share: null as number | null, elapsedMs: 20_000, audioMs: 62 * 60_000 };
+  const { block } = await openMeeting(page, { status: { status: "transcribing", durationMs: 62 * 60_000, sessions: [{ n: 1, offsetMs: 0, durationMs: 62 * 60_000, state: "uploaded", by: "someone", byName: "Ada" }], progress } });
+  const line = block.locator(".meeting-record-state");
+  await expect(line).toHaveText("Wird transkribiert …");
+  // The status is asked for every few seconds.
+  progress.elapsedMs = 4.5 * 60_000;
+  await expect(line).toHaveText("Aufnahme von 62 Min. wird transkribiert, seit 4 Min.");
+  progress.share = 0.4;
+  await expect(line).toHaveText("Wird transkribiert … 40 %");
 });
 
 test("attendees: search, keyboard, a guest from the typed text", async ({ page }, testInfo) => {
@@ -497,4 +511,26 @@ test("asking the meeting shows that it reads, and never the last answer below a 
   await expect.poll(() => asked).toBe(2);
   release();
   await expect(answer).toHaveText("Herr Mayr.");
+});
+
+test("a recording on its way shows its share and can be given up", async ({ page }) => {
+  const { block } = await openMeeting(page, { status: { status: "new", sessions: [], durationMs: 0, summarizedAt: null } });
+  await page.route("**/api/meetings/*/start", (route) => route.fulfill({ json: { session: 1 } }));
+  const given: unknown[] = [];
+  await page.route("**/api/meetings/*/cancel", (route) => {
+    given.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+  const pieces = await holdRequests(page, "**/api/meetings/*/chunk?*");
+  await block.locator('input[type="file"]').first().setInputFiles({ name: "termin.m4a", mimeType: "audio/mp4", buffer: Buffer.alloc(100_000) });
+  const bar = block.getByRole("progressbar", { name: "Aufnahme hochladen" });
+  // (The browser first tries to read how long the recording is.)
+  await expect(bar).toBeVisible({ timeout: 20_000 });
+  await pieces.arrived(1);
+  await block.locator(".meeting-record-state").getByRole("button", { name: "Abbrechen" }).click();
+  await expect(bar).toHaveCount(0);
+  await pieces.ended(1);
+  // The server forgets the session; the block is as it was before.
+  await expect.poll(() => given).toEqual([{ session: 1 }]);
+  await expect(block.getByRole("button", { name: "Aufnahme starten" }).first()).toBeVisible();
 });

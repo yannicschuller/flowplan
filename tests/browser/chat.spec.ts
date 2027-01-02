@@ -129,7 +129,8 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
 
     // A file from Ben's device goes into the conversation; Olga sees it live.
     await b.page.locator(".chat-composer input[type=file]").first().setInputFiles({ name: "notiz.txt", mimeType: "text/plain", buffer: Buffer.from("Hallo Olga") });
-    await expect(b.page.locator(".chat-composer-files")).toContainText("notiz.txt", { timeout: 30_000 });
+    // Uploaded, not only on its way (its chip then says "… abbrechen").
+    await expect(b.page.locator(".chat-composer-files").getByRole("button", { name: "notiz.txt entfernen" })).toBeVisible({ timeout: 30_000 });
     const bDm = b.page.getByRole("textbox", { name: "Nachricht an Olga Ost" });
     await bDm.fill("Die Notiz");
     await bDm.press("Enter");

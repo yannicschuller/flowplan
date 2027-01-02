@@ -4,6 +4,7 @@
 // dialog with the first record.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { leaveTo } from "@/lib/history-nav";
+import { holdsOver, mayLeaveOver } from "@/lib/leave-guard";
 import { pageLocationHash } from "@/lib/page-location";
 import { onRelatedEntry, pushRelatedEntry } from "@/lib/related-record";
 
@@ -22,7 +23,11 @@ export function useRelatedRecord() {
     // Back (or forward) away from the overlay's entry closes it; a link
     // inside the record (backlinks, mentions) leads elsewhere and closes it.
     const pop = () => {
-      if (!onRelatedEntry(history, target.token)) setTarget(null);
+      if (onRelatedEntry(history, target.token)) return;
+      if (!holdsOver()) return setTarget(null);
+      // A file is still on its way into it. Gone back already: staying makes
+      // its entry anew.
+      void mayLeaveOver().then((leave) => (leave ? setTarget(null) : pushRelatedEntry(history, target.token)));
     };
     const leave = () => setTarget(null);
     window.addEventListener("popstate", pop);
@@ -54,6 +59,7 @@ export function useRelatedRecord() {
   const openInDatabase = useCallback((full?: boolean) => {
     const open = current.current;
     if (!open) return;
+    if (holdsOver()) return void mayLeaveOver().then((leave) => leave && openInDatabase(full));
     setTarget(null);
     // In place of the overlay's entry: Back from the database returns to
     // the view the record was opened from.

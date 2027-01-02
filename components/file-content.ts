@@ -27,8 +27,9 @@ const ATTRIBUTES = ["src", "href", "poster"] as const;
 const SELECTOR = 'img[src*="/api/files/"],video[src*="/api/files/"],video[poster*="/api/files/"],audio[src*="/api/files/"],source[src*="/api/files/"],iframe[src*="/api/files/"],image[href*="/api/files/"]';
 
 // The address with the file's mark; unchanged for files that did not
-// change while this page was open, and for earlier versions.
-function markedAddress(address: string): string {
+// change while this page was open, and for earlier versions. For pictures
+// loaded apart from the document, which get no mark by themselves.
+export function markedAddress(address: string): string {
   const id = idIn(address);
   const mark = id && marks.get(id);
   if (!mark || address.includes("fileVersion=")) return address;

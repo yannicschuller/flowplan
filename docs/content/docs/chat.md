@@ -12,14 +12,14 @@ Kanäle in Bereichen, Direktnachrichten und Threads – mit den Rechten des Bere
 
 Der Chat ist ein optionaler Baustein und in jedem Arbeitsbereich zunächst aus. Eigentümer schalten ihn unter **Einstellungen → Arbeitsbereich → Funktionen** ein. Danach erscheint in der Seitenleiste **Chat** – mit [Tabs](/pages-and-spaces#tabs-in-der-seitenleiste) als Tab mit Filter und **Ungelesene zuerst** {since=0.14.3}.
 
-- Den Chat sehen nur Mitglieder des Arbeitsbereichs. Gäste, Personen mit einem Freigabelink und Seitengäste haben keinen Chat.
-- Administratoren legen unter **Einstellungen → Instanz → Funktionen** fest, ob neue Arbeitsbereiche den Chat gleich eingeschaltet haben, und schalten ihn mit **Jetzt einschalten** in allen bestehenden Arbeitsbereichen ein. Eigentümer können ihn danach wieder ausschalten.
+- Den Chat sehen nur Mitglieder des Arbeitsbereichs, nicht Gäste, Personen mit einem Freigabelink oder Seitengäste.
+- Administratoren legen unter **Einstellungen → Instanz → Funktionen** fest, ob neue Arbeitsbereiche den Chat gleich eingeschaltet haben, und schalten ihn mit **Jetzt einschalten** in allen bestehenden Arbeitsbereichen ein. Eigentümer können ihn wieder ausschalten.
 
 ## Kanäle {since=0.14.0}
 
 Jeder Bereich hat seinen Kanal **Allgemein**. Wer den Bereich bearbeiten darf, legt weitere Kanäle an: in der Seitenleiste über **+ → Neuer Kanal** oder auf der Übersicht **Chat**.
 
-- **Öffentliche Kanäle** liest jede Person, die den Bereich lesen darf. Schreiben darf, wer kommentieren darf – in Flowplan sind das alle, die den Bereich lesen.
+- **Öffentliche Kanäle** liest jede Person, die den Bereich lesen darf; schreiben darf, wer kommentieren darf – in Flowplan alle, die ihn lesen.
 - **Private Kanäle** sehen nur ihre Mitglieder. Mitglieder fügen weitere Personen hinzu, die den Bereich lesen dürfen; wer den Bereich bearbeiten darf, entfernt Personen. Jede Person kann einen privaten Kanal verlassen.
 - Das Zahnrad im Kopf des Kanals öffnet seine [Einstellungen](#kanaleinstellungen). Löschen – mit allen Nachrichten – darf, wer den Bereich verwaltet. **Allgemein** lässt sich weder umbenennen noch archivieren, privat machen, verlassen oder löschen.
 
@@ -41,25 +41,25 @@ Das Zahnrad im Kopf einer Unterhaltung öffnet ihre Einstellungen in fünf Absch
 | **Benachrichtigungen** | Deine Stufe (siehe [Benachrichtigungen](#benachrichtigungen)), **1 Stunde** oder **Bis morgen 8:00** stumm, **Anzeigen, wenn ich schreibe** und in Direktnachrichten die Lesebestätigungen. |
 | **Verlauf** | Die [Aufbewahrung](#aufbewahrung) des Kanals und der **Export** des Verlaufs als Markdown oder JSON. |
 
-Das Eingabefeld sagt, wenn du keine neuen Beiträge schreiben darfst oder der langsame Modus gilt. Dieselben Regeln gelten für die API, für MCP und für später gesendete Nachrichten.
+Das Eingabefeld sagt, wenn du keine neuen Beiträge schreiben darfst oder der langsame Modus gilt. Dieselben Regeln gelten für API, MCP und später gesendete Nachrichten.
 
 ## Direktnachrichten {since=0.14.0}
 
-**+ → Neue Direktnachricht** öffnet eine Unterhaltung mit bis zu acht anderen Mitgliedern des Arbeitsbereichs. Mit denselben Personen landest du immer in derselben Unterhaltung. Direktnachrichten gehören zum Arbeitsbereich, in dem du sie öffnest.
+**+ → Neue Direktnachricht** öffnet eine Unterhaltung mit bis zu acht anderen Mitgliedern des Arbeitsbereichs. Mit denselben Personen landest du immer in derselben Unterhaltung; sie gehört zum Arbeitsbereich, in dem du sie öffnest.
 
 ## Schreiben {since=0.14.0}
 
 Das Eingabefeld versteht Markdown wie der Editor: `**fett**`, `_kursiv_`, `` `Code` ``, Listen, Zitate, Codeblöcke und Links. **Enter** sendet, **Umschalt+Enter** beginnt eine neue Zeile, ⌘/Strg+B und ⌘/Strg+I formatieren die Auswahl.
 
 - **@** öffnet die Liste der Personen der Unterhaltung; **@channel** erreicht alle, die den Kanal lesen.
-- **#** verlinkt eine Seite oder einen Eintrag. Wer die Seite nicht lesen darf, sieht statt des Titels nur „Kein Zugriff“ – ein Link verrät nie den Titel einer Seite, die jemand nicht öffnen darf.
+- **#** verlinkt eine Seite oder einen Eintrag. Wer die Seite nicht lesen darf, sieht statt des Titels nur „Kein Zugriff“.
 - Die Büroklammer hängt Dateien aus der Mediathek an. Die Datei wird nicht kopiert: Wer die Unterhaltung lesen darf, sieht sie darin.
 - **Hochladen** im selben Fenster lädt Dateien von deinem Gerät in die Unterhaltung. Bis du die Nachricht sendest, siehst nur du sie, danach alle, die die Unterhaltung lesen dürfen. Löschst du die Nachricht, ist auch die Datei gelöscht. Hochgeladene Dateien zählen zum Speicher des Arbeitsbereichs und erscheinen in der [Mediathek](/media-library) mit dem Namen ihrer Unterhaltung; ein Klick führt zur Nachricht.
 - Dateien und Bildschirmfotos kannst du auch in das Feld einfügen oder darauf ziehen, außer in verschlüsselten Bereichen. Angehängte Bilder zeigen vor dem Senden eine kleine Vorschau; ein Klick darauf öffnet sie groß. {since=0.17.0}
-- Die Kamera **Clip aufnehmen** nimmt ein kurzes Video auf – deine Kamera, deinen Bildschirm oder beides – und hängt es an, siehe [Video-Clips](#video-clips). {since=0.14.0}
+- Die Kamera **Clip aufnehmen** nimmt ein kurzes Video auf und hängt es an, siehe [Video-Clips](#video-clips). {since=0.14.0}
 - Die Uhr neben **Senden** schickt die Nachricht später: Wähle einen Zeitpunkt bis zu einem Jahr voraus. Geplante Nachrichten stehen über dem Eingabefeld und lassen sich bis dahin zurücknehmen. Sie gehen in deinem Namen und nur, wenn du dann noch schreiben darfst.
 
-Der Entwurf einer Unterhaltung bleibt im Tab erhalten, wenn du zwischendurch woanders hinwechselst. Text ohne Anhänge bleibt auch auf dem Gerät, wenn du die App schließt: bis du ihn sendest oder leerst, höchstens 30 Tage, je Thread getrennt und nur für dein Konto. Beim Abmelden wird er gelöscht, in verschlüsselten Bereichen nie gespeichert. {since=0.17.1}
+Ein Entwurf bleibt im Tab erhalten, wenn du woanders hinwechselst. Text ohne Anhänge bleibt auch auf dem Gerät, wenn du die App schließt: bis du ihn sendest oder leerst, höchstens 30 Tage, je Thread getrennt und nur für dein Konto. Beim Abmelden wird er gelöscht, in verschlüsselten Bereichen nie gespeichert. {since=0.17.1}
 
 ## Lesen und ungelesen {since=0.14.0}
 
@@ -67,7 +67,7 @@ Der Entwurf einer Unterhaltung bleibt im Tab erhalten, wenn du zwischendurch woa
 
 Die Seitenleiste zeigt pro Unterhaltung eine Zahl für Erwähnungen (in Direktnachrichten und Kanälen auf **Alle Nachrichten** für jede neue Nachricht), einen Punkt für andere neue Nachrichten. Ist der Abschnitt **Chat** eingeklappt, steht die Summe an seinem Titel, bei Tabs am Tab **Chat** {since=0.14.3}.
 
-Während jemand schreibt, steht unter der Unterhaltung (und im Thread) „Olga schreibt …“ – nur die Namen, nie Text; wer das nicht möchte, schaltet im Zahnrad einer Unterhaltung **Anzeigen, wenn ich schreibe** aus. {since=0.14.0}
+Während jemand schreibt, steht unter der Unterhaltung (und im Thread) „Olga schreibt …“ – nur die Namen, nie Text; **Anzeigen, wenn ich schreibe** im Zahnrad einer Unterhaltung schaltet das aus. {since=0.14.0}
 
 ## Nachrichten bearbeiten {since=0.14.0}
 
@@ -87,7 +87,7 @@ Was aus einer Nachricht entstanden ist, steht als Verweis unter ihr.
 
 ## Threads {since=0.14.0}
 
-**Im Thread antworten** öffnet den Thread neben der Unterhaltung, auf dem Telefon an ihrer Stelle; <kbd>Esc</kbd> schließt ihn {since=0.18.0}. Antworten erscheinen nur dort, außer du setzt **Auch in den Kanal senden**. Wer in einem Thread geschrieben hat, wird über neue Antworten benachrichtigt.
+**Im Thread antworten** öffnet den Thread neben der Unterhaltung, auf dem Telefon an ihrer Stelle; <kbd>Esc</kbd> schließt ihn {since=0.18.0}. Antworten erscheinen nur dort, außer du setzt **Auch in den Kanal senden**. Wer darin geschrieben hat, wird über neue Antworten benachrichtigt.
 
 ## Benachrichtigungen {since=0.14.0}
 
@@ -126,7 +126,7 @@ Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand, keine S
 
 ## Anrufe in Unterhaltungen {since=0.14.0}
 
-Ist auch der Baustein [Anrufe](/calls) eingeschaltet, startet das Telefon im Kopf eines Kanals oder einer Direktnachricht einen Anruf ([Anrufe im Chat](/calls#anrufe-im-chat)). In einer Direktnachricht klingelt es bei allen anderen; in einem Kanal steht nur ein Hinweis, und es klingelt bei den Personen, die du in der Ankündigung mit **@** erwähnst. Solange der Anruf läuft, steht über den Nachrichten **Anruf läuft** mit **Beitreten**. Der Chat des Anrufs schreibt in die Unterhaltung.
+Ist auch der Baustein [Anrufe](/calls) eingeschaltet, startet das Telefon im Kopf eines Kanals oder einer Direktnachricht einen Anruf ([Anrufe im Chat](/calls#anrufe-im-chat)). In einer Direktnachricht klingelt es bei allen anderen; in einem Kanal steht nur ein Hinweis, und es klingelt bei den Personen, die du in der Ankündigung mit **@** erwähnst. Über den Nachrichten steht dann **Anruf läuft** mit **Beitreten**. Der Chat des Anrufs schreibt in die Unterhaltung.
 
 Das Telefon neben **Dein Status** in der Seitenleiste öffnet die **Anrufliste** mit vergangenen und verpassten Anrufen; ein verpasster Anruf kommt auch als Benachrichtigung ([Wer war dabei](/call-features#wer-war-dabei)). {since=0.14.0}
 
@@ -142,11 +142,11 @@ Ein Sprachraum ist ein Kanal, dessen Anruf immer offen ist – wie ein Sprachkan
 
 ## Video-Clips {since=0.14.0}
 
-**Clip aufnehmen** im Eingabefeld nimmt deine Kamera, deinen Bildschirm oder beides auf, bis zu fünf Minuten. Nach der Vorschau wählst du **Neu aufnehmen** oder **Clip anhängen**. Ein Clip ist eine Datei der Unterhaltung – dieselben Rechte, derselbe Speicher wie bei jedem Hochladen – und spielt mit 1× bis 2×. Mit einem lokalen Transkriptionsdienst bekommt er ein Transkript unter dem Player, und die [Suche](#suchen) findet ihn an seinen Worten. Mehr unter [Anrufe](/calls#video-clips).
+**Clip aufnehmen** im Eingabefeld nimmt deine Kamera, deinen Bildschirm oder beides auf, bis zu fünf Minuten. Nach der Vorschau wählst du **Neu aufnehmen** oder **Clip anhängen**. Ein Clip ist eine Datei der Unterhaltung mit denselben Rechten und demselben Speicher wie jede hochgeladene und spielt mit 1× bis 2×. Mit einem lokalen Transkriptionsdienst bekommt er ein Transkript unter dem Player, und die [Suche](#suchen) findet ihn an seinen Worten. Mehr unter [Anrufe](/calls#video-clips).
 
 ## Lesebestätigungen {since=0.14.0}
 
-In Direktnachrichten steht unter deiner letzten Nachricht **Gesehen**, sobald die anderen sie gelesen haben. Im Zahnrad einer Direktnachricht schaltest du **Lesebestätigungen** aus – für alle deine Direktnachrichten und in beide Richtungen: Dann sehen die anderen nicht, was du gelesen hast, und du siehst es von ihnen auch nicht.
+In Direktnachrichten steht unter deiner letzten Nachricht **Gesehen**, sobald die anderen sie gelesen haben. Im Zahnrad einer Direktnachricht schaltest du **Lesebestätigungen** aus – für alle deine Direktnachrichten und in beide Richtungen: Dann sehen die anderen nicht, was du gelesen hast, und du es nicht von ihnen.
 
 ## Suchen {since=0.14.0}
 
@@ -167,9 +167,9 @@ Monitoring-, CI- und Backup-Werkzeuge posten über einen **eingehenden Webhook**
 
 ## Aufbewahrung {since=0.14.0}
 
-Eigentümer legen unter **Einstellungen → Arbeitsbereich → Funktionen** bei **Chatnachrichten aufbewahren** fest, wie lange der Arbeitsbereich Chatnachrichten behält: unbegrenzt (Standard), 30 oder 90 Tage, ein halbes Jahr, ein, zwei oder fünf Jahre – über die API auch jede andere Zahl von Tagen (Befehl `chat.retention`). Die anderen Mitglieder sehen die Einstellung. Kanal-Admins stellen einen einzelnen Kanal unter **Verlauf** kürzer ein, nie länger als den Arbeitsbereich. Ältere Nachrichten werden automatisch gelöscht, mit den in sie hochgeladenen Dateien; ein Thread erst, wenn auch seine letzte Antwort so alt ist. Der Archivexport des Arbeitsbereichs enthält die lesbaren Kanäle samt ihrer hochgeladenen Dateien, nicht die Direktnachrichten und nichts aus verschlüsselten Bereichen.
+Eigentümer legen unter **Einstellungen → Arbeitsbereich → Funktionen** bei **Chatnachrichten aufbewahren** fest, wie lange der Arbeitsbereich Chatnachrichten behält: unbegrenzt (Standard), 30 oder 90 Tage, ein halbes Jahr, ein, zwei oder fünf Jahre – über die API auch jede andere Zahl von Tagen (`chat.retention`). Die anderen Mitglieder sehen die Einstellung. Kanal-Admins stellen einen einzelnen Kanal unter **Verlauf** kürzer ein, nie länger als den Arbeitsbereich. Ältere Nachrichten werden automatisch gelöscht, mit den in sie hochgeladenen Dateien; ein Thread erst, wenn auch seine letzte Antwort so alt ist. Der Archivexport des Arbeitsbereichs enthält die lesbaren Kanäle samt ihrer hochgeladenen Dateien, nicht die Direktnachrichten und nichts aus verschlüsselten Bereichen.
 
-**Verlauf → Exportieren** lädt den Verlauf einer Unterhaltung herunter – als Markdown zum Lesen (Antworten als Zitat unter ihrer Nachricht) oder als JSON mit Personen, Zeiten, Threads, Dateinamen und Reaktionen. Das darf jede Person, die die Unterhaltung lesen darf; Erwähnungen und Seitenlinks erscheinen so, wie sie sie sehen darf. Unterhaltungen verschlüsselter Bereiche lassen sich nicht exportieren, weil der Server ihre Nachrichten nicht lesen kann.
+**Verlauf → Exportieren** lädt den Verlauf einer Unterhaltung herunter – als Markdown zum Lesen (Antworten als Zitat unter ihrer Nachricht) oder als JSON mit Personen, Zeiten, Threads, Dateinamen und Reaktionen. Das darf, wer die Unterhaltung lesen darf; Erwähnungen und Seitenlinks erscheinen so, wie diese Person sie sehen darf. Unterhaltungen verschlüsselter Bereiche lassen sich nicht exportieren: Der Server kann sie nicht lesen.
 
 ## Aus Slack importieren {since=0.14.0}
 
@@ -184,8 +184,8 @@ Was daraus wird:
 
 - Öffentliche Kanäle werden Kanäle im Zielbereich, private Kanäle bleiben privat, mit ihren zugeordneten Mitgliedern. Gibt es den Namen dort schon, heißt der Kanal „Name (Slack)“.
 - Direkt- und Gruppennachrichten (nur in einem Export aller Unterhaltungen) werden Direktnachrichten, wenn alle Beteiligten zugeordnet sind – sonst werden sie übersprungen.
-- Nachrichten behalten Zeit und Reihenfolge, Threads bleiben Threads, Reaktionen zugeordneter Personen bleiben Reaktionen. Formatierung, Erwähnungen, Links und Emoji werden übernommen.
+- Nachrichten behalten Zeit, Reihenfolge, Threads, Formatierung, Erwähnungen, Links und Emoji, dazu die Reaktionen zugeordneter Personen.
 - Wer kein Konto hat, erscheint als „Name (Slack)“ – Flowplan legt keine Konten an.
-- Dateien liegen bei Slack hinter einer Anmeldung und kommen als Links. Enthält der ZIP die Dateien, werden sie Dateien der Unterhaltung.
+- Dateien liegen bei Slack hinter einer Anmeldung und kommen als Links; Dateien im ZIP werden Dateien der Unterhaltung.
 - Niemand wird benachrichtigt, der importierte Verlauf gilt als gelesen. Was die [Aufbewahrung](#aufbewahrung) sofort löschen würde, wird nicht importiert.
 - Ein zweiter Import desselben oder eines neueren Exports bringt nur, was neu ist.

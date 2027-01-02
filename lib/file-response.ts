@@ -1,7 +1,10 @@
-import { contentSource } from "./storage";
+import { contentKey, contentSource } from "./storage";
+import { BODY_LENGTH_HEADER, bodyLength } from "./body-length";
 import { open, readFile, stat } from "node:fs/promises";
 import { isPlainView, viewFromParams } from "./image-view";
 import { drawImageView, MAX_REQUEST_VIEW_PIXELS, viewableMime } from "./image-view-render";
+import { smallEdge } from "./small-picture-address";
+import { hasSmallPicture, smallPicture, SMALL_MIME } from "./small-pictures";
 import { Readable } from "node:stream";
 import { HttpError } from "./auth";
 import { createHash } from "node:crypto";
@@ -26,7 +29,7 @@ function tagNamed(header: string | null, tag: string) {
 }
 // The 304 for a file the browser has (same headers as the full answer, no body).
 function notModified(headers: Record<string, string>) {
-  const { "Content-Length": _length, "Content-Range": _range, ...rest } = headers;
+  const { "Content-Length": _length, [BODY_LENGTH_HEADER]: _own, "Content-Range": _range, ...rest } = headers;
   return new Response(null, { status: 304, headers: rest });
 }
 
@@ -63,7 +66,8 @@ export async function fileResponse(
   // as shown, for the exports and print views; nothing of it is stored.
   // A few at a time (withViewSlot); a picture over MAX_REQUEST_VIEW_PIXELS
   // is sent as it is.
-  const view = viewFromParams(new URL(req.url, "http://localhost").searchParams);
+  const params = new URL(req.url, "http://localhost").searchParams;
+  const view = viewFromParams(params);
   const ifNoneMatch = req.headers.get("if-none-match");
   if (!isPlainView(view) && viewableMime(file.mime)) {
     const path = await contentSource(file);
@@ -94,10 +98,31 @@ export async function fileResponse(
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
         "Cross-Origin-Resource-Policy": "same-origin",
-        "Content-Length": String(picture.bytes.length),
+        ...bodyLength(picture.bytes.length),
       };
       return new Response(req.method === "HEAD" ? null : new Uint8Array(picture.bytes), { headers });
     }
+  }
+  // A tile, a table's thumbnail (?small=480, lib/small-pictures.ts): the
+  // small version, where there is one, else the file as below. The content
+  // behind a key never changes, so the tag needs no look at the disk.
+  const edge = isPlainView(view) && hasSmallPicture(file.mime) ? smallEdge(params) : null;
+  if (edge) {
+    const content = { ...file, content_key: file.content_key === undefined ? await contentKey(file.id) : file.content_key };
+    const headers: Record<string, string> = {
+      "Content-Type": SMALL_MIME,
+      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name.replace(/\.[a-z0-9]{2,5}$/i, "") + ".webp")}`,
+      "Cache-Control": FILE_CACHE_CONTROL,
+      ETag: fileTag(content, { size: 0, mtimeMs: 0 }, `small ${edge} 1`),
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    };
+    if (tagNamed(ifNoneMatch, headers.ETag)) return notModified(headers);
+    const small = await smallPicture(content, edge, req.signal);
+    // Nobody waits for it any more.
+    if (!small && req.signal?.aborted) return new Response(null, { status: 499 });
+    if (small) return new Response(req.method === "HEAD" ? null : new Uint8Array(small), { headers: { ...headers, ...bodyLength(small.length) } });
   }
   let handle;
   // A new container (or another instance) may not have the file yet; the
@@ -158,7 +183,7 @@ export async function fileResponse(
       status = 206;
       headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
     }
-    headers["Content-Length"] = String(Math.max(0, end - start + 1));
+    Object.assign(headers, bodyLength(Math.max(0, end - start + 1)));
     if (req.method === "HEAD") return new Response(null, { status, headers });
     if (end < start) return new Response(new Uint8Array(0), { status, headers });
     // Streamed from the disk: long recordings and videos are never read

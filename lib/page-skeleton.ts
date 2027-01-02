@@ -7,7 +7,11 @@
 // tab is kept (sessionStorage, like the view shape in components/skeleton.tsx)
 // for the placeholder before the first paint (lib/route-pending.ts).
 // Free of React and the DOM.
-import type { PageKind } from "./types";
+import { ENCRYPTED_TITLE } from "./e2ee";
+import { iconPixels } from "./page-appearance";
+import { hasChosenIcon, shownPageIcon } from "./page-link-icons";
+import type { Page, PageKind } from "./types";
+import { titleInField } from "./untitled";
 
 export type PageSkeletonVariant = "document" | "database" | "whiteboard" | "canvas" | "list";
 export const PAGE_SKELETON_VARIANTS: readonly PageSkeletonVariant[] = ["document", "database", "whiteboard", "canvas", "list"];
@@ -40,6 +44,17 @@ export function pageSkeletonVariant(kind: PageKind | string | null | undefined):
 export function skeletonBlockRoom(page: { kind?: string | null; locked?: number | boolean | null } | null | undefined, editable: boolean): boolean {
   return editable && pageSkeletonVariant(page?.kind) === "document" && !page?.locked;
 }
+
+/** The title and icon the page tree knows of a page that opens: they stand in
+ *  its placeholder as they will on the page. None for an untitled page, an
+ *  encrypted title that is not open here, and a journal's day (its bar comes
+ *  above the title). */
+export function knownPageHead(page: Partial<Pick<Page, "kind" | "title" | "icon" | "icon_size" | "journal_date">> | null | undefined) {
+  const title = page?.title && page.title !== ENCRYPTED_TITLE && !page.journal_date ? titleInField(page.title) : "";
+  if (!page || !title) return null;
+  return { title, icon: shownPageIcon(page.icon, page.kind), size: iconPixels[page.icon_size || ""] ?? iconPixels[""], chosen: hasChosenIcon(page.icon, page.kind) };
+}
+export type KnownPageHead = ReturnType<typeof knownPageHead>;
 
 // The shapes of the pages opened in this tab, for the placeholder of a
 // reload (only the shape, no content; bounded).
