@@ -13654,8 +13654,7 @@ tr.order-drop-after > td {
 .advanced-filter-condition .icon-button {
   margin-bottom: 4px;
 }
-.advanced-filter-condition input,
-.advanced-filter-condition :is(select, .fp-select) {
+.advanced-filter-condition :is(input:not([type="checkbox"]), select, .fp-select) {
   width: 100%;
   min-width: 0;
 }

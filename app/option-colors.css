@@ -538,6 +538,32 @@
 .option-check-head > .checkbox-label {
   font-weight: 600;
 }
+.filter-values .option-check-group .checkbox-label {
+  margin: 0;
+}
+/* Sections take a row of their own below property and condition, and the
+   panel scrolls instead of a small list inside it. */
+:is(.chip-condition, .phone-condition, .advanced-filter-condition, .relation-filter-panel) .filter-values:has(> .option-check-group) {
+  max-height: none;
+}
+.chip-condition > .filter-field:has(> .filter-values > .option-check-group) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.chip-condition:has(> .filter-field > .filter-values > .option-check-group) > .icon-button {
+  grid-column: -2 / -1;
+  grid-row: 1;
+}
+@media (min-width: 601px) {
+  .advanced-filter-condition > label:has(> .filter-values > .option-check-group) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .advanced-filter-condition:has(> label > .filter-values > .option-check-group) > .icon-button {
+    grid-column: -2 / -1;
+    grid-row: 1;
+  }
+}
 /* One per line on phones (app/database-phone.css), the options set in under
    their section. */
 .phone-condition .filter-values .option-check-group {
