@@ -48,12 +48,18 @@ test("a reload keeps the workspace on the start page and on a page", async ({ pa
 
 // A link of the page the server sent, tapped while the app still starts: the
 // router writes the address it began with back over the new one.
-test("a place opened before the app is ready stays open", async ({ page }) => {
+test("a place opened before the app is ready stays open", async ({ page }, info) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  // The list holds the trash as well: what other specs deleted.
-  const target = boot.pages.find((p: { kind: string; deleted_at: string | null }) => p.kind === "document" && !p.deleted_at) as { id: string; title: string };
+  // A page of its own: the workspace also holds what other specs left there.
+  const title = `Früh geöffnet ${info.project.name} ${Date.now()}`;
+  const created = await page.request.post("/api/command", {
+    headers: { origin },
+    data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const { id: target } = (await created.json()) as { id: string };
   await page.addInitScript((id) => {
     const replace = history.replaceState;
     history.replaceState = function (state, title, url) {
@@ -69,8 +75,8 @@ test("a place opened before the app is ready stays open", async ({ page }) => {
       watch.disconnect();
       location.hash = `page=${id}`;
     }).observe(document, { childList: true, subtree: true });
-  }, target.id);
+  }, target);
   await page.goto("/#home");
-  await expect(page.locator(".page-title")).toHaveValue(target.title);
-  await expect(page).toHaveURL(new RegExp(`#page=${target.id}`));
+  await expect(page.locator(".page-title")).toHaveValue(title);
+  await expect(page).toHaveURL(new RegExp(`#page=${target}`));
 });
