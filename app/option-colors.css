@@ -249,6 +249,14 @@
   /* On a touch screen no taller than the room to the visible edge, the
      on-screen keyboard's included (components/option-picker.tsx, #625). */
   max-height: min(320px, 50vh, var(--option-list-max, 100vh));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* The listbox itself scrolls: it is what the search controls. */
+.option-picker-list > [role="listbox"] {
+  min-height: 0;
+  overflow: auto;
 }
 /* In a sheet on a touch screen: below the search in the sheet itself, as
    wide as the search (#625). */
@@ -257,8 +265,10 @@
   min-width: 0;
   max-width: none;
   max-height: min(320px, 50dvh, var(--option-list-max, 100dvh));
-  overscroll-behavior: contain;
   box-shadow: none;
+}
+.option-picker-list.inline > [role="listbox"] {
+  overscroll-behavior: contain;
 }
 .option-picker-list .fp-select-option {
   min-height: 34px;
