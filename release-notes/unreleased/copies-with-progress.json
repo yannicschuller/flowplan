@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Beim Duplizieren von Bereichen und Seiten und beim Wiederherstellen eines Archivs siehst du jetzt, wie weit Flowplan ist. Duplizieren lässt sich abbrechen.",
+  "en": "Duplicating spaces and pages and restoring an archive now show how far Flowplan is. Duplicating can be cancelled.",
+  "fr": "La duplication d’espaces et de pages et la restauration d’une archive indiquent maintenant leur progression. La duplication peut être annulée.",
+  "zh": "复制空间和页面以及恢复归档时，现在会显示进度。复制操作可以取消。",
+  "issues": []
+}

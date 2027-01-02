@@ -32,9 +32,9 @@ import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import { SidePanel } from "./side-panel";
 import { useInkShortcuts, setPanelInkFocus } from "./ink/use-ink-editor";
-import { borrowPdf, usePdfProgress } from "./pdf-document";
+import { withParts } from "./pdf-document";
 import { openPdf, type PdfDocument } from "./pdf-viewer";
-import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useAnnotatedDownload, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { AnnotateBar, AnnotatedDownload, PdfError, PdfNotice, PdfTrouble, scrollToPage, useAnnotatedDownload, useFirstPageSize, usePdfAnnotations, useViewerPdf, ViewerPage } from "./pdf-annotations";
 import { PdfMoreMenu } from "./pdf-more-menu";
 import type { ContextMenuItem } from "./context-menu";
 import { useMedia } from "./use-media";
@@ -183,10 +183,6 @@ function useClipTargetPresent() {
 function PdfPanelDocument({ src, title, page, request, bar, more }: { src: string; title: string; page?: number; request: number; bar: HTMLElement | null; more: ContextMenuItem[] | null }) {
   const t = useT();
   const remembered = places.get(src);
-  const [doc, setDoc] = useState<PdfDocument | null>(null);
-  // Pages not drawn yet in page 1's proportions (#728).
-  const placeholder = useFirstPageSize(doc);
-  const [error, setError] = useState(false);
   const [zoom, setZoom] = useState(remembered?.zoom ?? 1);
   const [fitWidth, setFitWidth] = useState(400);
   const [current, setCurrent] = useState(remembered?.page ?? 1);
@@ -196,6 +192,9 @@ function PdfPanelDocument({ src, title, page, request, bar, more }: { src: strin
   const annotating = mode === "pen";
   const ann = usePdfAnnotations(src, title, annotating);
   const { editor, ink, save, notice, setNotice } = ann;
+  const { doc, error, progress, trouble, again } = useViewerPdf(src, ann.content);
+  // Pages not drawn yet in page 1's proportions (#728).
+  const placeholder = useFirstPageSize(doc);
   const annotated = useAnnotatedDownload(ann, doc, more ? 18 : 17);
   // Ink shortcuts act here only while the panel was touched last.
   const [focused, setFocused] = useState(true);
@@ -237,16 +236,6 @@ function PdfPanelDocument({ src, title, page, request, bar, more }: { src: strin
   dirtyRef.current = dirty;
   useEffect(() => () => void (dirtyRef.current && saveRef.current()), []);
 
-  const progress = usePdfProgress(src);
-  useEffect(() => {
-    let alive = true;
-    const held = borrowPdf(src);
-    held.doc.then((d) => alive && setDoc(d)).catch(() => alive && setError(true));
-    return () => {
-      alive = false;
-      held.release();
-    };
-  }, [src, ann.content]);
   // The page asked for (a link to it), else where it was.
   useEffect(() => {
     if (!doc) return;
@@ -287,7 +276,7 @@ function PdfPanelDocument({ src, title, page, request, bar, more }: { src: strin
     setClip(null);
     if (!region || !doc) return;
     let alive = true;
-    renderRegion(doc, region)
+    withParts(doc, renderRegion(doc, region))
       .then((picture) => {
         if (!alive) return;
         setClip(putClip({ ...picture, points: { width: region.box.w, height: region.box.h }, src, title, page: region.page }));
@@ -372,6 +361,7 @@ function PdfPanelDocument({ src, title, page, request, bar, more }: { src: strin
         </p>
       )}
       <PdfNotice notice={notice} onDismiss={() => setNotice(null)} />
+      <PdfTrouble src={src} trouble={trouble} again={again} />
       <div className="pdf-panel-main">
       {contents && outline.length > 0 && (
         <div className="pdf-viewer-contents">
@@ -380,9 +370,7 @@ function PdfPanelDocument({ src, title, page, request, bar, more }: { src: strin
       )}
       <div className="pdf-panel-pages" ref={scroller} onScroll={onScroll} aria-busy={inserting || undefined} tabIndex={0} role="group" aria-label={t("Seiten", "Pages")}>
         {error ? (
-          <p className="pdf-viewer-message" role="alert">
-            {t("Das PDF ließ sich nicht anzeigen. Du kannst es herunterladen.", "The PDF could not be shown. You can download it.")}
-          </p>
+          <PdfError again={again} />
         ) : !doc ? (
           <DownloadStatus className="pdf-viewer-message" progress={progress} loading={t("PDF wird geladen …", "Loading PDF …")} reading={t("PDF wird gelesen …", "Reading PDF …")} />
         ) : (

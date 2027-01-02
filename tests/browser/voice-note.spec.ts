@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // Chromium's fake microphone. These launch options replace the config's, so
 // they keep its choice of browser (PLAYWRIGHT_CHROMIUM_EXECUTABLE).
@@ -126,22 +126,17 @@ test("closing the dialog mid-recording discards the recording", async ({ page },
   expect(errors).toEqual([]);
 });
 
-// Turning a voice note into text takes a while: a placeholder below the
-// recording says so, one writes on, and the words go below the recording.
-test("the text of a voice note arrives below the recording, not where one writes", async ({ page }, info) => {
-  test.skip(info.project.name !== "desktop", "Same recorder on mobile.");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+// A new page of a server that turns speech into text, opened by the app itself.
+async function pageWithSpeech(page: Page, title: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const { id } = await (
     await page.request.post("/api/command", {
       headers: { origin },
-      data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Sprachnotiz Text ${Date.now()}`, kind: "document" },
+      data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${Date.now()}`, kind: "document" },
     })
   ).json();
-  // A server that turns speech into text, slowly.
   await page.route("**/api/bootstrap?*", async (route) => {
     const headers = { ...route.request().headers() };
     delete headers["if-none-match"];
@@ -150,12 +145,6 @@ test("the text of a voice note arrives below the recording, not where one writes
     await route.fulfill({ response, json: { ...json, instance: { ...json.instance, transcription: true } } });
   });
   await page.route("**/api/transcribe/quota", (route) => route.fulfill({ json: { enabled: true, limitSeconds: null, leftSeconds: null, usedSeconds: 0 } }));
-  let arrive = () => {};
-  const ready = new Promise<void>((resolve) => (arrive = resolve));
-  await page.route("**/api/transcribe", async (route) => {
-    await ready;
-    await route.fulfill({ json: { text: "Milch und Brot kaufen.", segments: [{ start: 0, end: 2, text: "Milch und Brot kaufen." }], speakers: false } });
-  });
   // The page as rendered on the server does not know about it: loaded again,
   // once the app answers (Next.js undoes a hash changed before that).
   await page.goto("/#home");
@@ -164,7 +153,9 @@ test("the text of a voice note arrives below the recording, not where one writes
     .toBeGreaterThan(0);
   await Promise.all([page.waitForResponse((r) => r.url().includes("/api/bootstrap?")), page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")))]);
   await page.evaluate((to) => (location.hash = `page=${to}`), id);
-  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  return page.getByLabel("Dokumentinhalt", { exact: true });
+}
+async function insertVoiceNote(page: Page, editor: Locator) {
   await editor.click();
   await page.keyboard.type("/sprachnotiz");
   await page.keyboard.press("Enter");
@@ -174,6 +165,23 @@ test("the text of a voice note arrives below the recording, not where one writes
   await dialog.getByRole("button", { name: "Aufnahme beenden" }).click();
   await dialog.getByRole("button", { name: "Einfügen" }).click();
   await expect(editor.locator("audio")).toBeVisible();
+}
+const SAID = { text: "Milch und Brot kaufen.", segments: [{ start: 0, end: 2, text: "Milch und Brot kaufen." }], speakers: false };
+
+// Turning a voice note into text takes a while: a placeholder below the
+// recording says so, one writes on, and the words go below the recording.
+test("the text of a voice note arrives below the recording, not where one writes", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Same recorder on mobile.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  let arrive = () => {};
+  const ready = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route("**/api/transcribe", async (route) => {
+    await ready;
+    await route.fulfill({ json: SAID });
+  });
+  const editor = await pageWithSpeech(page, "Sprachnotiz Text");
+  await insertVoiceNote(page, editor);
   const placeholder = editor.locator(".upload-placeholder");
   await expect(placeholder.getByRole("progressbar", { name: "Sprachnotiz wird in Text umgewandelt …" })).toBeVisible();
   await expect(placeholder.getByRole("button", { name: "Umwandlung der Sprachnotiz in Text abbrechen" })).toBeVisible();
@@ -185,5 +193,33 @@ test("the text of a voice note arrives below the recording, not where one writes
   await expect(placeholder).toHaveCount(0);
   await page.keyboard.type(" weiter");
   await expect(editor.locator(":scope > p").last()).toHaveText("Und danach weiter");
+  expect(errors).toEqual([]);
+});
+
+// It did not work: the line below the recording says why and tries again.
+test("a voice note that was not turned into text can be tried again", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Same recorder on mobile.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  let works = false;
+  await page.route("**/api/transcribe", (route) =>
+    works ? route.fulfill({ json: SAID }) : route.fulfill({ status: 503, json: { error: "Der Transkriptionsdienst ist gerade ausgelastet. Bitte versuche es später noch einmal." } }),
+  );
+  const editor = await pageWithSpeech(page, "Sprachnotiz Fehler");
+  await insertVoiceNote(page, editor);
+  const placeholder = editor.locator(".upload-placeholder");
+  const again = placeholder.getByRole("button", { name: "Erneut versuchen" });
+  await expect(again).toBeVisible();
+  await expect(placeholder).toContainText("Die Sprachnotiz wurde nicht in Text umgewandelt.");
+  await expect(placeholder).toContainText("Der Transkriptionsdienst ist gerade ausgelastet. Bitte versuche es später noch einmal.");
+  // One writes on meanwhile, and nothing of the line is part of the page.
+  await editor.locator(":scope > p").last().click();
+  await page.keyboard.type("Und danach");
+  works = true;
+  await again.click();
+  await expect(editor.locator("details, [data-type='details']").first()).toContainText("Transkript");
+  await expect(placeholder).toHaveCount(0);
+  await expect(editor.locator("audio")).toBeVisible();
+  await expect(editor.locator(":scope > p").last()).toHaveText("Und danach");
   expect(errors).toEqual([]);
 });

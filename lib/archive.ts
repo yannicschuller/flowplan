@@ -1117,6 +1117,11 @@ export async function readZip(
     ),
   );
 }
+// How far a restore is when the archive is read, its pages are prepared and
+// its files are in place; the transaction is the rest (lib/background-jobs.ts).
+const READ_SHARE = 0.1,
+  PREPARED_SHARE = 0.7,
+  PLACED_SHARE = 0.85;
 // Reads a workspace archive from disk: the manifest into memory, files into
 // the spool folder while their size and checksum are computed.
 export async function readArchiveFile(
@@ -1146,6 +1151,15 @@ export async function readArchiveFile(
           failed = true;
           zip.close();
           reject(zipError(e, current));
+        };
+        const next = async () => {
+          try {
+            await jobStopPoint();
+            await jobProgress((READ_SHARE * count) / zip.entryCount);
+          } catch (e) {
+            return fail(e);
+          }
+          zip.readEntry();
         };
         const tooLarge = () =>
           fail(
@@ -1216,7 +1230,7 @@ export async function readArchiveFile(
                   ? Buffer.concat(chunks)
                   : { path: target, size, sha256: hash.digest("hex") },
               );
-              zip.readEntry();
+              void next();
             };
             if (out) out.once("finish", done);
             else stream.once("end", done);
@@ -1453,7 +1467,7 @@ async function preparedDocuments(pages: z.infer<typeof archiveSchema>["pages"], 
   for (const [done, p] of pages.entries()) {
     if (p.kind === "database" || p.kind === "whiteboard") continue;
     await jobStopPoint();
-    await jobProgress(0.1 + (0.6 * done) / pages.length, { phase: "prepare", done, total: pages.length });
+    await jobProgress(READ_SHARE + ((PREPARED_SHARE - READ_SHARE) * done) / pages.length, { phase: "prepare", done, total: pages.length });
     for (const source of [p, ...(p.kind === "document" || p.kind === "journal" ? p.snapshots : [])]) {
       const html = rewriteHtml(source.html!);
       const stored = await preparedDocument(cleanHtml(html));
@@ -1500,7 +1514,10 @@ async function importEntries(
       f.size = data.length;
     } else if (await stripLocationFile(entry.path, f.mime)) f.size = entry.size = statSync(entry.path).size;
   };
-  for (const f of data.files) await strip(`files/${f.id}`, f);
+  for (const f of data.files) {
+    await jobStopPoint();
+    await strip(`files/${f.id}`, f);
+  }
   for (const f of data.templates.flatMap((template) => template.files)) await strip(`template-files/${f.id}`, f);
   try {
     const pageMap = new Map(data.pages.map((p) => [p.id, id()])),
@@ -1638,18 +1655,21 @@ async function importEntries(
     await transaction(async () => await enforceUserStorage(user, importedBytes));
     const prepared = await preparedDocuments(data.pages, rewriteHtml);
     // As a background job (lib/background-jobs.ts): from here on it writes,
-    // so it can no longer be cancelled. The transaction reports no share.
+    // so it can no longer be cancelled.
     await jobWrites();
-    await jobProgress(0.7, { phase: "write", done: 0, total: Math.max(1, data.pages.length) });
     const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
     mkdirSync(dir, { recursive: true });
-    for (const f of data.files) {
+    for (const [done, f] of data.files.entries()) {
+      await jobProgress(PREPARED_SHARE + ((PLACED_SHARE - PREPARED_SHARE) * done) / data.files.length, { phase: "files", done, total: data.files.length });
       const path = resolve(dir, fileMap.get(f.id)!);
       const entry = entries.get(`files/${f.id}`)!;
       written.push(path);
       if (Buffer.isBuffer(entry)) await writeFile(path, entry, { flag: "wx" });
       else await storeFile(entry.path, path);
     }
+    // The transaction counts its pages on PostgreSQL only (jobProgress).
+    const saving = (done: number) => jobProgress(PLACED_SHARE + ((1 - PLACED_SHARE) * done) / Math.max(1, data.pages.length), { phase: "write", done, total: Math.max(1, data.pages.length) });
+    await saving(0);
     return await transaction(async () => {
       await requireMember(user, wid, "editor");
       const quota = await quotaCheckpoint(wid);
@@ -1717,7 +1737,8 @@ async function importEntries(
       const linksHere = <P extends Parameters<typeof movedLinks>[0][number]>(properties: P[], count = false) =>
         movedLinks(properties, (pid) => pageMap.get(pid), (rid) => rowMap.get(rid), count ? (n) => (omittedRelations += n) : undefined);
       await importTaxonomy(user, wid, data.pageTaxonomy && { ...data.pageTaxonomy, properties: linksHere(data.pageTaxonomy.properties) }, manageTaxonomy, spaceMap);
-      for (const p of data.pages) {
+      for (const [done, p] of data.pages.entries()) {
+        await saving(done);
         const pid = pageMap.get(p.id)!;
         if (p.review_at || p.review_every_days)
           await run("UPDATE pages SET review_at=?,review_every_days=? WHERE id=?", p.review_at ?? null, p.review_every_days ?? null, pid);

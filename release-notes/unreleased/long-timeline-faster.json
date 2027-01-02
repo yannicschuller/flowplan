@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Lange Zeitleisten öffnen und reagieren deutlich schneller: Ab 1.000 Einträgen zeichnet Flowplan nur die Zeilen, die gerade zu sehen sind.",
+  "en": "Long timelines open and respond much faster: from 1,000 records on, Flowplan only draws the rows in view.",
+  "fr": "Les longues chronologies s’ouvrent et réagissent bien plus vite : à partir de 1 000 enregistrements, Flowplan ne dessine que les lignes visibles.",
+  "zh": "较长的时间线打开和响应都明显更快：超过 1000 条记录时，Flowplan 只绘制当前可见的行。",
+  "issues": []
+}

@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Verlässt du eine Seite, eine Mail oder den Tab, während noch eine Datei, Sprachnotiz oder Mail unterwegs ist, fragt Flowplan vorher nach.",
+  "en": "When you leave a page, a mail or the tab while a file, a voice note or a mail is still on its way, Flowplan asks first.",
+  "fr": "Si vous quittez une page, un e-mail ou l’onglet pendant l’envoi d’un fichier, d’une note vocale ou d’un e-mail, Flowplan demande d’abord confirmation.",
+  "zh": "如果在文件、语音笔记或邮件仍在发送时离开页面、邮件或标签页，Flowplan 会先询问。",
+  "issues": []
+}

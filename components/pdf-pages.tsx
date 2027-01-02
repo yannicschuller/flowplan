@@ -11,7 +11,8 @@ import { nearPages, PDF_PAGES_FIRST } from "@/lib/pdf-stack";
 import { scrollParent } from "./block-autoscroll";
 import { useT } from "./i18n";
 import { useFirstPageSize } from "./pdf-page-size";
-import { renderPage, stopDrawing } from "./pdf-document";
+import { PiecesError } from "@/lib/pdf-pieces";
+import { allParts, holdParts, partsAgain, renderPage, stopDrawing, withParts } from "./pdf-document";
 import { type PdfDocument } from "./pdf-viewer";
 import { preparePrint } from "./print-ready";
 
@@ -51,6 +52,7 @@ export default function PdfPages({ doc, width, name, onOpen, onDrawn }: { doc: P
   useEffect(() => {
     const urls = made.current;
     const draw = async (alive: () => boolean) => {
+      if (count > PDF_PAGES_FIRST) await allParts(doc);
       const drawn = new Set([...(list.current?.querySelectorAll<HTMLElement>("[data-pdf-page][data-drawn]") ?? [])].map((el) => Number(el.dataset.pdfPage)));
       for (let page = 1; page <= count && alive(); page++) {
         if (drawn.has(page) || urls.has(page)) continue;
@@ -72,6 +74,14 @@ export default function PdfPages({ doc, width, name, onOpen, onDrawn }: { doc: P
       urls.clear();
     };
   }, [doc, count]);
+
+  // All of them: the file is needed whole, for print at the latest.
+  useEffect(() => {
+    if (!all) return;
+    const held = holdParts(doc);
+    held.done.catch(() => {});
+    return held.release;
+  }, [doc, all]);
 
   // The button is gone once pressed: the first of the new pages takes over.
   const more = useRef(false);
@@ -147,9 +157,9 @@ function StackedPage({
     // shown until the sharp one is there. A page only scrolled past is not
     // drawn at all.
     const aside = document.createElement("canvas");
-    const timer = setTimeout(async () => {
+    const draw = async () => {
       try {
-        const { width: w, height: h } = (await doc.getPage(number)).getViewport({ scale: 1 });
+        const { width: w, height: h } = (await withParts(doc, doc.getPage(number))).getViewport({ scale: 1 });
         if (!alive) return;
         if (w > 0 && h > 0) setSize({ width: w, height: h });
         await renderPage(doc, number, aside, width);
@@ -160,12 +170,15 @@ function StackedPage({
         el.getContext("2d")?.drawImage(aside, 0, 0);
         setDrawn(true);
         onDrawn();
-      } catch {
-        // The page's place stays empty; the viewer says what is wrong.
+      } catch (error) {
+        // The page's place stays empty; the viewer says what is wrong. A part
+        // of the file that could not be had: once it is asked for again.
+        if (alive && error instanceof PiecesError) void partsAgain(doc).then(() => (alive ? draw() : undefined));
       } finally {
         aside.width = aside.height = 0;
       }
-    }, 60);
+    };
+    const timer = setTimeout(draw, 60);
     return () => {
       alive = false;
       clearTimeout(timer);

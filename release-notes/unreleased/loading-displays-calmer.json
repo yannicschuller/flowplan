@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Beim Öffnen einer Seite stehen Titel und Symbol sofort da. Platzhalter erscheinen nur, wenn es länger dauert, und eine dünne Linie am oberen Rand zeigt, dass noch etwas lädt.",
+  "en": "When you open a page, its title and icon are there at once. Placeholders only appear when it takes longer, and a thin line at the top edge shows that something is still loading.",
+  "fr": "À l’ouverture d’une page, son titre et son icône s’affichent aussitôt. Les espaces réservés n’apparaissent que si cela dure, et une fine ligne en haut indique qu’un chargement est en cours.",
+  "zh": "打开页面时，标题和图标会立即显示。只有加载时间较长时才会出现占位内容，顶部的细线表示仍在加载。",
+  "issues": []
+}

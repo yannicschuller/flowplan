@@ -61,7 +61,9 @@ export function insertVoiceText(editor: Editor, content: string | JSONContent[],
 // The words of `file` below its block `url`. `ready`: the device has
 // recognised them already; else `transcribe` does, with a placeholder.
 // Answers the words and where they end; "empty": nothing was said; null:
-// cancelled, or the document is gone (`lost` then gets the words).
+// cancelled, or the document is gone (`lost` then gets the words). When it
+// fails, the placeholder says why and offers another try: the recording is
+// still here, and the answer waits for it.
 export async function voiceTextBelow(
   editor: Editor | null,
   { file, url, t, ready, begin, transcribe, lost }: {
@@ -77,6 +79,7 @@ export async function voiceTextBelow(
 ): Promise<{ text: string; at: number } | "empty" | null> {
   const stop = new AbortController();
   const cancel = () => stop.abort();
+  const failed = t("Die Sprachnotiz wurde nicht in Text umgewandelt.", "The voice note was not turned into text.");
   const slot =
     !ready && editor && !editor.isDestroyed
       ? addPlaceholder(
@@ -92,31 +95,52 @@ export async function voiceTextBelow(
           belowFile(editor.state.doc, url) ?? undefined,
         )
       : null;
-  slot?.working();
-  const over = ready ? undefined : begin({ cancel });
-  try {
-    const data =
-      ready ??
-      (await transcribe({
+  const attempt = async () => {
+    slot?.working();
+    const over = begin({ cancel });
+    try {
+      return await transcribe({
         signal: stop.signal,
         // Only a long recording goes up in parts and tells how far it is.
         onProgress: (share) => (share < 1 ? slot?.progress(share * file.size, file.size) : slot?.working()),
-      }));
+      });
+    } finally {
+      over();
+    }
+  };
+  // Until somebody asks for another try (true) or closes the line (false).
+  const again = (why: string) =>
+    new Promise<boolean>((resolve) => {
+      stop.signal.addEventListener("abort", () => resolve(false), { once: true });
+      slot!.failed(failed, why, { label: t("Erneut versuchen", "Try again"), close: t("Hinweis schließen", "Close notice"), run: () => resolve(true) });
+      announce(`${failed} ${why}`);
+    });
+  const words = async (): Promise<Transcript> => {
+    for (;;)
+      try {
+        return await attempt();
+      } catch (error) {
+        // Nowhere to say it: the page does (components/editor.tsx).
+        if (stop.signal.aborted || !slot || !editor || editor.isDestroyed || placeholderPosition(editor.state, slot.id) === null) throw error;
+        if (!(await again(error instanceof TypeError ? t("Keine Verbindung.", "No connection.") : (error as Error).message))) throw error;
+      }
+  };
+  try {
+    const data = ready ?? (await words());
     if (stop.signal.aborted) return null;
-    const words = voiceBlocks(data, t);
-    if (!words) return "empty";
+    const said = voiceBlocks(data, t);
+    if (!said) return "empty";
     if (!editor || editor.isDestroyed) {
-      lost(words.text);
+      lost(said.text);
       return null;
     }
-    const at = insertVoiceText(editor, words.content, { slot: slot?.id, url });
+    const at = insertVoiceText(editor, said.content, { slot: slot?.id, url });
     if (slot) announce(t("Sprachnotiz in Text umgewandelt", "Voice note turned into text"));
-    return { text: words.text, at };
+    return { text: said.text, at };
   } catch (error) {
     if (stop.signal.aborted) return null;
     throw error;
   } finally {
-    over?.();
     slot?.remove();
   }
 }
