@@ -38,6 +38,9 @@ export type Staging = {
 };
 
 const SEGMENT = /^[A-Za-z0-9._-]{1,120}$/;
+// Somebody's id as the start of a folder's name. Most are UUIDs; a visitor of
+// a collection link is "collect-visit:<id>" (lib/collect-visits.ts).
+export const ownerSegment = (id: string) => id.replace(/[^A-Za-z0-9-]/g, (c) => `_${c.charCodeAt(0).toString(16)}`);
 function clean(path: string) {
   const parts = path.split("/").filter(Boolean);
   if (parts.some((p) => !SEGMENT.test(p) || p === "." || p === "..")) throw new Error(`Ungültiger Pfad: ${path.slice(0, 80)}`);

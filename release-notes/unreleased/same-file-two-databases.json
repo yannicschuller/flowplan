@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: Eine Datei, die es im Arbeitsbereich schon gibt, lässt sich auch in eine Datei-Eigenschaft hochladen und kommt mit, wenn der Eintrag verschoben oder zur Seite wird.",
+  "en": "Databases: a file the workspace already has can be uploaded to a Files property too, and comes along when the record is moved or turned into a page.",
+  "issues": [2134]
+}
