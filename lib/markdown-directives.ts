@@ -244,7 +244,9 @@ export function dateDirectiveExtension(escaped: Escape): TokenizerAndRendererExt
   return {
     name: "flowDate",
     level: "inline",
-    start: (src: string) => inlineStart(src, ":date[", 6),
+    start(src: string) {
+      return inlineStart(src, ":date[", 6, this.lexer.state.inLink);
+    },
     tokenizer(src: string) {
       const found = scanDirective(src, 1, ["date"]);
       if (!found || found.label === null || !chipFromIso(found.label.trim(), found.attrs.zone, "UTC")) return undefined;
@@ -286,7 +288,9 @@ export function colorSpanExtension(): TokenizerAndRendererExtension {
   return {
     name: "flowColorSpan",
     level: "inline",
-    start: (src: string) => inlineStart(src, "[", 1),
+    start(src: string) {
+      return inlineStart(src, "[", 1, this.lexer.state.inLink);
+    },
     tokenizer(src: string) {
       const label = scanLabel(src, 0);
       if (!label || src[label.end] !== "{") return undefined;
@@ -389,7 +393,9 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
   const inline: Extension = {
     name: "flowDirective",
     level: "inline",
-    start: (src: string) => inlineStart(src, /:(?:mention|badge|spoiler|date|value)\[/, 9),
+    start(src: string) {
+      return inlineStart(src, /:(?:mention|badge|spoiler|date|value)\[/, 9, this.lexer.state.inLink);
+    },
     tokenizer(src: string) {
       const found = scanDirective(src, 1, INLINE_DIRECTIVES);
       if (!found || found.label === null) return undefined;

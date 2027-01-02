@@ -7,10 +7,11 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, View } from "../lib/types";
+import type { Field, Identity, Row, View } from "../lib/types";
 import { matchesFilterGroup } from "../lib/database-filters";
 import { copiedPickerFilter, initialPickerFilter, usableConditions, withoutPickerFilters, type PickerCondition, type PickerFilter } from "../lib/relation-default-filter";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-relation-default-"));
+const { relationOrder } = await import("../lib/relation-order");
 const { id, one, run } = await import("../lib/db");
 const { bootstrap, command, pageData } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
@@ -95,6 +96,59 @@ const setUp = async (rules: PickerFilter) => {
   await save(owner, people, relationWith(rules));
   return { events, people };
 };
+
+// "Reihenfolge" (#2137): the picker and the cells sort by a property.
+test("the order of a relation: stored, shown and kept as the conditions are", async () => {
+  const months: Field[] = [
+    title,
+    { id: "number", name: "Number", type: "number" },
+    { id: "season", name: "Season", type: "select", options: ["Winter", "Summer"] },
+    { id: "twice", name: "Twice", type: "formula", formula: 'prop("number") * 2' },
+    { id: "secret", name: "Secret", type: "text", access: { read: "owners" } },
+  ];
+  const target = await database("Months", months);
+  const made: Record<string, string> = {};
+  for (const [name, cells] of Object.entries({ March: { number: 3, season: "Summer", secret: "a" }, January: { number: 1, season: "Winter", secret: "c" }, Undated: {}, February: { number: 2, season: "Winter", secret: "b" } }))
+    made[name] = ((await command(owner, { action: "row.create", pageId: target, cells: { title: name, ...cells } })) as { id: string }).id;
+  const plan = await database("Plan", [title, { id: "month", name: "Month", type: "relation", relationPage: target }]);
+  const sortBy = (pickerSort: unknown) => (fields: Field[]) => fields.map((f) => (f.type === "relation" ? ({ ...f, pickerSort } as Field) : f));
+  const shown = async (user: Identity) => {
+    const d = (await pageData(user, plan, { presence: false })) as unknown as { database: Schema; related: Record<string, Row[]>; relatedSchemas: Record<string, Field[]> };
+    const names = new Map(Object.entries(made).map(([name, rowId]) => [rowId, name]));
+    const order = relationOrder(d.database.fields[1], d.related, d.relatedSchemas);
+    return order && { rows: order.rows.map((r) => names.get(r.id)), cell: order.ids([made.Undated, made.March, "gone", made.January]).map((i) => names.get(i) ?? i) };
+  };
+  const setting = async () => (JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", plan))!.fields) as Field[])[1].pickerSort;
+  assert.equal(await shown(owner), undefined);
+  await save(owner, plan, sortBy({ field: "number", direction: "asc" }));
+  assert.deepEqual(await shown(owner), { rows: ["January", "February", "March", "Undated"], cell: ["January", "March", "Undated", "gone"] });
+  // A calculated property, downwards; without a value still last.
+  await save(owner, plan, sortBy({ field: "twice", direction: "desc" }));
+  assert.deepEqual((await shown(owner))!.rows, ["March", "February", "January", "Undated"]);
+  // Options in their own order.
+  await save(owner, plan, sortBy({ field: "season", direction: "asc" }));
+  assert.equal((await shown(owner))!.rows[2], "March");
+  // By a hidden property: nothing of it for others, and their change keeps it.
+  await save(owner, plan, sortBy({ field: "secret", direction: "asc" }));
+  assert.deepEqual((await shown(owner))!.rows.slice(0, 3), ["March", "February", "January"]);
+  assert.ok(!("pickerSort" in (await seen(editor, plan)).fields[1]));
+  assert.equal(await shown(editor), undefined);
+  await save(editor, plan, (fields) => fields.map((f) => (f.id === "month" ? { ...f, name: "Moon" } : f)));
+  assert.deepEqual(await setting(), { field: "secret", direction: "asc" });
+  // Setting it themselves is as if the property did not exist.
+  await save(owner, plan, sortBy(undefined));
+  await save(editor, plan, sortBy({ field: "secret", direction: "asc" }));
+  assert.equal(await setting(), undefined);
+  await assert.rejects(save(owner, plan, sortBy({ field: "number", direction: "up" })));
+  // Another linked database or type: gone. Copies keep it, forms never see it.
+  await save(owner, plan, sortBy({ field: "number", direction: "asc" }));
+  const relation = (await seen(owner, plan)).fields[1];
+  assert.deepEqual(copiedPickerFilter(relation, new Map()).pickerSort, { field: "number", direction: "asc" });
+  assert.ok(!("pickerSort" in copiedPickerFilter({ ...relation, relationPage: undefined })));
+  assert.ok(!("pickerSort" in withoutPickerFilters([relation])[0]));
+  await save(owner, plan, (fields) => fields.map((f) => (f.id === "month" ? ({ ...f, type: "text", relationPage: undefined } as Field) : f)));
+  assert.equal(await setting(), undefined);
+});
 
 test("stored with the types; what does not work is left out without an error", async () => {
   const { people } = await setUp(filter(kind, month, { field: "gone", op: "eq", value: "x" }, { field: "kind", op: "gt", value: "1" }));

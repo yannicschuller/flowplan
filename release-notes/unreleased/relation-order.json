@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Relationen mit eigener Reihenfolge: In den Einstellungen einer Relation sortiert „Reihenfolge“ die Auswahl und die verknüpften Einträge nach einer Eigenschaft der verknüpften Datenbank.",
+  "en": "Relations in an order of your choice: “Order” in a relation's settings sorts the record picker and the linked records by a property of the linked database.",
+  "fr": "Relations dans l’ordre de votre choix : « Ordre », dans les réglages d’une relation, trie le choix des enregistrements et les enregistrements liés selon une propriété de la base de données liée.",
+  "zh": "自定义关联记录的顺序：关联属性设置中的“顺序”可按所关联数据库的某个属性排列选择列表和已关联的记录。",
+  "issues": [
+    2137
+  ]
+}

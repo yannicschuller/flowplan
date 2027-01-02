@@ -170,7 +170,7 @@ import { importTracker } from "@/lib/tracker-import";
 import { trackJob } from "@/lib/background-jobs";
 import { recordBacklinks } from "@/lib/relation-backlinks";
 import { recordContext } from "@/lib/record-context";
-import { pagePreview } from "@/lib/page-preview";
+import { pagePreview, recordPreview } from "@/lib/page-preview";
 import { blockPreview, searchBlocks } from "@/lib/block-links";
 import { withActivity } from "@/lib/page-activity";
 import { withTextTag } from "@/lib/text-since";
@@ -1168,7 +1168,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       // With ?full=1 the whole document (page cards on whiteboards, #549),
       // with an ETag: the cards' refresh gets 304 while nothing changed.
       if (url.searchParams.get("full") === "1") return jsonWithTag(req, await pagePreview(user, z.uuid().parse(path[1]), { full: true }));
-      return NextResponse.json(await pagePreview(user, z.uuid().parse(path[1])), {
+      // With ?row=<id> a record of this database (#2146).
+      const row = url.searchParams.get("row");
+      return NextResponse.json(row ? await recordPreview(user, z.uuid().parse(path[1]), z.uuid().parse(row)) : await pagePreview(user, z.uuid().parse(path[1])), {
         headers: { "Cache-Control": "no-store" },
       });
     }

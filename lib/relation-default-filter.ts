@@ -12,6 +12,7 @@ import { z } from "zod";
 import { filterSchema, operatorsFor, transformFilterGroup } from "./database-filters";
 import { EMPTY_PERSONAL, MAX_PERSONAL_FILTERS, readyPersonal } from "./personal-filters";
 import { relationFilterFields } from "./relation-matching-schema";
+import { withPickerSort } from "./relation-sort";
 import type { Field, Filter, FilterGroup } from "./types";
 
 // `type`: the property's type when the condition was set, by the server.
@@ -48,17 +49,18 @@ export function withPickerRules<F extends Pick<Field, "pickerFilter">>(field: F,
   const { pickerFilter: _old, ...rest } = field;
   return (rules.length ? { ...rest, pickerFilter: group(rules.slice(0, MAX_PERSONAL_FILTERS)) } : rest) as F;
 }
-// For readers without the linked database (forms, public links).
-export const withoutPickerFilters = (fields: Field[]) => fields.map((f) => (f.pickerFilter ? withPickerRules(f, []) : f));
+// For readers without the linked database (forms, public links): without
+// the order of its records (#2137) as well.
+export const withoutPickerFilters = (fields: Field[]) => fields.map((f) => (f.pickerFilter || f.pickerSort ? withPickerSort(withPickerRules(f, []), undefined) : f));
 
 // A relation in a copy (duplicates, templates, archives), after its linked
 // database was replaced: property ids stay the same in copies, records get
 // new ones (`rows`, given when the linked database was copied too). Without
 // a linked database there is nothing to filter.
 export function copiedPickerFilter<F extends Field>(field: F, rows?: ReadonlyMap<string, string>): F {
-  if (!field.pickerFilter) return field;
-  if (!field.relationPage) return withPickerRules(field, []);
-  if (!rows) return field;
+  if (!field.pickerFilter && !field.pickerSort) return field;
+  if (!field.relationPage) return withPickerSort(withPickerRules(field, []), undefined);
+  if (!rows || !field.pickerFilter) return field;
   const record = (value: string) => rows.get(value) ?? value;
   return withPickerRules(
     field,

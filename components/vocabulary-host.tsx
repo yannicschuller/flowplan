@@ -4,7 +4,7 @@
 // workspace with a vocabulary the person may read.
 //
 // The card opens like the previews of links (components/link-preview.tsx):
-// hovering a mark, reaching it with the keyboard or tapping it. It can be
+// hovering a mark or a link to its record, reaching it with the keyboard or tapping it. It can be
 // entered – its links are clickable and a long explanation scrolls – and
 // goes with a press elsewhere, Escape, typing or leaving the page. The
 // explanation is asked for then (GET /api/vocabulary/{database}/{record})
@@ -22,7 +22,7 @@ import { InlineText } from "./inline-text";
 import { layerHost } from "./layer-host";
 import { safeInsets } from "./safe-area";
 import { api } from "./ui";
-import { ADD_TERM_EVENT, knownTerm, openTerm, subscribeVocabulary, type AddTerm } from "./vocabulary-store";
+import { ADD_TERM_EVENT, knownTerm, linkedTerm, openTerm, subscribeVocabulary, type AddTerm } from "./vocabulary-store";
 import { useBackLayer } from "./use-back-layer";
 
 const ReadOnlyDocument = dynamic(() => loadView(() => import("./read-only-document").then((m) => m.ReadOnlyDocument)), { ssr: false });
@@ -89,7 +89,8 @@ function VocabularyCard() {
       setShown(null);
       opening = setTimeout(async () => {
         opening = null;
-        const key = target.getAttribute(VOCABULARY_ATTRIBUTE) || "";
+        const linked = target.matches(MARK) ? null : linkedTerm(target);
+        const key = linked ? `${linked.pageId}:${linked.rowId}` : target.getAttribute(VOCABULARY_ATTRIBUTE) || "";
         const [pageId, rowId] = key.split(":");
         if (!target.isConnected || !pageId || !rowId) return hide();
         const known = cache.current.get(key);
@@ -110,12 +111,20 @@ function VocabularyCard() {
       const mark = (node as Element | null)?.closest?.<HTMLElement>(MARK) ?? null;
       return mark && !mark.closest(".vocabulary-preview") ? mark : null;
     };
+    // A link to a term's record, a relation's for example (#2146): pointing
+    // at it or reaching it with Tab explains it, a click and Enter open it.
+    const termOf = (node: EventTarget | null) => {
+      const mark = markOf(node);
+      if (mark) return mark;
+      const link = (node as Element | null)?.closest?.<HTMLElement>('a[href*="#page="], [data-page-preview^="#page="]') ?? null;
+      return link && !link.closest('.sidebar, .link-preview, [aria-current="page"]') && linkedTerm(link) ? link : null;
+    };
     const inCard = (node: EventTarget | null) => !!card.current && node instanceof Node && card.current.contains(node);
     const over = (event: PointerEvent) => {
       // Not while selecting or dragging, and touch taps instead.
       if (event.pointerType === "touch" || event.buttons) return;
       if (inCard(event.target)) return stay();
-      const mark = markOf(event.target);
+      const mark = termOf(event.target);
       if (mark) return show(mark, OPEN_AFTER);
       if (current.current && !closing) closing = setTimeout(hide, CLOSE_AFTER);
     };
@@ -132,7 +141,7 @@ function VocabularyCard() {
     };
     const cancel = () => (press = null);
     const focus = (event: FocusEvent) => {
-      const mark = markOf(event.target);
+      const mark = termOf(event.target);
       // Reached with the keyboard, not by a click.
       if (mark && mark === event.target && mark.matches(":focus-visible")) return show(mark, OPEN_AFTER);
       // The editor around the term taking the focus (the first tap into it)

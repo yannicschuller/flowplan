@@ -25,6 +25,7 @@ import { safeInsets } from "./safe-area";
 import { followShift, useFollowScroll } from "@/lib/scroll-follow";
 import { choiceChipClass } from "@/lib/option-colors";
 import { MAX_OPTION_LENGTH, searchOptions } from "@/lib/option-search";
+import { groupOptions } from "@/lib/option-sections";
 import { isMultiPerson } from "@/lib/person-values";
 import type { Field } from "@/lib/types";
 import { Avatar } from "./ui";
@@ -247,13 +248,18 @@ function OptionSearch({
     // sheet itself (#625), instead of floating over the window.
     [inline, setInline] = useState(false);
   const found = searchOptions(look.options, query, { exclude: multi ? chosen : [], canCreate: !!create && !look.person, labelOf: look.nameOf });
+  // By the property's sections (#2144), each with its heading; the best hit
+  // of a search is marked wherever it stands.
+  const groups = look.person ? null : groupOptions(field, found.matches);
+  const shown = groups ? groups.flatMap((g) => g.options) : found.matches;
+  const best = groups && found.matches.length ? shown.indexOf(found.matches[0]) : 0;
   const entries: Entry[] = [
-    ...found.matches.map((value) => ({ kind: "option" as const, value })),
+    ...shown.map((value) => ({ kind: "option" as const, value })),
     ...(found.create ? [{ kind: "create" as const, value: found.create }] : []),
   ];
   // The chosen option is highlighted when the list opens.
-  const [active, setActive] = useState(() => (multi ? 0 : Math.max(0, found.matches.indexOf(chosen[0] ?? ""))));
-  const current = Math.min(active, entries.length - 1);
+  const [active, setActive] = useState<number | null>(() => (multi ? null : Math.max(0, shown.indexOf(chosen[0] ?? ""))));
+  const current = Math.min(active ?? best, entries.length - 1);
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -463,7 +469,7 @@ function OptionSearch({
       }
     }
     setQuery("");
-    setActive(0);
+    setActive(null);
     void onPick(entry.value);
     if (!multi) onClose(true);
     else refocus();
@@ -534,6 +540,22 @@ function OptionSearch({
     ) : (
       <span className={look.chip(entry.value)}>{look.content(entry.value)}</span>
     );
+  const row = (entry: Entry, i: number) => (
+    <div
+      key={`${entry.kind}:${entry.value}`}
+      id={`${listId}-${i}`}
+      role="option"
+      // The chosen one; the marked one is the field's aria-activedescendant.
+      aria-selected={!multi && entry.kind === "option" && chosen[0] === entry.value}
+      aria-disabled={busy || undefined}
+      className={`fp-select-option${i === current ? " active" : ""}${!multi && entry.kind === "option" && chosen[0] === entry.value ? " selected" : ""}`}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
+      onClick={() => void pick(entry)}
+    >
+      {label(entry)}
+      {!multi && entry.kind === "option" && chosen[0] === entry.value && <Check size={14} aria-hidden />}
+    </div>
+  );
   const expanded = entries.length > 0;
   // The list: in the sheet below the search, or over the window (or dialog).
   const portal = (el: ReactNode) => (inline ? el : place ? createPortal(el, place.host) : null);
@@ -586,7 +608,7 @@ function OptionSearch({
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
-          setActive(0);
+          setActive(null);
         }}
         onKeyDown={keyDown}
       />
@@ -604,22 +626,24 @@ function OptionSearch({
             aria-label={look.person ? t(`Mitglieder für ${field.name}`, `Members for ${field.name}`) : t(`Optionen von ${field.name}`, `Options of ${field.name}`)}
             aria-multiselectable={multi || undefined}
           >
-            {entries.map((entry, i) => (
-              <div
-                key={`${entry.kind}:${entry.value}`}
-                id={`${listId}-${i}`}
-                role="option"
-                // The chosen one; the marked one is the field's aria-activedescendant.
-                aria-selected={!multi && entry.kind === "option" && chosen[0] === entry.value}
-                aria-disabled={busy || undefined}
-                className={`fp-select-option${i === current ? " active" : ""}${!multi && entry.kind === "option" && chosen[0] === entry.value ? " selected" : ""}`}
-                onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
-                onClick={() => void pick(entry)}
-              >
-                {label(entry)}
-                {!multi && entry.kind === "option" && chosen[0] === entry.value && <Check size={14} aria-hidden />}
-              </div>
-            ))}
+            {groups ? (
+              <>
+                {groups.map((g, n) => {
+                  const from = groups.slice(0, n).reduce((sum, before) => sum + before.options.length, 0);
+                  return (
+                    <div key={g.section?.id ?? ""} role="group" aria-labelledby={`${listId}-section-${n}`}>
+                      <div className="fp-select-group" id={`${listId}-section-${n}`} role="presentation">
+                        {g.section?.name ?? t("Ohne Abschnitt", "No section")}
+                      </div>
+                      {g.options.map((_, i) => row(entries[from + i], from + i))}
+                    </div>
+                  );
+                })}
+                {entries.slice(shown.length).map((entry, i) => row(entry, shown.length + i))}
+              </>
+            ) : (
+              entries.map(row)
+            )}
           </div>
           {!expanded && (
             <p className="option-picker-empty muted">

@@ -1,5 +1,6 @@
 "use client";
 import { singleKeyOff } from "@/lib/keymap";
+import { OptionChecks, OptionItems } from "./option-groups";
 import { choiceChipClass, optionColor } from "@/lib/option-colors";
 import { useT } from "./i18n";
 import { focusKeys, tabStop } from "./choice-keys";
@@ -32,6 +33,7 @@ import { TagCellInput } from "./tag-cell-input";
 import { OptionInput, type CreateOption } from "./option-picker";
 import { isMultiPerson, personIds } from "@/lib/person-values";
 import { PageIcon } from "./ui";
+import type { RelationOrder } from "@/lib/relation-order";
 import { searchRelation } from "@/lib/relation-search";
 import { useRelationFilter, type RelationFilterSource } from "./use-relation-filter";
 import { ClockCounterClockwise, Cube, Eye, PencilSimple, Plus } from "@phosphor-icons/react";
@@ -177,6 +179,7 @@ function CellInputBody({
   optionPicker,
   relationCreate,
   relationFilter,
+  relationOrder,
   keep = false,
   describedBy,
   autoComplete,
@@ -198,6 +201,8 @@ function CellInputBody({
   // The filter in a relation's picker (#1694). Left out for forms and shared
   // records, whose readers do not see the related database itself.
   relationFilter?: RelationFilterSource;
+  // The order set on a relation (#2137): its records as the picker lists them.
+  relationOrder?: RelationOrder;
   // A formatted text property (#126, lib/inline-markdown.ts) edited with
   // its formatting. Left out for the title, page properties and forms
   // (answers are plain text; the server escapes them).
@@ -369,7 +374,7 @@ function CellInputBody({
       <RelationPicker
         key={f.id}
         name={f.name}
-        rows={related[f.relationPage || ""]}
+        rows={relationOrder?.rows ?? related[f.relationPage || ""]}
         titleOf={(r) => linkedTitle(r, f.relationPage, { members, related, schemas, t })}
         value={Array.isArray(value) ? (value as string[]) : []}
         disabled={disabled}
@@ -424,10 +429,6 @@ function CellInputBody({
       />
     );
   if (["select", "person"].includes(f.type)) {
-    const options =
-      f.type === "person"
-        ? members.map((u) => ({ id: u.id, name: u.name }))
-        : (f.options || []).map((s) => ({ id: s, name: s }));
     return (
       <Select
         aria-label={f.name}
@@ -437,11 +438,15 @@ function CellInputBody({
         onChange={(e) => onChange(e.target.value)}
       >
         {!keep && <option value="">{t("Auswählen …", "Select …")}</option>}
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
+        {f.type === "person" ? (
+          members.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name}
+            </option>
+          ))
+        ) : (
+          <OptionItems field={f} />
+        )}
       </Select>
     );
   }
@@ -451,26 +456,29 @@ function CellInputBody({
   if (f.type === "multiselect")
     return (
       <div className="multi-options">
-        {(f.options || []).map((o) => (
-          <label className="checkbox-label" key={o}>
-            <input
-              type="checkbox"
-              disabled={disabled}
-              checked={Array.isArray(value) && value.includes(o)}
-              onChange={(e) =>
-                onChange(
-                  e.target.checked
-                    ? [...(Array.isArray(value) ? value : []), o]
-                    : (Array.isArray(value) ? value : []).filter(
-                        (s) => s !== o,
-                      ),
-                )
-              }
-            />
-            {/* A coloured option as its chip (#242). */}
-            {optionColor(f, o) ? <span className={choiceChipClass(f, o)}>{o}</span> : o}
-          </label>
-        ))}
+        <OptionChecks
+          field={f}
+          item={(o) => (
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                disabled={disabled}
+                checked={Array.isArray(value) && value.includes(o)}
+                onChange={(e) =>
+                  onChange(
+                    e.target.checked
+                      ? [...(Array.isArray(value) ? value : []), o]
+                      : (Array.isArray(value) ? value : []).filter(
+                          (s) => s !== o,
+                        ),
+                  )
+                }
+              />
+              {/* A coloured option as its chip (#242). */}
+              {optionColor(f, o) ? <span className={choiceChipClass(f, o)}>{o}</span> : o}
+            </label>
+          )}
+        />
       </div>
     );
   // Aliases: other names, separated by commas.

@@ -5,7 +5,7 @@
 // database page stays as small as it was. Which entries it has decides
 // lib/column-fit.ts headerMenuOptions; the actions are the view's own
 // (components/database-view.tsx).
-import { ArrowsOutLineHorizontal, EyeSlash, Funnel, PencilSimple, PushPin, PushPinSlash, SortAscending, SortDescending, Table } from "@phosphor-icons/react";
+import { ArrowElbowDownLeft, ArrowLineRight, ArrowsOutLineHorizontal, EyeSlash, Funnel, PencilSimple, PushPin, PushPinSlash, SortAscending, SortDescending, Table } from "@phosphor-icons/react";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { useT } from "./i18n";
 import { fitColumnWidth, headerMenuOptions } from "@/lib/column-fit";
@@ -25,6 +25,8 @@ export default function ColumnHeaderMenu({
   onHide,
   onFit,
   onFreeze,
+  wraps,
+  onWrap,
   onClose,
 }: {
   x: number;
@@ -43,6 +45,9 @@ export default function ColumnHeaderMenu({
   onHide: () => void;
   onFit: (all: boolean) => void;
   onFreeze: () => void;
+  // The column shows its whole content (#638, #2136).
+  wraps: boolean;
+  onWrap: () => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -70,6 +75,9 @@ export default function ColumnHeaderMenu({
   if (can.fit)
     items.push(
       "separator",
+      wraps
+        ? { icon: <ArrowLineRight />, label: t("Nicht umbrechen", "Do not wrap"), run: onWrap }
+        : { icon: <ArrowElbowDownLeft />, label: t("Zellen umbrechen", "Wrap cells"), run: onWrap },
       { icon: <ArrowsOutLineHorizontal />, label: t("Breite an Inhalt anpassen", "Fit width to content"), run: () => onFit(false) },
       { icon: <Table />, label: t("Alle Spalten anpassen", "Fit all columns"), run: () => onFit(true) },
     );

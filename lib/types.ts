@@ -211,16 +211,24 @@ export type Field = {
   id: string;
   name: string;
   type: FieldType;
+  // What it is for (#2136), shown when pointing at its name.
+  description?: string;
   options?: string[];
   // Colour per option (#242, lib/option-colors.ts); options without one
   // keep the look they had before.
   optionColors?: Record<string, import("./option-colors").OptionColor>;
+  // Named sections of the options (#2144, lib/option-sections.ts); `options`
+  // stays the list of all of them, in the order shown. Unset: none.
+  optionSections?: import("./option-sections").OptionSection[];
   formula?: string;
   relationPage?: string;
   // "relation": "Filter beim Auswählen" (#1709, lib/relation-default-filter.ts)
   // – the conditions its picker opens with, on properties of the linked
   // database.
   pickerFilter?: import("./relation-default-filter").PickerFilter;
+  // "relation": "Reihenfolge" (#2137, lib/relation-sort.ts) – how its picker
+  // and its cells show the linked database's records.
+  pickerSort?: import("./relation-sort").PickerSort;
   // "relation": "Bei den Unterseiten zeigen" (#2013, lib/linked-sub-pages.ts)
   // – its records also show below the sub-pages of the record.
   showWithSubPages?: boolean;
@@ -333,6 +341,8 @@ export type View = {
   default?: boolean;
   id: string;
   name: string;
+  // What the view is for (#2136), shown when pointing at its tab.
+  description?: string;
   // The record template "New" uses in this view (#2004,
   // lib/view-template.ts); one that is gone counts as none.
   template?: string;
@@ -400,6 +410,8 @@ export type View = {
   sidePanel?: import("./side-panel").SidePanelPlace;
   // Table: cells wrap to show their whole content (#638); unset is one line.
   wrapCells?: boolean;
+  // Table: the columns that differ from wrapCells (#2136, lib/wrap-columns.ts).
+  wrapFields?: Record<string, boolean>;
   // Table: every other row lightly shaded ("Zeilen abwechselnd hinterlegen");
   // unset is off.
   zebra?: boolean;

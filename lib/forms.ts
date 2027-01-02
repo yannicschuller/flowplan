@@ -1,6 +1,8 @@
 import { mapAsync } from "./each-async";
 import { recordTitle } from "./record-title";
 import { withoutPickerFilters } from "./relation-default-filter";
+import { withoutDescriptions } from "./field-descriptions";
+import { withoutSections } from "./option-sections";
 import { escapeInline, isFormattedText } from "./inline-markdown";
 import { cleanRichAnswer, FILE_REF, richAnswerEmpty, richAnswerHtml, richAnswerImages, richAnswerInline, richAnswerPlain, richTarget } from "./form-rich-text";
 import { appOrigin } from "./public-pages";
@@ -104,7 +106,7 @@ export async function getForm(token: string, user: Identity | null) {
       })),
     }),
     title: config.title || f.title,
-    fields: withoutPickerFilters(questions),
+    fields: withoutSections(withoutDescriptions(withoutPickerFilters(questions))),
     // Choices for people and relations, only for signed-in members; guests
     // see nobody of the workspace but themselves.
     members: internal

@@ -2,6 +2,8 @@ import { withoutConditionalRules, withoutHiddenRules } from "./field-required";
 import { knowsFormat, newerLayouts } from "./document-format";
 import { OLDER_EDITOR } from "./document-format-guard";
 import { withoutPickerFilters } from "./relation-default-filter";
+import { withoutDescriptions } from "./field-descriptions";
+import { withoutSections } from "./option-sections";
 import { withFlowletData } from "./flowlet-copy";
 import { isTagField } from "./page-properties";
 import { embedPageId } from "./page-embed";
@@ -231,7 +233,7 @@ export async function sharedContent(token: string, pageId?: string, rowId?: stri
 async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
   const s = await source(token, pageId, rowId);
   if (s.record) return await sharedRecordContent(token, s, s.record);
-  const fields = withoutConditionalRules(withoutPickerFilters(guestFields(s.fields, s.pages)));
+  const fields = withoutConditionalRules(withoutSections(withoutDescriptions(withoutPickerFilters(guestFields(s.fields, s.pages)))));
   // Choices for relations: records of shared databases (title only).
   const related: Record<string, { id: string; cells: { title: string } }[]> =
     {};
@@ -327,7 +329,7 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
   };
 }
 async function sharedRecordContent(token: string, s: Awaited<ReturnType<typeof source>>, scope: RecordScope) {
-  const fields = withoutConditionalRules(withoutPickerFilters(recordWritableFields(scope)));
+  const fields = withoutConditionalRules(withoutSections(withoutDescriptions(withoutPickerFilters(recordWritableFields(scope)))));
   // Only the files this record uses (lib/record-share.ts recordFile).
   const files = await flatMapAsync([...(await recordFileIds(scope))].slice(0, 500), async (fid) => {
     const f = await one<{ id: string; name: string; mime: string }>(

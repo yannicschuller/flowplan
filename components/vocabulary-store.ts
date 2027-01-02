@@ -16,9 +16,10 @@
 // change asks again at most once a minute.
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { requestOpen } from "@/lib/open-place";
-import { pageLocationHash } from "@/lib/page-location";
+import { foreignPageLink, pageLocationHash, parsePageLocation } from "@/lib/page-location";
 import type { VocabularyAnswer, VocabularyList } from "@/lib/vocabulary-mark";
 import type { VocabularyMatcher } from "@/lib/vocabulary-match";
+import { knownPage } from "./page-link-icons-store";
 import { apiIfChanged } from "./ui";
 
 type PagePlace = { id: string; space_id: string };
@@ -164,6 +165,17 @@ export function termToAdd(text: string): string | null {
   if (!addableVocabularies().length || text.includes("\n")) return null;
   const name = text.replace(/\s+/g, " ").trim();
   return name.length >= 2 && name.length <= 100 && /[\p{L}\p{N}]/u.test(name) ? name : null;
+}
+
+// The record of a vocabulary a link or a pin on a whiteboard points to
+// (#2146): it shows its explanation like a marked term. Null for everything
+// else, also a link to one block of the record.
+export function linkedTerm(target: Element | null): { pageId: string; rowId: string } | null {
+  const href = target?.getAttribute("href") || target?.getAttribute("data-page-preview") || "";
+  if (!loaded || !href.includes("#page=") || foreignPageLink(href, window.location.origin, knownPage)) return null;
+  const place = parsePageLocation(href.slice(href.indexOf("#")));
+  if (!place?.rowId || place.blockId || !loaded.answer.vocabularies.some((v) => v.id === place.pageId)) return null;
+  return { pageId: place.pageId, rowId: place.rowId };
 }
 
 export function openTerm(pageId: string, rowId: string) {

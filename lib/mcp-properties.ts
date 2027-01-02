@@ -6,6 +6,7 @@
 // title rules, option renames that take the records along, relations,
 // rollups, AI properties, hidden properties kept as they are. What the
 // dialog checks in the browser before it sends (formulas) is checked here.
+import { DESCRIPTION_MAX } from "./field-descriptions";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { HttpError } from "./auth";
@@ -17,6 +18,7 @@ import { dateFormats, FORMULA_DATE_FORMAT, formulaFormats, numberFormats } from 
 import { LINK_FORMAT, linkIconOffered } from "./cell-links";
 import { FORMULA_MAX_LENGTH, rewriteFormulaReferences, validateFormula } from "./formula";
 import { OPTION_COLORS } from "./option-colors";
+import { carrySections, cleanSections, foldSectionName, MAX_OPTION_SECTIONS, MAX_SECTION_NAME } from "./option-sections";
 import { cleanOptions, type OptionRename } from "./option-renames";
 import { BUTTON_LABEL_MAX } from "./record-button";
 import { requirePage } from "./permissions";
@@ -60,6 +62,7 @@ export const PROPERTY_TYPE_TEXT =
 const SETTING_TYPES: Record<string, readonly FieldType[]> = {
   options: ["select", "multiselect"],
   optionColors: ["select", "multiselect"],
+  optionSections: ["select", "multiselect"],
   renameOptions: ["select", "multiselect"],
   tagOptions: ["multiselect"],
   format: ["number", "formula", "date", "created_at", "updated_at"],
@@ -85,11 +88,19 @@ const SETTING_TYPES: Record<string, readonly FieldType[]> = {
 };
 const option = z.string().trim().min(1).max(100);
 export const propertySettings = {
+  description: z.string().trim().max(DESCRIPTION_MAX).optional().describe("every type: what the property is for, shown at its name (empty removes it)"),
   options: z.array(option).max(1000).optional().describe("select/multiselect: the options in their order (replaces the list)"),
   optionColors: z
     .record(option, z.enum(OPTION_COLORS))
     .optional()
     .describe(`select/multiselect: a colour per option (${OPTION_COLORS.join(", ")}); new options without one get the next free colour`),
+  optionSections: z
+    .array(z.object({ name: z.string().trim().min(1).max(MAX_SECTION_NAME), options: z.array(option).max(1000) }))
+    .max(MAX_OPTION_SECTIONS)
+    .optional()
+    .describe(
+      "select/multiselect with own options: named sections of the options in their order, e.g. To-do, In progress, Complete (replaces the sections; [] removes them, the options stay). Options of the property only, each in one section; the others stand after all sections",
+    ),
   tagOptions: z.boolean().optional().describe("multiselect: the workspace's tags are the options (a new value creates a tag)"),
   format: z
     .string()
@@ -188,8 +199,23 @@ function assertSettings(type: FieldType, change: PropertyChange) {
 // The plain settings of a change on the property (relations, rollups and
 // formulas follow in links()).
 function applySettings(field: Field, change: PropertyChange) {
+  if (change.description !== undefined) field.description = change.description || undefined;
   if (change.options !== undefined) field.options = cleanOptions(change.options);
   if (change.optionColors !== undefined) field.optionColors = { ...field.optionColors, ...change.optionColors };
+  // Sections by name (#2144): one that stays keeps its id, and with it the
+  // filters on it. Options given by section alone are in the order given.
+  if (change.optionSections !== undefined) {
+    const old = field.optionSections || [];
+    const named = change.optionSections.map((s) => ({
+      id: old.find((o) => foldSectionName(o.name) === foldSectionName(s.name))?.id ?? randomUUID(),
+      name: s.name,
+      options: cleanOptions(s.options),
+    }));
+    const unknown = named.flatMap((s) => s.options).find((o) => !field.options?.includes(o));
+    if (unknown !== undefined) throw new HttpError(400, `Die Option „${unknown}“ gibt es in „${field.name}“ nicht.`);
+    if (change.options === undefined) field.options = cleanOptions([...named.flatMap((s) => s.options), ...(field.options || [])]);
+    field.optionSections = cleanSections(named, field.options || []);
+  }
   if (change.tagOptions !== undefined) field.tagOptions = change.tagOptions || undefined;
   if (change.format !== undefined) field.format = change.format || undefined;
   if (change.decimals !== undefined) field.decimals = change.decimals;
@@ -367,6 +393,8 @@ export async function updateProperty(user: Identity, page: Page, key: string, ch
       field.optionColors = Object.fromEntries(
         Object.entries(old.optionColors).map(([o, c]) => [renames.find((r) => r.from === o)?.to ?? o, c]),
       );
+    // …and its section.
+    field.optionSections = carrySections(old.optionSections, renames, before);
   }
   applySettings(field, change);
   const fields = db.fields.map((f) => (f.id === old.id ? field : f));

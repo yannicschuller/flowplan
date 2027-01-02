@@ -9,6 +9,7 @@
 // tokens) create spaces, a space's managers change and duplicate it
 // ("space.duplicate", as "Duplicate space" in its settings). Encrypted spaces stay
 // with the interface (their keys live in the browser).
+import { DESCRIPTION_MAX } from "./field-descriptions";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { HttpError } from "./auth";
@@ -26,6 +27,8 @@ import { chartConfigError, chartSchema, defaultChart } from "./database-chart";
 import { dateTypes, filterOperators, operatorsFor, usesMovingDate } from "./database-filters";
 import { relativeDateNames } from "./relative-dates";
 import { isMovingDate, MOVING_DATES } from "./moving-dates";
+import { hasOwnOptions } from "./option-colors";
+import { foldSectionName, isSectionValue, sectionValue } from "./option-sections";
 import { canGroupField } from "./database-groups";
 import { readableDatabase } from "./field-access";
 import { databaseSettings } from "./database-settings";
@@ -66,6 +69,7 @@ const LAYOUT_SETTINGS: Record<string, readonly View["type"][]> = {
   checklist: ["checklist"],
   tree: ["table"],
   wrapCells: ["table"],
+  wrapColumns: ["table"],
   zebra: ["table"],
   tableStyle: ["table"],
   frozenColumns: ["table"],
@@ -88,7 +92,7 @@ const condition = z.object({
   property: property.describe("Property name or ID"),
   op: z.enum(filterOperators).describe("Operator; which fit a property depends on its type (the error lists them)"),
   value: z.union([z.string().max(500), z.number(), z.boolean()]).optional().describe("The value: text, number, YYYY-MM-DD, an option, a person (e-mail or name), a record ID (a relation, or a rollup that lists records); for in_relative/not_in_relative a range such as today, this_week, past_days; date comparisons (eq, neq, before, after, on_or_before, on_or_after, between) also take a moving date, worked out anew every day: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end"),
-  values: z.array(z.string().max(500)).max(100).optional().describe("any_of, none_of, all_of: the values. On a multiselect with the tags as options a tag matches the tags below it too (\"Health\" matches \"Health/Skin/Eczema\"); eq/neq stay exact"),
+  values: z.array(z.string().max(500)).max(100).optional().describe("any_of, none_of, all_of: the values. On a multiselect with the tags as options a tag matches the tags below it too (\"Health\" matches \"Health/Skin/Eczema\"); eq/neq stay exact. On a select or multiselect with `optionSections`, \"@section:<name or id>\" (here or as `value` of eq/neq) stands for every option of that section, also those added later"),
   to: z.string().max(500).optional().describe("between: the upper bound (a moving date too)"),
   days: z.number().int().min(1).max(36600).optional().describe("past_days/next_days: the number of days"),
   timeZone: z.string().max(100).optional().describe("Relative dates: IANA time zone (default UTC)"),
@@ -104,6 +108,12 @@ const group: z.ZodType<GroupIn> = z.lazy(() =>
 const settings = z.object({
   tree: z.boolean().optional().describe("table: records below their parent record (subtasks); clears the grouping"),
   wrapCells: z.boolean().optional().describe("table: cells show their whole content"),
+  wrapColumns: z
+    .array(z.object({ property, wrap: z.boolean() }))
+    .max(80)
+    .nullable()
+    .optional()
+    .describe("table: single columns (name or ID) that differ from wrapCells; null: none"),
   zebra: z.boolean().optional().describe("table: every other row lightly shaded (default false)"),
   tableStyle: z.enum(["classic", "minimal"]).optional().describe("table: classic (framed, shaded header and group rows; default) or minimal (no frame, no column dividers, no shading; rows keep a light divider)"),
   frozenColumns: z
@@ -150,6 +160,7 @@ export const setViewInput = z.object({
   view: z.string().min(1).max(500).optional().describe("ID or name of the view to change or delete (read_page or query_database list them); without it a new view"),
   delete: z.boolean().optional().describe("true: delete the view (the records stay)"),
   name: z.string().trim().min(1).max(100).optional(),
+  description: z.string().trim().max(DESCRIPTION_MAX).optional().describe("What the view is for, shown at its tab (empty removes it)"),
   type: z.enum(VIEW_LAYOUTS).optional().describe("Layout; default for a new view: table"),
   position: z.number().int().min(1).max(MAX_VIEWS).optional().describe("Place among the view tabs: 1 = first"),
   default: z.boolean().optional().describe("Opens first when the database opens"),
@@ -242,6 +253,9 @@ export function viewInfo(view: View, fields: Field[]) {
   const extra = {
     ...(view.tree ? { tree: true } : {}),
     ...(view.wrapCells ? { wrapCells: true } : {}),
+    ...(view.type === "table" && view.wrapFields
+      ? { wrapColumns: Object.entries(view.wrapFields).filter(([id]) => readable.has(id)).map(([id, wrap]) => ({ property: name(id), wrap })) }
+      : {}),
     ...(view.type === "table" && view.zebra ? { zebra: true } : {}),
     ...(view.type === "table" && view.tableStyle === "minimal" ? { tableStyle: "minimal" } : {}),
     ...(view.type === "table" && view.frozenFields ? { frozenColumns: view.frozenFields.filter((id) => readable.has(id)).map((id) => name(id)) } : {}),
@@ -261,6 +275,7 @@ export function viewInfo(view: View, fields: Field[]) {
   return {
     id: view.id,
     name: view.name,
+    ...(view.description ? { description: view.description } : {}),
     type: view.type,
     ...(view.default ? { default: true } : {}),
     ...(view.groupBy ? { groupBy: name(view.groupBy) ?? "(hidden)" } : {}),
@@ -295,6 +310,15 @@ function filterFrom(input: ConditionIn, ctx: Context): Filter {
     const wanted = fold(value);
     return ctx.members.find((m) => m.id === value || fold(m.email) === wanted || fold(m.name) === wanted)?.id ?? value;
   };
+  // A section of the options by name or id (#2144), stored by its id.
+  const choice = (value: string) => {
+    if (!isSectionValue(value) || !hasOwnOptions(field)) return value;
+    const key = value.slice(sectionValue("").length);
+    const section = field.optionSections?.find((s) => s.id === key) ?? field.optionSections?.find((s) => foldSectionName(s.name) === foldSectionName(key));
+    if (!section)
+      throw new HttpError(404, `Den Abschnitt „${key}“ gibt es in „${field.name}“ nicht. Vorhanden: ${(field.optionSections || []).map((s) => s.name).join(", ") || "–"}.`);
+    return sectionValue(section.id);
+  };
   const relative = input.op === "in_relative" || input.op === "not_in_relative";
   const value = input.value === undefined ? "" : String(input.value);
   if (relative && !Object.hasOwn(relativeDateNames, value))
@@ -306,8 +330,8 @@ function filterFrom(input: ConditionIn, ctx: Context): Filter {
   return {
     field: field.id,
     op: input.op,
-    value: person(value),
-    ...(input.values ? { values: input.values.map(person) } : {}),
+    value: choice(person(value)),
+    ...(input.values ? { values: input.values.map((v) => choice(person(v))) } : {}),
     ...(input.to !== undefined ? { to: input.to } : {}),
     ...(input.days !== undefined ? { days: input.days } : {}),
     ...(zoned ? { timeZone: input.timeZone || "UTC" } : input.timeZone ? { timeZone: input.timeZone } : {}),
@@ -371,6 +395,7 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
     ? structuredClone(old)
     : { id: randomUUID(), name: args.name ?? type, type, filters: [], sorts: [], ...(type === "timeline" ? { timeline: NEW_TIMELINE } : {}), ...(type === "gallery" ? { gallery: newGallery } : {}) };
   if (args.name !== undefined) next.name = args.name;
+  if (args.description !== undefined) next.description = args.description || undefined;
   if (old && args.type !== undefined && args.type !== old.type) {
     next.type = args.type;
     // A new timeline draws calm arrows, as in the "Add view" dialog.
@@ -470,6 +495,12 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       }
     }
     if (s.wrapCells !== undefined) next.wrapCells = s.wrapCells || undefined;
+    if (s.wrapColumns !== undefined) {
+      // Columns hidden from this person keep what they have.
+      const kept = Object.entries(old?.wrapFields ?? {}).filter(([id]) => !readable.has(id));
+      const given = (s.wrapColumns ?? []).map((c) => [findProperty(fields, c.property).id, c.wrap] as const);
+      next.wrapFields = kept.length || given.length ? Object.fromEntries([...kept, ...given]) : undefined;
+    }
     if (s.zebra !== undefined) next.zebra = s.zebra || undefined;
     if (s.tableStyle !== undefined) next.tableStyle = s.tableStyle === "minimal" ? "minimal" : undefined;
     if (s.frozenColumns !== undefined)

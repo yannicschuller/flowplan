@@ -80,25 +80,29 @@ In den Einstellungen einer Eigenschaft schaltest du **Pflichtfeld – Darf nicht
 Klickst du in der Tabelle auf eine Zelle einer Auswahl oder Mehrfachauswahl – oder im Eintrag und im Feed auf den Wert –, öffnet sich die Liste der Optionen mit einem Suchfeld.
 
 - **Tippen filtert:** Groß- und Kleinschreibung und Akzente zählen nicht („cafe“ findet „Café“); Optionen, die mit dem Getippten beginnen, stehen oben. Mit den Pfeiltasten wählst du aus, <kbd>Enter</kbd> übernimmt, <kbd>Esc</kbd> schließt ohne Änderung.
-- **Neue Option:** Gibt es das Getippte noch nicht, steht in der Liste **„…“ erstellen** – <kbd>Enter</kbd> oder ein Tipp darauf legt die Option in der Eigenschaft an (mit der nächsten Farbe der Reihe, wie in den Einstellungen) und setzt sie gleich im Eintrag. Den Umweg über die Spaltenüberschrift brauchst du dafür nicht mehr.
-- **Mehrfachauswahl:** Die Liste bleibt nach jeder Wahl offen, damit du gleich die nächste Option suchen kannst. <kbd>Esc</kbd> schließt.
+- **Neue Option:** Gibt es das Getippte noch nicht, steht in der Liste **„…“ erstellen** – <kbd>Enter</kbd> oder ein Tipp darauf legt die Option an (mit der nächsten Farbe der Reihe) und setzt sie gleich im Eintrag.
+- **Mehrfachauswahl:** Die Liste bleibt nach jeder Wahl offen. <kbd>Esc</kbd> schließt.
 - **Abwählen:** Was gewählt ist, steht als Chips über dem Suchfeld. ✕ am Chip entfernt den Wert. Mit der Tastatur entfernt <kbd>Rückschritt</kbd> im leeren Suchfeld den letzten; <kbd>←</kbd> und <kbd>→</kbd> wechseln zwischen den Chips, <kbd>Entf</kbd> entfernt den, auf dem du stehst. Das lässt sich rückgängig machen.
-- **Wer darf erstellen:** Nur wer die Eigenschaften der Datenbank ändern darf. Alle anderen, die Einträge bearbeiten (etwa in einer [verknüpften Datenbank](/views#verknuepfte-datenbanken)), finden nur vorhandene Optionen; Leser ändern nichts.
-- Eine Option, die es in anderer Schreibweise schon gibt („erledigt“ neben „Erledigt“), wird nicht doppelt angelegt – die vorhandene wird gewählt. Optionen sind höchstens 100 Zeichen lang.
+- **Wer darf erstellen:** Nur wer die Eigenschaften der Datenbank ändern darf. Wer sonst Einträge bearbeitet (etwa in einer [verknüpften Datenbank](/views#verknuepfte-datenbanken)), findet nur vorhandene Optionen; Leser ändern nichts.
+- Eine Option, die es in anderer Schreibweise schon gibt („erledigt“ neben „Erledigt“), wird nicht doppelt angelegt. Optionen sind höchstens 100 Zeichen lang.
 - **Aus Text:** {since=0.16.0} Wird eine Text-Eigenschaft zur Auswahl oder Mehrfachauswahl, werden ihre Werte zu Optionen – schon vor dem Speichern im Feld **Optionen** sichtbar, höchstens 1000 (die häufigsten); eine Mehrfachauswahl teilt an Kommas.
 
 ### Farben der Optionen
 
 Jede Option einer Auswahl oder Mehrfachauswahl kann ihre eigene Farbe haben, dieselben neun wie bei den [Tags](/page-tags). Die Farbe zeigt sich überall, wo der Wert steht: Tabelle, Board-Spalten, Liste, Galerie, Feed, Gruppen, Filter, im Eintrag, bei Mehrfachauswahlen in Formularen und auf veröffentlichten Seiten.
 
-- **Ändern:** In den Einstellungen der Eigenschaft (Klick auf die Spaltenüberschrift) steht unter den Optionen jede Option als Chip – ein Klick darauf öffnet die Farben. Schneller geht es am Wert selbst: Rechtsklick auf einen Chip in der Tabelle oder auf die Überschrift einer Board-Spalte, Farbe wählen. Das wird sofort gespeichert; **Rückgängig** im Hinweis stellt die alte Farbe wieder her.
-- **Neue Optionen** bekommen von selbst die nächste Farbe der Reihe, die in der Eigenschaft noch frei ist – ob du sie in den Einstellungen tippst, auf dem Board eine Spalte anlegst, [beim Auswählen anlegst](#optionen-suchen-und-anlegen) oder sie per Import, API, Vorlage oder KI dazukommen; „Erledigt“, „In Arbeit“, „Hoch“ und „Mittel“ bleiben grün, blau, rot und gelb. {since=0.13.2} Eine umbenannte Option behält ihre Farbe.
-- **Reihenfolge:** {since=0.14.3} Zieh eine Option in den Einstellungen am Griff an eine andere Stelle (Touchscreen: lange drücken) oder nutze <kbd>Alt</kbd>+Pfeiltaste bzw. **Nach vorn**/**Nach hinten** im Menü der Option. Board-Spalten und [Sortierung](/views) folgen ihr.
-- **Farben automatisch vergeben** färbt alle Optionen der Eigenschaft auf einmal der Reihe nach (vorhandene Farben werden ersetzt). **Rückgängig** daneben oder Schließen ohne Speichern verwirft das, **Speichern** übernimmt es.
-- **Bestehende Datenbanken:** Optionen ohne Farbe haben einmalig eine bekommen – die aus der [Zeitleiste](/timeline), wenn sie in der Eigenschaft noch frei war. {since=0.13.2}
+- **Ändern:** In den Einstellungen der Eigenschaft (Klick auf die Spaltenüberschrift) steht jede Option als Chip – ein Klick öffnet die Farben. Schneller: Rechtsklick auf einen Chip in der Tabelle oder die Überschrift einer Board-Spalte. Das wird sofort gespeichert; **Rückgängig** im Hinweis stellt die alte Farbe wieder her.
+- **Neue Optionen** bekommen von selbst die nächste freie Farbe der Reihe – ob du sie in den Einstellungen tippst, auf dem Board eine Spalte anlegst, [beim Auswählen anlegst](#optionen-suchen-und-anlegen) oder sie per Import, API, Vorlage oder KI dazukommen; „Erledigt“, „In Arbeit“, „Hoch“ und „Mittel“ bleiben grün, blau, rot und gelb. {since=0.13.2} Eine umbenannte Option behält ihre Farbe.
+- **Reihenfolge:** {since=0.14.3} Zieh eine Option am Griff (Touchscreen: lange drücken) oder nutze <kbd>Alt</kbd>+Pfeiltaste oder ihr Menü. Board-Spalten und [Sortierung](/views) folgen ihr.
+- **Farben automatisch vergeben** färbt alle Optionen der Reihe nach und ersetzt vorhandene Farben. **Rückgängig** oder Schließen ohne Speichern verwirft das.
+- **Bestehende Datenbanken:** Optionen ohne Farbe haben einmalig eine bekommen – die der [Zeitleiste](/timeline), wenn sie frei war. {since=0.13.2}
 - **Import:** Der HTML-Export von Notion bringt die Farben der Optionen mit (Notions Braun wird Orange, „Standard“ Grau), ebenso AFFiNE; CSV, Markdown, Jira und Trello bekommen Farben der Reihe nach. Beim Verschieben oder Kopieren von Einträgen in eine andere Datenbank nehmen neue Optionen ihre Farbe mit. Der CSV-Export enthält keine Farben.
 - **API und MCP:** `database.update` nimmt und liefert `optionColors`, z. B. `{"Offen": "blue"}`. Ohne `optionColors` bleiben die gespeicherten Farben, `{}` entfernt sie.
 - Eine Mehrfachauswahl mit den Tags des Arbeitsbereichs ([unten](#mehrfachauswahl-mit-den-tags-des-arbeitsbereichs)) zeigt die Farben der Tags.
+
+### Abschnitte {since=0.18.0}
+
+**Abschnitt hinzufügen** unter den Optionen gliedert sie, etwa in „Offen“, „In Arbeit“ und „Fertig“. Optionen ziehst du hinein oder wählst **Abschnitt** in ihrem Menü; entfernst du einen Abschnitt, bleiben sie. Die Auswahl zeigt die Namen als Überschriften, und ein [Filter](/databases#filtern-sortieren-gruppieren) nimmt einen ganzen Abschnitt samt später ergänzten Optionen. Aus Notion (Verbindung) kommen die Gruppen eines Status mit. API: `optionSections`, im Filter `@section:<id>`.
 
 ### Formatierter Text
 

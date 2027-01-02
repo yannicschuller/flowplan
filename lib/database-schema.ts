@@ -10,6 +10,7 @@ import { studyViewSchema } from "./study-schema";
 import { filterSchema, filterGroupSchema } from "./database-filters";
 import { z } from "zod";
 import { OPTION_COLORS } from "./option-colors";
+import { MAX_OPTION_SECTIONS, MAX_SECTION_NAME } from "./option-sections";
 import { LINK_DISPLAYS } from "./cell-links";
 import { MAX_ORDERED_ROWS } from "./row-order";
 import { LIST_TITLE_MAX, LIST_TITLE_MIN } from "./list-title-width";
@@ -18,6 +19,7 @@ import { calculationsSchema } from "./database-summary";
 import { pickerFilterSchema } from "./relation-default-filter";
 import { fieldDefaultSchema } from "./field-defaults";
 import { BUTTON_LABEL_MAX } from "./record-button";
+import { DESCRIPTION_MAX } from "./field-descriptions";
 const str = z.string().min(1).max(500);
 // Field-level permissions (lib/field-access.ts).
 const accessRule = z.union([
@@ -61,6 +63,8 @@ export const field = z.object({
     "next_step",
     "button",
   ]),
+  // What it is for (#2136), shown when pointing at its name.
+  description: z.string().max(DESCRIPTION_MAX).optional(),
   // Up to 100 own options; a property with the workspace's tags as its
   // options (`tagOptions`) mirrors all tags (lib/tag-fields.ts).
   options: z.array(z.string().max(100)).max(1000).optional(),
@@ -70,6 +74,14 @@ export const field = z.object({
     .record(z.string().max(100), z.enum(OPTION_COLORS))
     .refine((colors) => Object.keys(colors).length <= 1000)
     .optional(),
+  // Named sections of the options (#2144, lib/option-sections.ts).
+  optionSections: z
+    .array(z.object({ id: z.string().min(1).max(100), name: z.string().max(MAX_SECTION_NAME), options: z.array(z.string().max(100)).max(1000) }))
+    .max(MAX_OPTION_SECTIONS)
+    .optional()
+    .describe(
+      "Since 0.18.0 (#2144), select and multiselect with options of their own: named sections of the options, in order. An option is in one section at most; `options` stays the list of all options and decides the order within a section, and the server sorts it section by section, options without a section last. Names are unique (letter case aside): two of the same become one; options the property does not have are dropped. Left out: the stored sections stay; `[]` removes them, not the options. A filter takes a whole section with the value `@section:<id>` (`eq`, `neq`, `any_of`, `none_of`, `all_of`).",
+    ),
   formula: z.string().max(2000).optional(),
   relationPage: z.string().optional(),
   // "Filter beim Auswählen" (#1709, lib/relation-default-filter.ts).
@@ -78,6 +90,11 @@ export const field = z.object({
     .describe(
       "Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.",
     ),
+  // "Reihenfolge" (#2137, lib/relation-sort.ts).
+  pickerSort: z
+    .object({ field: z.string().min(1).max(500), direction: z.enum(["asc", "desc"]) })
+    .optional()
+    .describe("Since 0.18.0, relations: the order in which the app shows the linked database's records in the picker and in cells, by one of its properties (`field`). Display only: the value keeps the order in which the records were linked. Left out without an error where the property does not exist or is hidden from you."),
   // "Bei den Unterseiten zeigen" (#2013, lib/linked-sub-pages.ts).
   showWithSubPages: z.boolean().optional().describe("Since 0.18.0, relations: also list the linked records below the record's sub-pages"),
   relationField: z.string().optional(),
@@ -140,6 +157,8 @@ export const view = z
   .object({
     id: str,
     name: str,
+    // What the view is for (#2136), shown when pointing at its tab.
+    description: z.string().max(DESCRIPTION_MAX).optional(),
     type: z.enum([
       "table",
       "board",
@@ -246,6 +265,12 @@ export const view = z
     // (text wraps, chips wrap), each row as tall as its tallest cell; unset
     // is one line with an ellipsis.
     wrapCells: z.boolean().optional(),
+    // Table: the columns that differ from wrapCells (#2136,
+    // lib/wrap-columns.ts).
+    wrapFields: z
+      .record(z.string().min(1).max(500), z.boolean())
+      .refine((fields) => Object.keys(fields).length <= 500)
+      .optional(),
     // Table: "Zeilen abwechselnd hinterlegen" – every other row lightly
     // shaded (zebra rows); unset is off.
     zebra: z.boolean().optional(),

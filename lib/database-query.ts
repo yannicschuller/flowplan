@@ -29,7 +29,7 @@
 import { all, sql } from "./db";
 import type { Param } from "./db-driver/types";
 import { cellLabels, computedCells, needsRelatedRows, queryRows, rowComparator, type QueryLabels } from "./database";
-import { effectiveFilterGroup, filterCount, matchesFilterGroup, withoutMovingDates } from "./database-filters";
+import { bySection, effectiveFilterGroup, filterCount, matchesFilterGroup, wantedNames, withoutMovingDates } from "./database-filters";
 import { resolveMeGroup } from "./me-filter";
 import { calendarDay } from "./relative-dates";
 import { isFormattedText } from "./inline-markdown";
@@ -276,7 +276,9 @@ function condition(d: Dialect, f: Filter, field: Field, fields: Field[]): Fragme
     case "any_of":
     case "none_of":
     case "all_of": {
-      const wanted = (f.values || []).map((x) => x.toLowerCase());
+      // A section (#2144) stands for its options.
+      const names = wantedNames(f, field);
+      const wanted = [...new Set(names.flat())];
       if (!wanted.length) return f.op === "none_of" ? null : FALSE;
       if (!wanted.every((w) => ASCII.test(w))) return null;
       // A property with the tags as options (#1045, lib/tag-paths.ts): a
@@ -299,7 +301,7 @@ function condition(d: Dialect, f: Filter, field: Field, fields: Field[]): Fragme
         return { sql, params: [...whole.params, ...item.params] };
       };
       if (f.op === "any_of") return maybe(wanted);
-      if (f.op === "all_of") return and(wanted.map((w) => maybe([w])));
+      if (f.op === "all_of") return and(names.map((of) => (of.length ? maybe(of) : FALSE)));
       // none_of: only records that certainly hold one of them are left out.
       const whole = isOneOf(V, wanted);
       let item: Fragment = FALSE;
@@ -341,7 +343,7 @@ export function filterSql(group: FilterGroup, fields: Field[], hidden: Set<strin
       // matchesFilterGroup(): a condition on an unknown property is false.
       if (!field) return FALSE;
       if (hidden.has(field.id)) return null;
-      return condition(d, withoutMovingDates(rule, field, now), field, fields);
+      return condition(d, bySection(withoutMovingDates(rule, field, now), field), field, fields);
     });
     return g.join === "and" ? and(parts) : or(parts);
   };

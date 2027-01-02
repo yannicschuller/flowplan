@@ -22,6 +22,9 @@ import { setPageModeOverride } from "@/lib/read-mode";
 import { useOpenMode } from "@/lib/page-mode-client";
 import { pinnedColumnLefts, pinnedColumnWidth, SELECTION_COLUMN, stickyLeft, tableWidth } from "@/lib/pinned-column";
 import { frozenFirst, frozenIds, toggleFrozen } from "@/lib/frozen-columns";
+import { withWrap, wrapsColumn } from "@/lib/wrap-columns";
+import { DESCRIPTION_MAX } from "@/lib/field-descriptions";
+import { described, showDescription } from "./description-tip";
 import { clampPage, PAGE_SIZES, pageSizeOf } from "@/lib/table-pages";
 import { defaultColumnWidth } from "@/lib/column-widths";
 import { formulaHref, isLinkField, LINK_FORMAT, linkIconHref, linkIconOffered, showsLinkIcon, type LinkFieldType } from "@/lib/cell-links";
@@ -87,6 +90,7 @@ import { tagLabel } from "@/lib/tag-paths";
 import { isTagField } from "@/lib/page-properties";
 import { convertsToOptions, optionsFromValues, plainValue } from "@/lib/select-conversion";
 import { cleanOptions, hasOwnSettings, mergesOf, optionRenames, type OptionRename } from "@/lib/option-renames";
+import { carrySections, cleanSections, orderBySections } from "@/lib/option-sections";
 import { OPTION_COLORS, carryColors, choiceChipClass, colorOptions, columnTint, hasOwnOptions, legacyOptionColor, optionColor, type OptionColor } from "@/lib/option-colors";
 import { foldOption } from "@/lib/option-search";
 import { SprintContext } from "./sprint-context";
@@ -369,7 +373,7 @@ import {
   UNIT_MAX,
   unitFormat,
 } from "@/lib/field-format";
-import { DraftInput } from "./draft-input";
+import { DraftInput, DraftTextarea } from "./draft-input";
 import { NumberInput } from "./number-field";
 import { SkipOccurrence } from "./skip-occurrence";
 import dynamic from "next/dynamic";
@@ -448,9 +452,11 @@ import {
 import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
 import { RelationFilterBar } from "./relation-filter-bar";
+import { relationOrder } from "@/lib/relation-order";
 import { relationFilterFields } from "@/lib/relation-matching-schema";
 import { initialPickerFilter } from "@/lib/relation-default-filter";
 import { RelationDefaultFilter } from "./relation-default-filter";
+import { RelationSortSetting } from "./relation-sort-setting";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
@@ -851,6 +857,17 @@ function DatabaseViewBody({
     () => ({ ...data.related, [page.id]: data.rows }),
     [data.related, data.rows, page.id],
   );
+  // The records of each relation with an order of its own (#2137).
+  const relationOrders = useMemo(
+    () =>
+      new Map(
+        data.database.fields
+          .filter((f) => f.type === "relation" && f.pickerSort)
+          .map((f) => [f.id, relationOrder(f, related, { ...data.relatedSchemas, [page.id]: data.database.fields }, { members })]),
+      ),
+    [data.database.fields, data.relatedSchemas, related, members, page.id],
+  );
+  const relationOrderOf = (f: Field) => relationOrders.get(f.id);
   // The databases a relation can link, grouped by space (#520).
   const linkableDatabases = useMemo(() => pages.filter((p) => p.kind === "database" && !p.deleted_at), [pages]);
   const linkableGroups = useDatabaseGroups(linkableDatabases, { pages });
@@ -1336,8 +1353,10 @@ function DatabaseViewBody({
   const phoneLayout = useMedia(PHONE_MEDIA);
   const viewRecordMode = recordOpenAs ?? recordOpenFor(pageOpenChoice, viewRecordOpenMode(view, recordLayout));
   // "Zellen umbrechen" (#638): the table's cells show their whole content
-  // (app/globals.css .wrap-cells caps each at ten lines).
-  const wrapCells = view.type === "table" && !!view.wrapCells;
+  // (app/globals.css .wrap-cell caps each at ten lines), all of them or
+  // single columns (#2136).
+  const wraps = (f: Field) => view.type === "table" && wrapsColumn(view, f.id);
+  const someWrap = visibleFields.some(wraps);
   // "Inhaltshinweis anzeigen" (#1096, on unless turned off): the table's
   // title cell marks records with content, its tooltip the start of the
   // record's preview (lib/record-previews.ts) – no document is read for it.
@@ -4117,13 +4136,13 @@ function DatabaseViewBody({
     if (isButton(f)) return place === "button" ? null : recordButton(r, f);
     // Formatted text (#126).
     if (isFormattedText(f, fields))
-      return cellText(v).trim() ? <InlineText value={cellText(v)} links={place !== "button"} oneLine={place === "button" || (place === "cell" && !wrapCells)} /> : <span className="muted">—</span>;
+      return cellText(v).trim() ? <InlineText value={cellText(v)} links={place !== "button"} oneLine={place === "button" || (place === "cell" && !wraps(f))} /> : <span className="muted">—</span>;
     if (f.type === "files") {
       const names = new Map((data.files || []).map((x) => [x.url, x.name]));
       const urls = fileUrls(v);
       // "Zellen umbrechen" (#1311): the images as thumbnails that follow
       // the column's width, the other files as chips.
-      if (place === "cell" && wrapCells && urls.length > 0) {
+      if (place === "cell" && wraps(f) && urls.length > 0) {
         const mimes = new Map((data.files || []).map((x) => [x.url, x.mime]));
         return (
           <FileThumbnails
@@ -4250,7 +4269,8 @@ function DatabaseViewBody({
         </span>
       );
     if (f.type === "relation" || f.type === "rollup") {
-      const ids = Array.isArray(v) ? (v as string[]) : [];
+      const linked = Array.isArray(v) ? (v as string[]) : [];
+      const ids = relationOrderOf(f)?.ids(linked) ?? linked;
       const nameOf = (target: Row | undefined) => (target ? linkedTitle(target, linkedPage, labelContext) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available"));
       // Each related record links to its own entry.
       return (
@@ -4391,10 +4411,11 @@ function DatabaseViewBody({
     if (isFormattedText(f, fields)) return <span className="record-value-text"><InlineText value={cellText(v)} links={false} /></span>;
     if (f.type === "date") return typeof v === "string" ? formatFieldDate(v, f) : null;
     const linkedPage = listedDatabase(f, labelContext);
-    if (f.type === "relation" || (f.type === "rollup" && linkedPage && Array.isArray(v) && v.length))
+    const linked = Array.isArray(v) ? (v as string[]) : [];
+    if (f.type === "relation" || (f.type === "rollup" && linkedPage && linked.length))
       return (
         <span className="record-value-links">
-          {(Array.isArray(v) ? (v as string[]) : []).map((rid) => {
+          {(relationOrderOf(f)?.ids(linked) ?? linked).map((rid) => {
             const target = related[linkedPage || ""]?.find((x) => x.id === rid);
             return target ? (
               // Opens the linked record, as in the table (#1942); beside it the row edits.
@@ -4552,6 +4573,7 @@ function DatabaseViewBody({
             optionPicker={optionPicker(f)}
             relationCreate={relationCreate(f)}
             relationFilter={relationFilter(f)}
+            relationOrder={relationOrderOf(f)}
             onChange={(next, from) => {
               const result = updateCell(r, f, next, from);
               if (closes) done();
@@ -5209,6 +5231,17 @@ function DatabaseViewBody({
       path.map((g, i) => [levels[i]!.id, groupCellValue(levels[i]!, g.value)]),
     );
   }
+  // A group's name in its header: of a select or multi-select the option's
+  // chip, as a board's columns have it (#2145), else plain text.
+  function groupName(field: Field | undefined, group: DatabaseGroup) {
+    const chip = !group.missing && group.value !== null && (field?.type === "select" || field?.type === "multiselect");
+    return (
+      <span className={group.missing ? "group-missing" : chip ? chipClass(field, group.label) : undefined} {...(chip ? optionData(field, group.label) : {})}>
+        {chip && isTagField(field) && <TagSymbol icon={tagByName(tagOptions.tags, group.label).icon} />}
+        {group.label}
+      </span>
+    );
+  }
   function deepHeader(path: DatabaseGroup[], closed: boolean) {
     const g = path.at(-1)!,
       where = path
@@ -5243,9 +5276,9 @@ function DatabaseViewBody({
             size={13}
             style={{ transform: closed ? undefined : "rotate(90deg)" }}
           />
-          <span className={g.missing ? "group-missing" : undefined}>{g.label}</span>
-          <span className="muted">{g.rows.length}</span>
+          {groupName(deeperFields[level - 3], g)}
         </button>
+        <span className="muted group-count">{g.rows.length}</span>
         <span className="group-summary">{summaries(g.rows)}</span>
         {canCreate && (
           <button
@@ -5355,9 +5388,9 @@ function DatabaseViewBody({
             size={14}
             style={{ transform: closed ? undefined : "rotate(90deg)" }}
           />
-          <span className={sub.missing ? "group-missing" : undefined}>{sub.label}</span>
-          <span className="muted">{sub.rows.length}</span>
+          {groupName(subField, sub)}
         </button>
+        <span className="muted group-count">{sub.rows.length}</span>
         <span className="group-summary">{summaries(sub.rows)}</span>
         {canSubEdit && (
           <button
@@ -5377,8 +5410,6 @@ function DatabaseViewBody({
     );
   }
   function groupHeader(group: DatabaseGroup) {
-    // A gallery's groups carry their option's chip, as a board's columns do.
-    const chip = view.type === "gallery" && !group.missing && group.value !== null && (groupField?.type === "select" || groupField?.type === "multiselect");
     return (
       <div
         className="database-group-header"
@@ -5429,19 +5460,7 @@ function DatabaseViewBody({
               transform: collapsed(group.key) ? undefined : "rotate(90deg)",
             }}
           />
-          <span
-            className={
-              group.missing
-                ? "group-missing"
-                : chip
-                  ? chipClass(groupField, group.label)
-                  : undefined
-            }
-            {...(chip ? optionData(groupField, group.label) : {})}
-          >
-            {chip && isTagField(groupField!) && <TagSymbol icon={tagByName(tagOptions.tags, group.label).icon} />}
-            {group.label}
-          </span>
+          {groupName(groupField, group)}
         </button>
         <span className="muted group-count">{group.rows.length}</span>
         <span className="group-summary">{summaries(group.rows)}</span>
@@ -5578,7 +5597,7 @@ function DatabaseViewBody({
             role="gridcell"
             tabIndex={-1}
             onFocus={(e) => (focusedCell.current = editingCell?.touch ? null : { rowId: r.id, fieldId: f.id, groupKey, el: e.target })}
-            className={`${stickyCell(f, i).className}${aiStatus.fresh.has(`${r.id}:${f.id}`) ? " ai-filled" : ""}`.trim() || undefined}
+            className={`${stickyCell(f, i).className}${wraps(f) ? " wrap-cell" : ""}${aiStatus.fresh.has(`${r.id}:${f.id}`) ? " ai-filled" : ""}`.trim() || undefined}
             style={stickyCell(f, i).style}
             title={lockedTitle(f, r)}
             onClick={(e) => {
@@ -5655,12 +5674,13 @@ function DatabaseViewBody({
                   optionPicker={optionPicker(f)}
                   relationCreate={relationCreate(f)}
                   relationFilter={relationFilter(f)}
+                  relationOrder={relationOrderOf(f)}
                   onCancel={() => closeCell(r.id, f.id, groupKey)}
                 />
               </InlineCellEditor>
             ) : (
               <span
-                className={f.id === fields[0].id ? "title-cell" : wrapCells ? (f.type === "files" ? "cell-wrap cell-files" : "cell-wrap") : ""}
+                className={f.id === fields[0].id ? "title-cell" : wraps(f) ? (f.type === "files" ? "cell-wrap cell-files" : "cell-wrap") : ""}
                 style={tree && f.id === fields[0].id ? { paddingLeft: tree.depth * 18 } : undefined}
               >
                 {tree && f.id === fields[0].id && (
@@ -5735,7 +5755,7 @@ function DatabaseViewBody({
                     {!!r.cells[f.id] && <Check size={12} weight="bold" aria-hidden />}
                   </button>
                 ) : (
-                  display(r, f, "cell", wrapCells ? undefined : CELL_VALUES)
+                  display(r, f, "cell", wraps(f) ? undefined : CELL_VALUES)
                 )}
               </span>
             )}
@@ -5928,6 +5948,7 @@ function DatabaseViewBody({
         onCancel={done}
         relationCreate={relationCreate(f)}
         relationFilter={relationFilter(f)}
+        relationOrder={relationOrderOf(f)}
         upload={uploadFile}
         files={data.files}
         formatted={isFormattedText(f, fields)}
@@ -6341,7 +6362,7 @@ function DatabaseViewBody({
       <PhoneTools
         views={views.map((v) => {
           const Icon = viewIcons[v.type];
-          return { id: v.id, name: v.name, icon: <Icon size={15} aria-hidden /> };
+          return { id: v.id, name: v.name, description: v.description, icon: <Icon size={15} aria-hidden /> };
         })}
         current={view.id}
         onViewMenu={viewEditable ? (id) => openViewMenu(id, { x: 0, y: 0 }) : undefined}
@@ -6495,9 +6516,12 @@ function DatabaseViewBody({
                 key={v.id}
                 aria-current={v.id === view.id ? "true" : undefined}
                 className={`${v.id === view.id ? "selected" : ""}${viewDrop?.id === v.id ? (viewDrop.after ? " view-drop-after" : " view-drop-before") : ""}${draggedView === v.id ? " dragging" : ""}`}
-                onClick={() => {
-                  if (pressTab.swallowed() || v.id === view.id) return;
-                  switchView(v.id);
+                {...described(v.name, v.description)}
+                onClick={(e) => {
+                  if (pressTab.swallowed()) return;
+                  if (v.id !== view.id) switchView(v.id);
+                  // A mouse has shown it already.
+                  else if (v.description && (e.nativeEvent as PointerEvent).pointerType !== "mouse") showDescription(e.currentTarget, v.name, v.description);
                 }}
                 onDoubleClick={() => viewEditable && setRenamingView(v.id)}
                 // A right-click, or a finger held on the tab (touch screens
@@ -6893,7 +6917,7 @@ function DatabaseViewBody({
             }}
             aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
             aria-busy={paging.stale || undefined}
-            className={`data-table configurable-table${editable ? " with-selection" : ""}${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}${view.tableStyle === "minimal" ? " table-minimal" : ""}`}
+            className={`data-table configurable-table${editable ? " with-selection" : ""}${view.wrapCells ? " wrap-cells" : ""}${someWrap ? " some-wrap" : ""}${view.zebra ? " zebra-rows" : ""}${view.tableStyle === "minimal" ? " table-minimal" : ""}`}
             style={{
               // The selection column is wider on touch screens
               // (--selection-column, app/mobile-ux.css); the pinned first
@@ -6962,17 +6986,21 @@ function DatabaseViewBody({
                     <button
                       // Without the menu either, nothing to do here; else it
                       // stays reachable for Shift+F10 (#796).
-                      disabled={!allowFieldChanges && !viewEditable}
+                      disabled={!allowFieldChanges && !viewEditable && !f.description}
                       aria-disabled={!allowFieldChanges || undefined}
+                      {...described(f.name, f.description)}
                       className={
                         !allowFieldChanges ? "source-property-label" : undefined
                       }
                       title={
-                        !allowFieldChanges
+                        !allowFieldChanges && !f.description
                           ? t("Eigenschaften in der Quelldatenbank bearbeiten", "Edit properties in the source database")
                           : undefined
                       }
-                      onClick={() => allowFieldChanges && openFieldSettings(f)}
+                      onClick={(e) => {
+                        if (allowFieldChanges) openFieldSettings(f);
+                        else if (f.description) showDescription(e.currentTarget, f.name, f.description);
+                      }}
                       onKeyDown={(e) => {
                         if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
                         if (!optionsEditable && !viewEditable) return;
@@ -7657,6 +7685,7 @@ function DatabaseViewBody({
                         optionPicker={optionPicker(f)}
                         relationCreate={relationCreate(f)}
                         relationFilter={relationFilter(f)}
+                        relationOrder={relationOrderOf(f)}
                       />
                     ),
                   document: (
@@ -8089,6 +8118,21 @@ function DatabaseViewBody({
                       onCommit={(name) => {
                         const next = name.trim();
                         if (next && next !== view.name) void updateView({ name: next });
+                      }}
+                    />
+                  </SettingsRow>
+                  <SettingsRow label={t("Beschreibung", "Description")} htmlFor={`view-description-${view.id}`} wide>
+                    <DraftTextarea
+                      id={`view-description-${view.id}`}
+                      key={view.id}
+                      rows={2}
+                      maxLength={DESCRIPTION_MAX}
+                      placeholder={t("Wofür ist diese Ansicht?", "What is this view for?")}
+                      value={view.description ?? ""}
+                      disabled={!viewEditable}
+                      onCommit={(text) => {
+                        const next = text.trim() || undefined;
+                        if (next !== view.description) void updateView({ description: next });
                       }}
                     />
                   </SettingsRow>
@@ -8837,6 +8881,7 @@ function DatabaseViewBody({
               schemas={labelContext.schemas}
               relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
               relationFilter={relationFilter(fields.find((f) => f.id === bulkField)!)}
+              relationOrder={relationOrderOf(fields.find((f) => f.id === bulkField)!)}
               onChange={setBulkValue}
               upload={editable ? uploadFile : undefined}
               files={data.files}
@@ -9071,6 +9116,7 @@ function DatabaseViewBody({
                 "store",
               );
             // Conditions still without a value are left out (#1709).
+            draft.description = draft.description?.trim() || undefined;
             if (draft.pickerFilter) draft.pickerFilter = readyPersonal(draft.pickerFilter) as typeof draft.pickerFilter;
             // Options edited as text: a renamed option takes its records
             // along, an existing name written in its place merges it. That
@@ -9088,6 +9134,11 @@ function DatabaseViewBody({
               // Colours of the options left (#242); `{}` clears them.
               if (draft.optionColors)
                 draft.optionColors = Object.fromEntries(Object.entries(draft.optionColors).filter(([o]) => draft.options!.includes(o)));
+              // In the order shown, section by section (#2144).
+              if (draft.optionSections) {
+                draft.optionSections = cleanSections(draft.optionSections, draft.options);
+                draft.options = orderBySections(draft.options, draft.optionSections);
+              }
             }
             if (renames.length && carry === undefined) {
               setOptionConfirm(renames);
@@ -9220,6 +9271,17 @@ function DatabaseViewBody({
             />
           </label>
           <label>
+            {t("Beschreibung", "Description")}
+            <textarea
+              rows={2}
+              maxLength={DESCRIPTION_MAX}
+              placeholder={t("Wofür ist diese Eigenschaft?", "What is this property for?")}
+              value={fieldDraft.description ?? ""}
+              disabled={!editable || !allowFieldChanges || schemaBusy}
+              onChange={(e) => setFieldDraft((f) => ({ ...f, description: e.target.value || undefined }))}
+            />
+          </label>
+          <label>
             {t("Typ", "Type")}
             <Select
               aria-label={t("Eigenschaftstyp", "Property type")}
@@ -9232,12 +9294,13 @@ function DatabaseViewBody({
                   e.target.value === "@ai"
                     ? { ...f, type: AI_OUTPUT_TYPES.includes(f.type) ? f.type : "text", parent: undefined, ai: { prompt: f.ai?.prompt || "" } }
                     : e.target.value === "@parent"
-                    ? { ...f, type: "relation", parent: true, relationPage: page.id, pickerFilter: undefined, showWithSubPages: undefined, ai: undefined }
+                    ? { ...f, type: "relation", parent: true, relationPage: page.id, pickerFilter: undefined, pickerSort: undefined, showWithSubPages: undefined, ai: undefined }
                     : {
                         ...f,
                         type: e.target.value as FieldType,
                         parent: undefined,
                         pickerFilter: undefined,
+                        pickerSort: undefined,
                         showWithSubPages: undefined,
                         ai: undefined,
                         ...(() => {
@@ -9392,7 +9455,8 @@ function DatabaseViewBody({
                   setFieldDraft((f) => {
                     const options = e.target.value.split(",").map((s) => s.trim());
                     // A renamed option keeps its colour while typing (#242).
-                    return { ...f, options, optionColors: carryColors(f.optionColors, optionRenames(f.options || [], options)) };
+                    const renamed = optionRenames(f.options || [], options);
+                    return { ...f, options, optionColors: carryColors(f.optionColors, renamed), optionSections: carrySections(f.optionSections, renamed, f.options) };
                   });
                 }}
               />
@@ -9421,14 +9485,16 @@ function DatabaseViewBody({
                 colors={preview}
                 onChange={(option, color) => setFieldDraft((f) => ({ ...f, optionColors: { ...preview, ...f.optionColors, [option]: color } }))}
                 onReplace={(colors) => setFieldDraft((f) => ({ ...f, optionColors: colors }))}
-                // The options' order (#1105): saved with the property, the
-                // text field shows it at once.
-                onReorder={
+                sections={cleanSections(fieldDraft.optionSections, options)}
+                // The options' order (#1105) and sections (#2144): saved with
+                // the property, the text field shows the order at once.
+                onArrange={
                   editable && allowFieldChanges && !schemaBusy
                     ? (next) => {
                         setOptionsText(null);
                         setOptionConfirm(null);
-                        setFieldDraft((f) => ({ ...f, options: next }));
+                        // An empty list removes the stored sections.
+                        setFieldDraft((f) => ({ ...f, options: next.options, optionSections: next.sections.length || f.optionSections ? next.sections : undefined }));
                       }
                     : undefined
                 }
@@ -9744,6 +9810,7 @@ function DatabaseViewBody({
                       relationPage: e.target.value,
                       // Its conditions name properties of the database before (#1709).
                       pickerFilter: undefined,
+                      pickerSort: undefined,
                     }))
                   }
                 >
@@ -9823,6 +9890,10 @@ function DatabaseViewBody({
               members={members}
               onChange={(pickerFilter) => setFieldDraft((f) => ({ ...f, pickerFilter }))}
             />
+          )}
+          {/* The order of the picker and the cells (#2137). */}
+          {fieldDraft.type === "relation" && editable && allowFieldChanges && (
+            <RelationSortSetting field={fieldDraft} fields={targetFields(fieldDraft.relationPage)} onChange={(pickerSort) => setFieldDraft((f) => ({ ...f, pickerSort }))} />
           )}
           {fieldDraft.type === "rollup" && (
             <>
@@ -10548,6 +10619,7 @@ function DatabaseViewBody({
                     links
                     optionPicker={optionPicker(fields[0])}
                     relationFilter={relationFilter(fields[0])}
+                    relationOrder={relationOrderOf(fields[0])}
                     onChange={(v, from) => updateCell(selected, fields[0], v, from)}
                     keepRequired={requiredIn(fields[0], selected.cells, fields)}
                     upload={uploadFile}
@@ -10619,7 +10691,18 @@ function DatabaseViewBody({
                       <PropertyRow>
                         <span className="row-property-name">
                           <FieldTypeIcon field={f} />
-                          <span className="row-property-label">{f.name}</span>
+                          {f.description ? (
+                            <button
+                              type="button"
+                              className="row-property-label described-name"
+                              {...described(f.name, f.description)}
+                              onClick={(e) => showDescription(e.currentTarget, f.name, f.description!)}
+                            >
+                              {f.name}
+                            </button>
+                          ) : (
+                            <span className="row-property-label">{f.name}</span>
+                          )}
                           {requiredIn(f, selected.cells, fields) && <RequiredMark />}
                           {contactLocked(data.contacts, selected.id, f.id) && <LdapMarker />}
                           {isMissing(f, selected.cells, fields) && <RequiredMissing label />}
@@ -10967,7 +11050,7 @@ function DatabaseViewBody({
             { icon: <Trash />, label: t("Ansicht löschen", "Delete view"), danger: true, disabled: views.length < 2, run: () => void deleteView(v.id) },
           ];
           return viewMenu.sheet ? (
-            <PhoneViewMenu title={v.name} items={items} onClose={() => setViewMenu(null)} />
+            <PhoneViewMenu title={v.name} description={v.description} items={items} onClose={() => setViewMenu(null)} />
           ) : (
             <ContextMenu x={viewMenu.x} y={viewMenu.y} label={t("Ansicht", "View")} onClose={() => setViewMenu(null)} items={items} />
           );
@@ -11039,6 +11122,8 @@ function DatabaseViewBody({
                 onFit={(all) => void fitColumns(all ? visibleFields.map((x) => x.id) : [f.id])}
                 frozen={frozenColumns.includes(f.id)}
                 onFreeze={() => freezeColumn(f.id)}
+                wraps={wraps(f)}
+                onWrap={() => void updateView({ wrapFields: withWrap(view, f.id, !wraps(f)) })}
                 onClose={() => setHeaderMenu(null)}
               />
             </Suspense>

@@ -303,7 +303,9 @@ export function markdownToRawHtml(
   const footnoteRef: TokenizerAndRendererExtension = {
     name: "footnoteRef",
     level: "inline",
-    start: (src: string) => inlineStart(src, /\[\^|\^\[/, 2),
+    start(src: string) {
+      return inlineStart(src, /\[\^|\^\[/, 2, this.lexer.state.inLink);
+    },
     tokenizer(src: string) {
       const reference = /^\[\^([^\]\s]{1,64})\]/.exec(src);
       if (reference && notes.has(reference[1]))
@@ -343,7 +345,9 @@ export function markdownToRawHtml(
   const cloze: TokenizerAndRendererExtension = {
     name: "cloze",
     level: "inline",
-    start: (src: string) => inlineStart(src, /\{\{c\d{1,2}::/, 7),
+    start(src: string) {
+      return inlineStart(src, /\{\{c\d{1,2}::/, 7, this.lexer.state.inLink);
+    },
     tokenizer(src: string) {
       const found = /^\{\{c(\d{1,2})::((?:(?!\{\{|\}\}|::)[\s\S]){1,2000}?)(?:::((?:(?!\{\{|\}\})[^\n]){0,200}?))?\}\}/.exec(src);
       const n = found ? Number(found[1]) : 0;
@@ -360,7 +364,9 @@ export function markdownToRawHtml(
   const recordValue: TokenizerAndRendererExtension = {
     name: "recordValue",
     level: "inline",
-    start: (src: string) => inlineStart(src, '<span class="live-value"', 26),
+    start(src: string) {
+      return inlineStart(src, '<span class="live-value"', 26, this.lexer.state.inLink);
+    },
     tokenizer(src: string) {
       const found = /^<span class="live-value" data-record-value="[^"<>]{0,200}"(?: data-record-field="[\w-]{1,64}")?>[^<>\n]{0,400}<\/span>/.exec(src);
       return found ? { type: "recordValue", raw: found[0] } : undefined;
@@ -375,7 +381,9 @@ export function markdownToRawHtml(
   const dollarMath: TokenizerAndRendererExtension = {
     name: "dollarMath",
     level: "inline",
-    start: (src: string) => inlineStart(src, "$", 1),
+    start(src: string) {
+      return inlineStart(src, "$", 1, this.lexer.state.inLink);
+    },
     tokenizer(src: string) {
       if (src[0] !== "$" || src[1] === "`") return undefined;
       const math = dollarMathAt(src, 0);

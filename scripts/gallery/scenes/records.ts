@@ -25,6 +25,25 @@ async function databaseOf(ctx: SceneContext, title: string, fields: Record<strin
   return { id, rows };
 }
 
+// Requests with a stage in sections (#2144).
+function sectionedDatabase(ctx: SceneContext, rule?: Record<string, unknown>) {
+  const sections = [
+    { id: "todo", name: "To-do", options: ["New", "Planned"] },
+    { id: "doing", name: "In progress", options: ["Design", "Build", "Review"] },
+    { id: "done", name: "Complete", options: ["Shipped", "Declined"] },
+  ];
+  return databaseOf(
+    ctx,
+    "Requests",
+    [
+      { id: "title", name: "Name", type: "text" },
+      { id: "stage", name: "Stage", type: "select", options: [...sections.flatMap((s) => s.options), "On hold"], optionSections: sections },
+    ],
+    [{ title: "Dark mode", stage: "Build" }, { title: "Offline maps", stage: "New" }, { title: "Export as PDF", stage: "Shipped" }, { title: "Keyboard help", stage: "Review" }],
+    [{ id: "table", name: "All", type: "table", filters: [], sorts: [], default: true, ...(rule ? { filterGroup: { kind: "group", join: "and", rules: [rule] } } : {}) }],
+  );
+}
+
 // No "Related pages": they would be the same page or record of the other
 // variants. An open record gets its own with the rest around it.
 async function noRelatedPages(page: Page) {
@@ -564,6 +583,48 @@ export const recordScenes: Scene[] = [
       await filters.getByText("Result in the last test:").waitFor();
       // At the panel's lower edge: the message stays in view above it.
       await filters.evaluate((element) => element.scrollIntoView({ block: "end" }));
+    },
+  },
+  // Options in named sections (#2144): in the property's settings, in the
+  // picker of a record and in a filter that takes a whole section.
+  {
+    id: "option-sections-settings",
+    group: "Databases",
+    title: "Property settings (options in sections)",
+    covers: ["components/option-color-list.tsx", "app/option-colors.css", "lib/option-sections.ts"],
+    steps: async (page, ctx) => {
+      const { id } = await sectionedDatabase(ctx);
+      // Phones: as a table, whose heads open the settings.
+      if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
+      await ctx.open(`#page=${id}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Stage" }).click();
+      const settings = dialog(page, "Edit property");
+      await settings.getByRole("button", { name: "Add section" }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "option-sections-picker",
+    group: "Databases",
+    title: "Options in sections – picker of a record",
+    covers: ["components/option-picker.tsx", "app/option-colors.css"],
+    steps: async (page, ctx) => {
+      const { id, rows } = await sectionedDatabase(ctx);
+      await ctx.open(`#page=${id}&row=${rows[0]}`);
+      await waitDialog(page, RECORD);
+      await page.getByRole("button", { name: /^Stage: .*, change$/ }).click();
+      await page.getByRole("group", { name: "In progress", exact: true }).waitFor();
+    },
+  },
+  {
+    id: "option-sections-filter",
+    group: "Databases",
+    title: "Filter by a whole section of options",
+    covers: ["components/database-filter-editor.tsx", "components/option-groups.tsx", "app/option-colors.css"],
+    steps: async (page, ctx) => {
+      const { id } = await sectionedDatabase(ctx, { kind: "condition", field: "stage", op: "any_of", value: "", values: ["@section:doing", "New"] });
+      await ctx.open(`#page=${id}`);
+      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
+      await page.getByRole("checkbox", { name: "In progress (whole section)" }).waitFor();
     },
   },
 ];

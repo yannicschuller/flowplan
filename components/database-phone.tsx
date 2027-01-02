@@ -8,6 +8,7 @@
 // swipe goes, what it changes) are pure and live in lib/database-phone.ts.
 // Desktop never renders any of this: the view asks only in the phone layout
 // (lib/phone-media.ts).
+import { showDescription } from "./description-tip";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
@@ -695,7 +696,7 @@ export function PhoneTools({
   onViewMenu,
   without = [],
 }: {
-  views: { id: string; name: string; icon: ReactNode }[];
+  views: { id: string; name: string; description?: string; icon: ReactNode }[];
   current: string;
   onView: (id: string) => void;
   onAddView?: () => void;
@@ -763,9 +764,14 @@ export function PhoneTools({
                 aria-current={here ? "true" : undefined}
                 aria-haspopup={menu ? "dialog" : undefined}
                 {...(onViewMenu ? pressChip.bind(v.id) : {})}
-                onClick={() => {
+                aria-description={v.description}
+                onClick={(e) => {
                   if (pressChip.swallowed()) return;
-                  if (here) onViewMenu?.(v.id);
+                  // Its menu shows the description too (#2136).
+                  if (here && onViewMenu) onViewMenu(v.id);
+                  else if (here) {
+                    if (v.description) showDescription(e.currentTarget, v.name, v.description);
+                  }
                   else onView(v.id);
                 }}
               >

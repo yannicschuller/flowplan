@@ -186,7 +186,8 @@ export async function relatedForRows(
 // of a related database its records (the relation picker offers all of
 // them), their titles and icons (chips, filters, groups, charts: the
 // property "title" and the first one; of a title that is a relation, the
-// records of that database as well), and the properties its rollups read
+// records of that database as well), the property they are sorted by
+// (#2137), and the properties its rollups read
 // – followed through formulas and rollups of the related database, as
 // lib/database.ts computedCells() does, into further databases only where a
 // rollup leads there. The root database's own records come separately
@@ -246,6 +247,8 @@ export async function relatedForView(
   for (const field of ownFields) {
     if (field.type === "relation" && field.relationPage && (!asked || asked.has(field.id))) {
       work.push([field.relationPage, "title", true]);
+      // The order of its records (#2137): what it sorts by, by the names shown.
+      if (field.pickerSort) work.push([field.relationPage, field.pickerSort.field, true]);
       if (field.relationPage === root.id) ownRows = true;
     }
     if (field.type === "rollup" && (computes || asked?.has(field.id))) expand(ownFields, root.id, field);

@@ -6033,6 +6033,57 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #2145: the option's chip in the headings of groups and sub-groups.
+    id: "database-group-chips",
+    group: "Databases",
+    title: "Grouped table: the option's colour in the headings",
+    covers: ["components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Town plan" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Place", type: "text" },
+          { id: "area", name: "Area", type: "select", options: ["Harbour", "Old town"], optionColors: { Harbour: "blue", "Old town": "orange" } },
+          { id: "state", name: "State", type: "select", options: ["Open", "Closed"], optionColors: { Open: "green", Closed: "red" } },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true, groupBy: "area", subGroupBy: "state" }],
+      });
+      for (const cells of [
+        { title: "Lighthouse", area: "Harbour", state: "Open" },
+        { title: "Fish market", area: "Harbour", state: "Closed" },
+        { title: "Clock tower", area: "Old town", state: "Open" },
+        { title: "Bridge" },
+      ])
+        await ctx.command({ action: "row.create", pageId: db, cells });
+      await ctx.open(`#page=${db}`);
+      // Phones show the records as cards, below the first level's headings.
+      await page.locator(".database-subgroup-header .tag, .phone-group-head .tag").first().waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    // #2146: a link to a term's record explains it, not its database.
+    id: "vocabulary-record-link",
+    group: "Documents & editor",
+    title: "A link to a vocabulary's record, with the explanation",
+    covers: ["components/vocabulary-host.tsx", "components/link-preview.tsx"],
+    devices: ["desktop"],
+    steps: async (page, ctx) => {
+      const db = await glossary(ctx);
+      const { rows } = (await (await ctx.api.get(`/api/pages/${db}`)).json()) as { rows: { id: string; cells: Record<string, unknown> }[] };
+      const term = rows.find((r) => r.cells.title === "SLA")!;
+      await editorWith(page, ctx, `<p>Read this first: <a href="/#page=${db}&row=${term.id}">SLA</a></p><p>End</p>`);
+      // The terms are there once the plain word is marked.
+      await editor(page).locator(`a[href*="${term.id}"]`).hover();
+      await page.locator(".vocabulary-preview").getByText("What we promise customers").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
     // #1799: terms marked in the text, one with its explanation open.
     id: "vocabulary-marks",
     group: "Documents & editor",
@@ -8186,6 +8237,8 @@ const databaseScenes: Scene[] = [
     devices: ["desktop"],
     covers: [
       "components/relation-default-filter.tsx",
+      "components/relation-sort-setting.tsx",
+      "lib/relation-sort.ts",
       "components/relation-filter-bar.tsx",
       "components/database-view.tsx",
       "lib/relation-default-filter.ts",
@@ -8204,7 +8257,9 @@ const databaseScenes: Scene[] = [
       };
       await condition("Status", "Active");
       await condition("Country", "Germany");
-      await setting.scrollIntoViewIfNeeded();
+      const order = page.getByRole("group", { name: "Order", exact: true });
+      await order.getByLabel("Order by").selectOption({ label: "Country" });
+      await order.scrollIntoViewIfNeeded();
     },
   },
   // The picker of such a relation, just opened (also on phones).
@@ -8212,12 +8267,12 @@ const databaseScenes: Scene[] = [
     id: "record-relation-default-filter",
     group: "Databases",
     title: "Relation picker – opened with the property's filter",
-    covers: ["components/cell-input.tsx", "components/use-relation-filter.ts", "lib/relation-default-filter.ts"],
+    covers: ["components/cell-input.tsx", "components/use-relation-filter.ts", "lib/relation-default-filter.ts", "lib/relation-order.ts"],
     steps: async (page, ctx) => {
       const { orders, order } = await relationFilterExample(ctx);
       const { database: db } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
       const pickerFilter = { kind: "group", join: "and", rules: [{ kind: "condition", field: "status", op: "eq", value: "Active" }] };
-      await ctx.command({ action: "database.update", pageId: orders, version: db.version, views: db.views, fields: db.fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, pickerFilter } : f)) });
+      await ctx.command({ action: "database.update", pageId: orders, version: db.version, views: db.views, fields: db.fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, pickerFilter, pickerSort: { field: "title", direction: "desc" } } : f)) });
       await ctx.open(`#page=${orders}&row=${order}`);
       await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
       await page.locator(".relation-picker").getByText("· 3 matches").waitFor();
@@ -10388,6 +10443,41 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${db}`);
       if (ctx.phone) await button(page, "Show as a table").click();
       await page.locator(".data-table.wrap-cells tbody tr").nth(2).waitFor();
+    },
+  },
+  // One column wrapped, the others on one line, and a property with a
+  // description (#2136).
+  {
+    id: "database-column-description",
+    group: "Databases",
+    title: "One wrapped column and a property's description",
+    covers: ["components/description-tip.ts", "components/column-header-menu.tsx", "components/database-view.tsx", "lib/wrap-columns.ts"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Release plan" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      const about = "The step in our release process.\nOnly the release lead sets it to Done.";
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          ...database.fields.map((f: { id: string }) => (f.id === "status" ? { ...f, description: about } : f)),
+          { id: "notes", name: "Notes", type: "text" },
+          { id: "log", name: "Log", type: "text" },
+        ],
+        views: database.views.map((v: { type: string }) => (v.type === "table" ? { ...v, description: "Everything that ships next", wrapFields: { notes: true } } : v)),
+      });
+      const long = "Check the migration on a copy of the production data first, then write down every step that needed a manual fix. ";
+      const { id: row } = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Prepare the release notes", status: "In progress", notes: long, log: long } });
+      await ctx.command({ action: "row.create", pageId: db, cells: { title: "Short one", status: "Done", notes: "Done.", log: long } });
+      if (ctx.phone) {
+        await ctx.open(`#page=${db}&row=${row}`);
+        await page.getByRole("button", { name: "Status", exact: true }).tap();
+      } else {
+        await ctx.open(`#page=${db}`);
+        await page.locator('.data-table thead th[data-field-id="status"] button').first().hover();
+      }
+      await page.locator(".description-tip").waitFor();
     },
   },
   // Files cells with "Wrap cells" (#1311): several product photos of a

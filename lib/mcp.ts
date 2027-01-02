@@ -397,9 +397,13 @@ const fieldInfo = (f: Field, _: number, fields: Field[]) => ({
   type: f.type,
   // Formatted text (#126): the value is inline Markdown.
   ...(isFormattedText(f, fields) ? { markdown: true } : {}),
+  // What it is for (#2136).
+  ...(f.description ? { description: f.description } : {}),
   ...(f.options?.length ? { options: f.options } : {}),
   // Colours of the options (#242).
   ...(f.optionColors && Object.keys(f.optionColors).length ? { optionColors: f.optionColors } : {}),
+  // Their sections (#2144); a filter takes one as "@section:<id>".
+  ...(f.optionSections?.length ? { optionSections: f.optionSections } : {}),
   // The workspace's tags are the options; a new name creates a tag (#79).
   ...(f.tagOptions ? { tagOptions: true } : {}),
   // A date without time (#327): only YYYY-MM-DD; a time is refused.
