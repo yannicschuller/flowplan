@@ -28,8 +28,8 @@ function handOver() {
 
 export function closeKeyboard() {
   const active = document.activeElement as HTMLElement | null;
-  // With a picture or a diagram selected the focus is still in the document,
-  // but there is no caret whose end would close the keyboard.
+  // With a picture or a diagram selected the focus can still be in the
+  // document, but there is no caret whose end would close the keyboard.
   const caret = typing() && !active?.querySelector(".ProseMirror-selectednode");
   // Safari keeps the caret blinking otherwise.
   if (active?.closest("[contenteditable]")) window.getSelection()?.removeAllRanges();

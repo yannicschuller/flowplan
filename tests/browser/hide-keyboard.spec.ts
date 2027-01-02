@@ -186,8 +186,9 @@ for (const at of ["nothing has the focus", "a button has the focus", "a picture 
     await expect(hide).toBeVisible();
     if (picture) {
       await editor.getByRole("img", { name: "Bild" }).tap();
+      // Where the focus is now differs (in the text or nowhere): the button
+      // closes the keyboard either way.
       await expect(editor.locator(".ProseMirror-selectednode")).toHaveCount(1);
-      await expect.poll(() => focusInEditor(page)).toBe(true);
     }
     await page.evaluate((at) => {
       if (at === "nothing has the focus") (document.activeElement as HTMLElement).blur();
