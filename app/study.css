@@ -275,6 +275,7 @@
   cursor: grab;
 }
 .study-card[class*="swipe-"] {
+  z-index: 1;
   transition: border-color 120ms, background-color 120ms;
   background: color-mix(in srgb, var(--rating) 12%, var(--surface));
 }
@@ -382,7 +383,9 @@
   .study-focus-main > .study-card {
     margin-bottom: 0;
   }
+  /* Over the card's shadow, which reaches this far. */
   .study-focus-main > .study-card ~ .study-answer-bar {
+    position: relative;
     margin-bottom: auto;
   }
 }

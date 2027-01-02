@@ -910,7 +910,8 @@
   position: fixed;
   right: var(--space-4);
   bottom: var(--space-4);
-  z-index: var(--z-modal);
+  /* Over the page, under the dialogs and sheets it opens. */
+  z-index: calc(var(--z-modal-overlay) - 1);
   display: flex;
   flex-direction: column;
   width: min(600px, calc(100vw - 2 * var(--space-4)));

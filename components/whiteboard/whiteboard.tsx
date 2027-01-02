@@ -4084,7 +4084,7 @@ export default function Whiteboard({
                 <button
                   key={c}
                   className={`wb-swatch line${first.stroke === c ? " active" : ""}`}
-                  style={{ borderColor: c }}
+                  style={{ borderColor: barPalette.ink(c) }}
                   aria-label={t(`Linienfarbe ${colorName(c, t)}`, `Line colour ${colorName(c, t)}`)}
                   aria-pressed={first.stroke === c}
                   onClick={() => set({ stroke: c })}
@@ -6152,6 +6152,7 @@ export default function Whiteboard({
           {/* Pen or highlighter, colour, width and opacity (#455). */}
           <PenOptions
             settings={penSettings}
+            ink={barPalette.ink}
             onChange={(next) => {
               setPenSettings(next);
               savePenSettings(next);

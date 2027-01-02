@@ -351,8 +351,9 @@ button.folder-file-link {
   .folder-list.as-list > .folder-entry.is-public {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+  /* Beside the symbol, which stands on the name's line. */
   .as-list .folder-select {
-    grid-row: 1 / 3;
+    grid-row: 1;
   }
   .as-list .folder-more {
     grid-column: -2;

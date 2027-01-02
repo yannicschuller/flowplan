@@ -456,8 +456,9 @@
   border: 0;
   box-shadow: none;
 }
+/* In the dark the option's light line colour (app/vocabulary.css). */
 .timeline-range.milestone.colored::before {
-  background: color-mix(in srgb, var(--opt-fg) 70%, var(--opt-bg));
+  background: var(--opt-line, color-mix(in srgb, var(--opt-fg) 70%, var(--opt-bg)));
 }
 
 /* ---- the hint on links other links imply ---- */

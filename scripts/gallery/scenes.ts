@@ -5155,6 +5155,8 @@ const pages: Scene[] = [
         const [answer] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/admin/backups") && r.request().method() === "POST"), verify.click()]);
         if (answer.ok()) break;
       }
+      // This check's own result, not the last one's, which the page still shows.
+      await page.locator("#backup-list .sftp-progress").first().waitFor();
       await page.locator(".backup-job.ok, .backup-job.error").first().waitFor({ timeout: 30_000 });
     },
   },
@@ -13912,7 +13914,7 @@ const publicScenes: Scene[] = [
           { id: "end", name: "End", type: "date" },
           { id: "after", name: "After", type: "relation", relationPage: db },
         ],
-        views: [{ id: "plan", name: "Plan", type: "timeline", filters: [], sorts: [], dateField: "start", endDateField: "end", timeline: { scale: "month", showWeekends: true, dependencyField: "after" } }],
+        views: [{ id: "plan", name: "Plan", type: "timeline", filters: [], sorts: [], dateField: "start", endDateField: "end", timeline: { scale: "month", range: { from: "2026-10-01", to: "2026-10-31" }, showWeekends: true, dependencyField: "after" } }],
       });
       let before: string[] = [];
       for (const [title, start, end] of [["Book the hall", "2026-10-02", "2026-10-07"], ["Invite the stands", "2026-10-08", "2026-10-14"], ["Print the posters", "2026-10-15", "2026-10-21"], ["Opening", "2026-10-26", "2026-10-26"]])

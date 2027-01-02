@@ -78,7 +78,9 @@
   .queued-upload {
     min-height: var(--control-touch);
   }
-  .queued-upload .icon-button {
+  /* Also over the composer's own rule for its buttons (app/comment-content.css). */
+  .queued-upload .icon-button,
+  .comment-uploads .queued-upload > button.icon-button {
     width: var(--control-touch);
     height: var(--control-touch);
     margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) 0;

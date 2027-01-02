@@ -10,8 +10,10 @@
   font-size: var(--text-md);
   list-style: none;
 }
+/* No heading above it: the same room above as below. */
 .file-page-uploads > .upload-lines {
   max-width: none;
+  margin: -6px 0 0;
 }
 /* One row above the bar, also where a document's placeholder has two. */
 .upload-lines .upload-placeholder-status {

@@ -1363,12 +1363,12 @@ p.wb-frame-notes {
   background: var(--hover);
   color: var(--secondary);
 }
+/* The lines keep the colour worked out for the dark board (--wb-cell-line). */
 .wb-dark-canvas .wb-cell {
-  border-color: var(--border);
   color: var(--text);
 }
 .wb-dark-canvas .wb-cell.head {
-  background: var(--hover);
+  background: color-mix(in srgb, var(--text) 10%, var(--wb-cell-head));
 }
 .wb-dark-canvas .wb-cell-editor {
   background: var(--surface);
@@ -1549,6 +1549,7 @@ p.wb-frame-notes {
 .wb-video-player {
   aspect-ratio: 16 / 9;
   width: 100%;
+  margin-bottom: var(--space-2);
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--black);
