@@ -744,6 +744,8 @@ async function backgroundRefresh() {
     failed: failed.length ? failed : undefined,
     ...(offlinePlan.countsAsUpdate({ pages: changes.pages.length, others, failed }) ? { lastRefresh: Date.now() } : {}),
   };
+  // Counting took a moment: signed out meanwhile, nothing says "on" again.
+  if (!(await owner())) return;
   await (await caches.open(SETTINGS_CACHE)).put(OFFLINE_MARKER, new Response(JSON.stringify(next)));
 }
 self.addEventListener("periodicsync", (event) => {

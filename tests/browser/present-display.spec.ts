@@ -42,6 +42,9 @@ async function person(browser: Browser, name: string, phone: boolean, groups: st
     // the locale over it.
     extraHTTPHeaders: { "Accept-Language": "en-GB,en;q=0.9" },
     timezoneId: "Europe/Berlin",
+    // Answers made up by the test (page.route): in Safari the service worker
+    // asks itself, past them.
+    serviceWorkers: "block",
     ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 800 } }),
     storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }, { name: "flowplan-app-promo", value: "1" }] }] },
   });

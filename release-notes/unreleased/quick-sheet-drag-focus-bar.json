@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Ein schnell gezogenes Notizbuchblatt landet dort, wo du es loslässt. Das ✕ des Fokusmodus reagiert am Tablet auch auf Maus und Trackpad, während du schreibst.",
+  "en": "A notebook sheet dragged quickly lands where you let it go. On a tablet, the ✕ of focus mode also answers to a mouse or trackpad while you write.",
+  "fr": "Une feuille de carnet glissée rapidement arrive là où vous la lâchez. Sur tablette, le ✕ du mode concentration réagit aussi à la souris et au trackpad pendant l’écriture.",
+  "zh": "快速拖动的笔记本页会落在您松手的位置。在平板电脑上，写作时用鼠标或触控板点按专注模式的 ✕ 也会有反应。",
+  "issues": [
+    2154
+  ]
+}

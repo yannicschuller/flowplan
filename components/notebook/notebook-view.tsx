@@ -1282,10 +1282,13 @@ export default function NotebookView({
                     onDrop={(e) => {
                       e.preventDefault();
                       const moving = dragging;
-                      const at = dropAt;
+                      // Where it was let go: dropped quickly, the line still
+                      // stands where the pointer was a moment before.
+                      const box = e.currentTarget.getBoundingClientRect();
+                      const at = e.clientY > box.top + box.height / 2 ? index + 1 : index;
                       setDragging(null);
                       setDropAt(null);
-                      if (!moving || at === null) return;
+                      if (!moving) return;
                       const from = sheets.findIndex((s) => s.id === moving);
                       void move(moving, at > from ? at - 1 : at);
                     }}

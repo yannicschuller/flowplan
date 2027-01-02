@@ -50,7 +50,9 @@ test("⌘K runs commands; focus mode counts words towards a goal", async ({ page
   // Said once, at the goal; the count itself is no live region (#2025).
   await expect(page.locator('.sr-only[aria-live="polite"]', { hasText: "Ziel erreicht" })).toHaveCount(1);
   await expect(bar.locator("[aria-live], [role=status]")).toHaveCount(0);
-  await bar.getByRole("button", { name: "Fokusmodus beenden" }).click();
+  // A press that lasts a moment: with the on-screen keyboard the bar dropped
+  // to the window's end under it, and the click went nowhere.
+  await bar.getByRole("button", { name: "Fokusmodus beenden" }).click({ delay: 200 });
   await expect(bar).toHaveCount(0);
   await expect(page.locator("main")).toBeFocused();
   if (info.project.name === "desktop") await expect(page.locator(".sidebar")).toBeVisible();
@@ -109,4 +111,38 @@ test("⌘K: hits with an emoji icon line their title up with the others", async 
   await expect.poll(lineup, { timeout: 15_000 }).toEqual(lined);
   await page.keyboard.press("Escape");
   for (const p of [rocket, plain]) await command({ action: "page.delete", pageId: p.id });
+});
+
+// An "é" from the accent key, or Chinese, Japanese and Korean: Firefox ends
+// the composition before it says "input" (Chrome and Safari the other way
+// round), and the field went back to what stood there before.
+test("⌘K: a composed letter stays, whichever event the browser sends first", async ({ page }) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.goto("/#home");
+  const input = await openPalette(page);
+  await page.keyboard.type("caf");
+  await input.evaluate(async (field: HTMLInputElement) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    // As with real keys, the page is drawn again between two events.
+    const compose = async (type: string, data: string) => {
+      field.dispatchEvent(new CompositionEvent(type, { bubbles: true, data }));
+      await Promise.resolve();
+    };
+    const say = async (data: string, isComposing: boolean) => {
+      field.dispatchEvent(new InputEvent("input", { bubbles: true, data, isComposing, inputType: "insertCompositionText" }));
+      await Promise.resolve();
+    };
+    await compose("compositionstart", "");
+    await compose("compositionupdate", "´");
+    set.call(field, "caf´");
+    await say("´", true);
+    await compose("compositionupdate", "é");
+    set.call(field, "café");
+    await compose("compositionend", "é");
+    await say("é", false);
+  });
+  await expect(input).toHaveValue("café");
+  await page.keyboard.type("s");
+  await expect(input).toHaveValue("cafés");
 });

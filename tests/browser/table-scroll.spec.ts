@@ -34,8 +34,11 @@ async function tablePage(page: Page, html: string) {
     return response.json();
   };
   await command({ action: "profile.onboarded" });
-  const boot = await (await page.request.get("/api/bootstrap")).json();
-  const host = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Breite Tabelle ${Date.now()}`, kind: "document" });
+  // A workspace of its own, as in table-scrollbar-hover.spec.ts: with hundreds
+  // of pages in the sidebar every recorded step takes seconds here.
+  const { id: workspaceId } = await command({ action: "workspace.create", name: `Breite Tabellen ${Date.now()}` });
+  const boot = await (await page.request.get(`/api/bootstrap?workspace=${workspaceId}`)).json();
+  const host = await command({ action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: `Breite Tabelle ${Date.now()}`, kind: "document" });
   const { htmlState } = await import("../../lib/document-server");
   const generation = (await (await page.request.get(`/api/pages/${host.id}`)).json()).generation;
   await command({ action: "document.sync", pageId: host.id, generation, update: Buffer.from(htmlState(html)).toString("base64") });

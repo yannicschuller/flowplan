@@ -313,6 +313,10 @@ export function useTagSuggest({
       onBlur: () => setCaret(null),
       onCompositionStart: () => setComposing(true),
       onCompositionEnd: (e: { currentTarget: HTMLInputElement }) => {
+        // Firefox says "input" only after this: drawn again in between with
+        // the value from before, the field lost what was just composed (an
+        // "é" from the accent key, Chinese, Japanese or Korean).
+        onChange(e.currentTarget.value);
         setComposing(false);
         track(e.currentTarget);
       },

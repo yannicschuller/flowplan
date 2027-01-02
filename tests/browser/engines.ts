@@ -21,7 +21,9 @@ export async function selectAll(field: Locator) {
   await field.evaluate((el) => (el as HTMLElement & { editor: { commands: { selectAll(): boolean } } }).editor.commands.selectAll());
 }
 
-// The pointer events of a finger or a pen, on the element under `from`.
+// The pointer events of a finger or a pen, on the element under `from`; of a
+// finger its touch events too, where the browser has them (Firefox on a
+// computer does not): sheets are dragged by those.
 async function pointerAt(page: Page, from: Point, pointerType: "touch" | "pen") {
   const pressed = await page.evaluateHandle(({ x, y }) => document.elementFromPoint(x, y)!, from);
   const send = (type: string, at: Point, pressure = 0) =>
@@ -35,6 +37,11 @@ async function pointerAt(page: Page, from: Point, pointerType: "touch" | "pen") 
           new PointerEvent(type, { pointerId: id, pointerType, pressure, isPrimary: true, bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, button: type === "pointermove" ? -1 : 0, buttons: type === "pointerup" ? 0 : 1 }),
         );
         Object.assign(Element.prototype, { setPointerCapture, releasePointerCapture });
+        const touched = pointerType === "touch" && "ontouchstart" in window && { pointerdown: "touchstart", pointermove: "touchmove", pointerup: "touchend" }[type];
+        if (!touched) return;
+        const finger = { identifier: id, target: el, clientX: at.x, clientY: at.y, pageX: at.x + scrollX, pageY: at.y + scrollY };
+        const down = type === "pointerup" ? [] : [finger];
+        el.dispatchEvent(Object.defineProperties(new Event(touched, { bubbles: true, cancelable: true, composed: true }), { touches: { value: down }, targetTouches: { value: down }, changedTouches: { value: [finger] } }));
       },
       { type, at, pointerType, pressure },
     );
@@ -96,10 +103,13 @@ export async function touchDrag(page: Page, from: Point, to: Point, beforeLift?:
 // ("Fetch API cannot load … due to access control checks."): no script sees
 // it, the page is gone. Requests to our own origin have no access control.
 // "Context is stopped" is the same for what a page left behind still asked for.
+// "ResizeObserver loop …" is a notice, no fault: a size changed while sizes
+// were told, and the rest is told with the next frame. Only WebKit hands it on.
 export function pageErrors(page: Page, errors: string[] = []) {
   const own = new URL(process.env.TEST_BASE_URL || "http://127.0.0.1:3000").host;
   page.on("pageerror", (e) => {
     if (engine(page) === "webkit" && e.message === "Context is stopped") return;
+    if (engine(page) === "webkit" && e.message.startsWith("ResizeObserver loop completed")) return;
     if (engine(page) === "webkit" && e.message.startsWith(`/${own}/`) && e.message.endsWith(" due to access control checks.")) return;
     errors.push(e.message);
   });
