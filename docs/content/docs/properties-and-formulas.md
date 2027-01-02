@@ -129,7 +129,7 @@ Die Zieldatenbanken sind nach Bereichen gruppiert. Bei gleichem Titel steht die 
 
 {since=0.17.0} **Filter beim Auswählen** in den Einstellungen der Relation öffnet die Auswahl schon gefiltert, etwa nach **Typ: Workshop** oder einem Datum in **Dieser Monat**; beim Auswählen änderbar. Bedingungen auf verborgene Eigenschaften wirken für die betroffene Person nicht. Eine andere Zieldatenbank löscht ihn.
 
-Die Auswahl zeigt Einträge, wie sie angelegt wurden, die Zelle, wie du sie verknüpft hast, unabhängig von Ansichten. {since=0.18.0} **Reihenfolge** in den Einstellungen der Relation sortiert beides nach einer Eigenschaft der Zieldatenbank, etwa Monate nach Nummer; leere Werte zuletzt.
+Die Auswahl zeigt Einträge, wie sie erstellt wurden, die Zelle, wie du sie verknüpft hast, unabhängig von Ansichten. {since=0.18.0} **Reihenfolge** in den Einstellungen der Relation sortiert beides nach einer Eigenschaft der Zieldatenbank, etwa Monate nach Nummer; leere Werte zuletzt.
 
 {since=0.17.1} In der Tabelle bleibt die Liste offen, bis du daneben klickst. Im geöffneten Eintrag sind Relationen Links.
 

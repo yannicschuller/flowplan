@@ -31,7 +31,7 @@ export function RelationSortSetting({
           value={sort?.field ?? ""}
           onChange={(e) => onChange(e.target.value ? { field: e.target.value, direction: sort?.direction ?? "asc" } : undefined)}
         >
-          <option value="">{t("Wie angelegt und verknüpft", "As created and linked")}</option>
+          <option value="">{t("Wie erstellt und verknüpft", "As created and linked")}</option>
           {offered.map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}
