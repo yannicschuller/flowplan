@@ -101,9 +101,15 @@ test("the text of a link, stored with the name as its author read it (#2081)", a
   await write(partly, `<p>${link(secret, two, `${SECRET}, Not available`)} ${link(secret, two, "Another name")}</p>`);
   assert.deepEqual(texts(await html(partly, viewer)), ["Nicht verfügbar, Nicht verfügbar", "Another name"]);
   assert.deepEqual(texts(await html(partly)), [`${SECRET}, Not available`, "Another name"]);
-  // A visitor of a published page and a screen on the wall: no linked record.
-  for (const read of [publicLabels(new Set([doc, shown, secret])), commonLabels({ pageId: doc })])
-    assert.deepEqual(texts(await withLinkLabels(text, read)), ["Ohne Titel", "Ohne Titel", "Ohne Titel", "my own words", "…"]);
+  // A visitor of a published page: no linked record.
+  assert.deepEqual(texts(await withLinkLabels(text, publicLabels(new Set([doc, shown, secret])))), ["Ohne Titel", "Ohne Titel", "Ohne Titel", "my own words", "…"]);
+  // One text for everybody (the search index, the AI's sources, a screen on
+  // the wall): the name every reader may read stays.
+  for (const options of [{}, { quick: true }]) {
+    const read = commonLabels({ pageId: doc }, options);
+    assert.deepEqual(texts(await withLinkLabels(text, read)), [OPEN, "Ohne Titel", "Ohne Titel", "my own words", "…"]);
+    assert.deepEqual(texts(await withLinkLabels(text, read, "")).slice(0, 3), [OPEN, "", ""]);
+  }
   // In a private place nobody else may open the visit: a neutral label there.
   await run("UPDATE rows SET access='private' WHERE id=?", b);
   assert.deepEqual(texts(await html(doc, viewer)).slice(1, 3), ["Seite ohne Zugriff", "Seite ohne Zugriff"]);
