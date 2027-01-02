@@ -172,6 +172,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2027-01-01: document 1652.9, database 1293.1, workflow 1341.5, settings 1095.4 and instance 1094.8 KB, 2 to 6 KB over their budgets; main was at 1637.3, 1277.9, 1327.0, 1081.4 and 1080.9. The same combined changes with the keyboard, names and states of every control (#2024 to #2027, #2033) add about 15 KB (1 %) to every signed-in page; no library came in. Every signed-in page was measured again: home 1053.0, settings section 1127.4, monitoring 1115.9, push status 1103.8 KB. Sign-in is at 270.1 KB (main: 273.0).
 // 2027-01-01: every signed-in page about 5 KB smaller, the budgets lowered with it: moving a page (components/move-page-dialog.tsx), comparing versions (version-changes.tsx) and a record over the page (related-record.tsx) load when they first open.
 // 2027-01-01: sign-in and sign-up at 235.5 KB (280.4 before): reading and drawing a PDF (components/pdf-document.tsx) and with it the schema library were in the root layout through the PDF host; they load where a PDF is drawn. Radix dialog 1.3.8 and menu 2.3.3 add 7.5 KB to every page: the signed-in ones were at 2 % over their last values, a shared document at 489.6 KB (491.5 now, the PDF part is a file of its own). Measured again: document 1683.1, workflow 1362.4, home 1072.4, settings 1114.9, settings section 1147.1, instance 1114.3, monitoring 1135.5, push status 1123.3 KB.
+// 2027-01-02: a workflow 27.1 KB bigger (1378.7 KB; main was at 1351.6 then and is at 1362.4 now). @xyflow/react 13 (from 12.12) is 26 KB bigger by itself (bundled alone 85.7 KB instead of 59.7 KB): it ships compiled by the React compiler. It is there once and loads only with the workflow's canvas; no other page grew by it.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -235,7 +236,7 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1362.4, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1389.5, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
