@@ -29,7 +29,7 @@ Object.assign(globalThis, {
 });
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { blankDraft, MailCompose } = await import("../components/mail/mail-compose");
+const { blankDraft, MailCompose, replyDraft } = await import("../components/mail/mail-compose");
 const { MailCtx } = await import("../components/mail/use-mail");
 const { mailRuntime } = await import("../components/mail/runtime");
 const { autosaveGap } = await import("../lib/mail-app/compose");
@@ -282,6 +282,16 @@ test("its account is removed while it is written: the next one's mail with that 
   await close();
   await (await removed()).discard();
   assert.equal(discarded.mock.callCount(), 0);
+});
+
+test("a reply sent from another account still names the mailbox of the mail it answers", async (t) => {
+  accounts([account, two]);
+  const asked = await parseMessage(new TextEncoder().encode("From: lena@x.test\r\nTo: ada@x.test\r\nSubject: Plan\r\n\r\nHallo\r\n"));
+  const reply = replyDraft("reply", asked, { account: "one", folder: "INBOX", uid: 34, date: 0 } as never, account as never, ["ada@x.test"], (de) => de, "de");
+  const { sent, from, send } = await writing(t, 0, 0, "", reply);
+  await from("two ben@y.test");
+  await send();
+  assert.deepEqual([sent[0][2].id, sent[0][0].answered], ["two", { account: "one", folder: "INBOX", uid: 34 }]);
 });
 
 test("the large file taken out again: saved as any other mail", async (t) => {

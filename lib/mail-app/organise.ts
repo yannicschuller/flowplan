@@ -48,8 +48,9 @@ export type ScheduledSend = {
   // For the "Geplant" list.
   subject: string;
   recipients: string;
-  // The mail it answers (marked \Answered after sending).
-  answered: { folder: string; uid: number } | null;
+  // The mail it answers (marked \Answered after sending), in `account` where
+  // that is another one than it goes out from.
+  answered: { account?: string; folder: string; uid: number } | null;
   // "Erinnern, wenn keine Antwort" after sending: days, 0 for none.
   remindDays: number;
   // A tab sending it now (another tab leaves it alone until `at` + 5 min).
@@ -255,7 +256,7 @@ function normalizeScheduled(raw: unknown): ScheduledSend | null {
   if (!entryId || !due || typeof s.accountId !== "string" || typeof s.messageId !== "string" || !s.messageId) return null;
   const to = Array.isArray(s.to) ? s.to.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 320)).slice(0, 500) : [];
   if (!to.length || typeof s.from !== "string" || typeof s.folder !== "string") return null;
-  const answered = s.answered && typeof s.answered === "object" ? (s.answered as { folder?: unknown; uid?: unknown }) : null;
+  const answered = s.answered && typeof s.answered === "object" ? (s.answered as { account?: unknown; folder?: unknown; uid?: unknown }) : null;
   const claim = s.claim && typeof s.claim === "object" ? (s.claim as { by?: unknown; at?: unknown }) : null;
   return {
     id: entryId,
@@ -268,7 +269,7 @@ function normalizeScheduled(raw: unknown): ScheduledSend | null {
     to,
     subject: text(s.subject, 300),
     recipients: text(s.recipients, 500),
-    answered: answered && typeof answered.folder === "string" && time(answered.uid) ? { folder: answered.folder, uid: time(answered.uid)! } : null,
+    answered: answered && typeof answered.folder === "string" && time(answered.uid) ? { ...(typeof answered.account === "string" ? { account: answered.account.slice(0, 32) } : {}), folder: answered.folder, uid: time(answered.uid)! } : null,
     remindDays: (REMIND_CHOICES as readonly number[]).includes(s.remindDays as number) ? (s.remindDays as number) : 0,
     claim: claim && typeof claim.by === "string" && time(claim.at) ? { by: claim.by.slice(0, 64), at: time(claim.at)! } : null,
     error: text(s.error, 300),

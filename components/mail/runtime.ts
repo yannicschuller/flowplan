@@ -183,8 +183,9 @@ export type SendJob = {
   draft: { folder: string; uid: number } | null;
   // Where that draft is once the save still under way is through.
   storing?: Promise<SendJob["draft"]>;
-  // Answered mail: gets \Answered.
-  answered: { folder: string; uid: number } | null;
+  // Answered mail: gets \Answered. `account`: where it is, when this one may
+  // go out from another.
+  answered: { account?: string; folder: string; uid: number } | null;
   // "Erinnern, wenn keine Antwort" after this many days (components/mail/organise.ts).
   remindDays?: number;
 };
@@ -1889,7 +1890,7 @@ export class MailRuntime {
       await this.exclusive(account.id, (client) => client.append(sent.path, built.raw, { flags: ["\\Seen"] })).catch(() => undefined);
     const draft = job.storing ? await job.storing : job.draft;
     if (draft) await this.discardDraft(account.id, draft).catch(() => undefined);
-    if (job.answered) await this.setFlag(account.id, job.answered.folder, [job.answered.uid], "\\Answered", true).catch(() => undefined);
+    if (job.answered) await this.setFlag(job.answered.account ?? account.id, job.answered.folder, [job.answered.uid], "\\Answered", true).catch(() => undefined);
     if (options.serial) return;
     const recipients: Address[] = [...(job.message.to ?? []), ...(job.message.cc ?? []), ...(job.message.bcc ?? [])].map((a) => ({ name: a.name ?? "", address: a.address }));
     void this.update((c) => ({ ...c, recents: rememberRecipients(c.recents, recipients) })).catch(() => undefined);
@@ -1971,7 +1972,7 @@ export class MailRuntime {
   // A whole message as it is (a mail sent later waits as a draft): SMTP to
   // exactly these recipients, then a copy in "Gesendet" unless the provider
   // files it and the answered mail marked – as sendNow does.
-  async deliverRaw(accountId: string, raw: Uint8Array, envelope: { from: string; to: string[] }, answered: { folder: string; uid: number } | null) {
+  async deliverRaw(accountId: string, raw: Uint8Array, envelope: { from: string; to: string[] }, answered: SendJob["answered"]) {
     const account = this.account(accountId);
     if (!account) throw new Error("no-account");
     if (!envelope.to.length) throw new SmtpError("recipient", "No recipients");
@@ -1985,7 +1986,7 @@ export class MailRuntime {
     }
     const sent = this.folderOf(account.id, "sent");
     if (sent && !account.sentSavedByServer) await this.exclusive(account.id, (client) => client.append(sent.path, raw, { flags: ["\\Seen"] })).catch(() => undefined);
-    if (answered) await this.setFlag(account.id, answered.folder, [answered.uid], "\\Answered", true).catch(() => undefined);
+    if (answered) await this.setFlag(answered.account ?? account.id, answered.folder, [answered.uid], "\\Answered", true).catch(() => undefined);
     if (sent) this.reloadList(account.id, sent.path);
   }
 

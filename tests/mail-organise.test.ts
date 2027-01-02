@@ -101,7 +101,7 @@ test("the vault keeps the organise part and drops what is broken; older vaults g
     organise: {
       rules: [{ id: "r1", accountId: "acc1", conditions: [{ field: "from", value: "a@b.c" }], actions: { flag: true } }, { id: "r1", conditions: [{ field: "from", value: "dup" }] }],
       scheduled: [
-        { id: "s1", accountId: "acc1", due: 1000, folder: "Drafts", uid: 4, messageId: "<m@x>", from: "me@x.org", to: ["a@b.c"], subject: "Hi", recipients: "A", answered: null, remindDays: 3, claim: null, error: "" },
+        { id: "s1", accountId: "acc1", due: 1000, folder: "Drafts", uid: 4, messageId: "<m@x>", from: "me@x.org", to: ["a@b.c"], subject: "Hi", recipients: "A", answered: { account: "acc2", folder: "INBOX", uid: 34 }, remindDays: 3, claim: null, error: "" },
         { id: "s2", accountId: "acc1", due: 1000, folder: "Drafts", messageId: "<m@x>", from: "me@x.org", to: [] },
       ],
       snoozed: [{ id: "z1", accountId: "acc1", folder: "Zurückgestellt", back: "INBOX", messageIds: ["<a@b>"], due: 5, subject: "S" }, { id: "z2", accountId: "acc1", folder: "Z", messageIds: [], due: 5 }],
@@ -111,6 +111,7 @@ test("the vault keeps the organise part and drops what is broken; older vaults g
   assert.equal(contents.organise.rules.length, 1);
   assert.deepEqual(contents.organise.scheduled.map((s) => s.id), ["s1"]);
   assert.equal(contents.organise.scheduled[0].remindDays, 3);
+  assert.deepEqual(contents.organise.scheduled[0].answered, { account: "acc2", folder: "INBOX", uid: 34 });
   assert.deepEqual(contents.organise.snoozed.map((s) => s.id), ["z1"]);
   assert.equal(contents.organise.followUps.length, 1);
   assert.deepEqual(normalizeContents({ v: 1 }).organise, emptyOrganise());

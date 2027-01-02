@@ -60,7 +60,8 @@ export type ComposeDraft = {
   attachments: OutgoingAttachment[];
   inReplyTo?: string;
   references?: string[];
-  answered: { folder: string; uid: number } | null;
+  // In the account it came to, whichever this one goes out from.
+  answered: { account?: string; folder: string; uid: number } | null;
   // The copy in the Drafts folder.
   saved: { folder: string; uid: number } | null;
   // Taken back from sending while a copy of it still went there: where it is then.
@@ -112,7 +113,7 @@ export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEn
     body: composeBody("reply", account, { own: aiText, quoted: quote }),
     inReplyTo: threading.inReplyTo,
     references: threading.references,
-    answered: { folder: envelope.folder, uid: envelope.uid },
+    answered: { account: envelope.account, folder: envelope.folder, uid: envelope.uid },
   };
 }
 
