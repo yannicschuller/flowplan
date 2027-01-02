@@ -30076,6 +30076,13 @@ h3 .block-reactions {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
+/* By touch "Vorschau" and "Bearbeiten" (app/office-edit.css) are both as
+   high as a small control. */
+@media (any-pointer: coarse) {
+  .file-preview-button {
+    min-height: var(--control-md);
+  }
+}
 .media-thumb .pdf-thumb {
   width: 100%;
   height: 100%;
