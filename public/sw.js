@@ -57,7 +57,7 @@ const drawioOffline = {
     };
   },
 };
-let offlineEnabled, staticCache, drawioCleaned;
+let offlineEnabled, offlineUser, staticCache, drawioCleaned;
 // The cache files loaded online go to: the build of the stored copy.
 async function currentStaticCache() {
   if (staticCache === undefined) {
@@ -67,10 +67,11 @@ async function currentStaticCache() {
   return staticCache;
 }
 async function offlineReady() {
-  if (offlineEnabled === undefined)
-    offlineEnabled = !!(await (await caches.open(SETTINGS_CACHE)).match(
-      OFFLINE_MARKER,
-    ));
+  if (offlineEnabled === undefined) {
+    const marker = await offlineMarker();
+    offlineUser = marker?.user;
+    offlineEnabled = !!marker;
+  }
   return offlineEnabled;
 }
 // Pages post this after switching offline use on or off.
@@ -152,10 +153,18 @@ function fromProxy(response) {
 // Keeps a copy of an answer. A copy the browser refuses (Cache.put fails
 // with a network error or a full quota, seen in the desktop app with a large
 // PDF) is skipped: the answer itself still goes to the page. `own`: the answer
-// is for the copy alone.
-async function store(cacheName, key, response, own = false) {
+// is for the copy alone. `user`: whose copy it was when the page asked.
+// Signing out takes the marker away first, then the copy
+// (components/offline.ts disableOffline): an answer that was still on its way
+// made the copy anew and stayed on the device. So the marker is read again
+// once it is written.
+async function store(cacheName, key, response, user, own = false) {
   try {
     await (await caches.open(cacheName)).put(key, own ? response : response.clone());
+    if (cacheName !== DATA_CACHE) return;
+    const marker = await offlineMarker();
+    if (!marker) await caches.delete(DATA_CACHE);
+    else if (marker.user !== user) await (await caches.open(DATA_CACHE)).delete(key);
   } catch {
     // Not kept; the network answer is used as it is.
   }
@@ -240,6 +249,7 @@ async function copyWhileUnanswered(event, cacheName, key, anyCache) {
 // their names across releases.
 const LARGE_FILE = 2 * 1024 * 1024;
 async function networkFirst(request, cacheName, key, anyCache = false, later = null) {
+  const user = offlineUser;
   try {
     const response = await fetch(request);
     if (fromServer(key)) answered(response);
@@ -276,14 +286,14 @@ async function networkFirst(request, cacheName, key, anyCache = false, later = n
         // A large file goes to the page while it is being kept: a PDF shows
         // its first page then, and takes no more of this answer.
         if (later && key.startsWith("/api/files/") && Number(response.headers.get("content-length")) >= LARGE_FILE) {
-          later(store(cacheName, keptAs, response.clone(), true));
+          later(store(cacheName, keptAs, response.clone(), user, true));
           // Said to the page's own code: it need not load the rest as well.
           if (request.destination === "") {
             const headers = new Headers(response.headers);
             headers.set("X-Flowplan-Kept", "1");
             return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
           }
-        } else await store(cacheName, keptAs, response);
+        } else await store(cacheName, keptAs, response, user);
       }
     }
     return response;

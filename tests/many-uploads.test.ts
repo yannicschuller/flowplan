@@ -5,7 +5,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import type { JSONContent } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
-import { closeWindow, editorOf, typeText } from "./helpers/document-editor";
+import { closeWindow, editorOf, otherPerson, typeText } from "./helpers/document-editor";
 import { caretBelow } from "../lib/block-gaps";
 import { fileBlock } from "../lib/file-blocks";
 import { turns, uploadTurn } from "../lib/turns";
@@ -87,6 +87,34 @@ test("pictures dropped together keep their order, whichever arrives first", () =
       assert.equal(editor.view.dom.querySelectorAll(".upload-placeholder").length, 0);
       editor.destroy();
     }
+});
+
+// Someone else writes in between: their change draws whole blocks anew, and
+// a photo already put aside for an earlier one lost its place.
+test("pictures dropped together keep their order while others write", () => {
+  for (const [html, caret] of [
+    ["<p>Vorher</p><p></p><p>Nachher</p>", 9],
+    ["<p>Vorher</p><p>Nachher</p>", 7],
+    ["<p>Vorher</p>", 7],
+    ["<p>Vorher</p>", 4],
+    ["<ul><li><p>eins Vorher</p></li></ul>", 14],
+  ] as const)
+    for (const order of [[1, 0, 2, 3], [3, 2, 1, 0], [0, 1, 2, 3], [2, 0, 3, 1], [1, 2, 0, 3]])
+      for (const where of ["start", "end"] as const) {
+        const { editor, doc } = editorOf(html);
+        editor.registerPlugin(uploadPlaceholderPlugin);
+        const other = otherPerson(doc);
+        editor.commands.setTextSelection(caret);
+        const slots = [0, 1, 2, 3].map((i) => addPlaceholder(editor.view, `${i}.jpg`, 1000, texts, () => {}));
+        for (const i of order) {
+          land(editor, slots[i], `${i}.jpg`);
+          if (where === "start") other.commands.insertContentAt(html.startsWith("<ul>") ? 3 : 1, "x");
+          else other.commands.insertContentAt(other.state.doc.content.size, { type: "paragraph", content: [{ type: "text", text: "Ende" }] });
+        }
+        assert.deepEqual(pictures(editor), ["0.jpg", "1.jpg", "2.jpg", "3.jpg"], `${html} at ${caret}, arriving ${order}, the other at the ${where}`);
+        other.destroy();
+        editor.destroy();
+      }
 });
 
 test("a file that arrives while someone writes on goes below the text, the word stays whole", () => {

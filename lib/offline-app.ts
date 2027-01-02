@@ -38,23 +38,28 @@ export function appOfflineFetch(
   createUrl: (blob: Blob) => string = (blob) => URL.createObjectURL(blob),
 ): AppOfflineFetch & { reset: () => void } {
   const store: OfflineStore = appStore(bridge);
-  // Whether offline use is on, asked once and again after every change.
-  let enabled: Promise<boolean> | null = null;
-  const on = () =>
-    (enabled ??= store
-      .open(SETTINGS_CACHE)
-      .then((cache) => cache.match(OFFLINE_MARKER))
-      .then((marker) => !!marker)
-      .catch(() => false));
+  // Whose copy it is, null while offline use is off.
+  const readOwner = async (): Promise<string | null> => {
+    const marker = await (await store.open(SETTINGS_CACHE)).match(OFFLINE_MARKER);
+    return marker ? String(((await marker.json().catch(() => null)) as { user?: unknown } | null)?.user ?? "") : null;
+  };
+  // Asked once and again after every change.
+  let owner: Promise<string | null> | null = null;
+  const on = () => (owner ??= readOwner().catch(() => null));
   const lookup = async (kind: "static" | "data", key: string) => {
     if (kind === "static") return store.match(key);
     const data = await store.open(DATA_CACHE);
     const whole = wholePictureKey(key);
     return (await data.match(key)) ?? (whole ? data.match(whole) : undefined);
   };
-  const keep = async (key: string, response: Response) => {
+  // `user`: whose copy it was when the page asked. Signed out meanwhile, the
+  // answer must not make the copy anew (as in public/sw.js).
+  const keep = async (key: string, response: Response, user: string) => {
     try {
       await (await store.open(DATA_CACHE)).put(key, response);
+      const now = await readOwner();
+      if (now === null) await store.remove(DATA_CACHE);
+      else if (now !== user) await (await store.open(DATA_CACHE)).delete(key);
     } catch {}
   };
   const drop = async (keys: string[]) => {
@@ -72,7 +77,8 @@ export function appOfflineFetch(
       return original(input, init);
     }
     const kind = offlineKind({ method: request.method, url: request.url, offlineHeader: request.headers.get(OFFLINE_HEADER) }, origin);
-    if (!kind || !(await on())) return original(input, init);
+    const user = kind ? await on() : null;
+    if (!kind || user === null) return original(input, init);
     const url = new URL(request.url);
     const key = url.pathname + url.search;
     // A page asked for with the app's records (lib/offline-kind.ts appRowsKeys).
@@ -93,7 +99,7 @@ export function appOfflineFetch(
       const keptAs = rows ? rows.keep(response.headers.get("X-Flowplan-Rows")) : key;
       // Protected pages (#950): never in the copy, and one kept earlier goes.
       if (response.headers.get("X-Flowplan-No-Copy") === "1") void drop(rows ? rows.lookups : [key, wholePictureKey(key) ?? key]);
-      else if (kind === "data" && keptAs && response.ok && response.status === 200) void keep(keptAs, response.clone());
+      else if (kind === "data" && keptAs && response.ok && response.status === 200) void keep(keptAs, response.clone(), user);
       return response;
     } catch (error) {
       // Only a failed network, not a cancelled request.
@@ -109,7 +115,7 @@ export function appOfflineFetch(
     if (tried.has(img)) return false;
     const src = img.currentSrc || img.src;
     const kind = offlineKind({ method: "GET", url: src }, origin);
-    if (!kind || !(await on())) return false;
+    if (!kind || (await on()) === null) return false;
     tried.add(img);
     const url = new URL(src, origin);
     const stored = await lookup(kind, url.pathname + url.search).catch(() => undefined);
@@ -118,7 +124,7 @@ export function appOfflineFetch(
     img.src = createUrl(await stored.blob());
     return true;
   };
-  return { fetch: answer, image, reset: () => (enabled = null) };
+  return { fetch: answer, image, reset: () => (owner = null) };
 }
 
 let installed = false;

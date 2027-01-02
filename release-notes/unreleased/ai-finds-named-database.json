@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Dashboards mit KI erstellen und Workflows mit KI entwerfen: In Arbeitsbereichen mit mehr als 40 Datenbanken kennt die KI jetzt auch die, um die es in deiner Beschreibung geht. Bisher konnte sie fehlen.",
+  "en": "Creating dashboards and drafting workflows with AI: in workspaces with more than 40 databases, the AI now also knows the ones your description is about. Until now, they could be missing.",
+  "fr": "Créer des tableaux de bord et concevoir des workflows avec l’IA : dans les espaces de travail de plus de 40 bases de données, l’IA connaît maintenant aussi celles dont parle votre description. Jusqu’ici, elles pouvaient manquer.",
+  "zh": "用 AI 创建仪表板和起草工作流：在超过 40 个数据库的工作区中，AI 现在也能找到你描述中提到的数据库。此前它们可能会缺失。",
+  "issues": []
+}

@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Mehrere Fotos, die du zusammen in eine Seite ziehst oder einfügst, stehen jetzt immer in ihrer Reihenfolge, auch wenn eines schneller geladen ist oder währenddessen jemand anderes auf der Seite schreibt.",
+  "en": "Several photos dropped or pasted into a page together now always keep their order, even when one of them loads faster or somebody else is writing on that page.",
+  "fr": "Plusieurs photos déposées ou collées ensemble dans une page gardent maintenant toujours leur ordre, même quand l’une se charge plus vite ou que quelqu’un d’autre y écrit en même temps.",
+  "zh": "一次拖入或粘贴到页面的多张照片现在始终保持原来的顺序，即使其中一张加载得更快，或其他人同时在该页面上编辑。",
+  "issues": []
+}

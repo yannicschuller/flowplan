@@ -19,6 +19,7 @@ import { HttpError } from "../auth";
 import { pageRole } from "../permissions";
 import type { Field, Identity, Page } from "../types";
 import { aiFilter } from "../ai/access";
+import { namedFirst } from "../ai/database-context";
 import { aiJson } from "../ai/json";
 import { requireAi } from "../ai/run";
 import { workflowChatHooks } from "../webhooks";
@@ -204,17 +205,19 @@ export function sanitizeAiGraph(answer: AiAnswer, meta: BuilderMeta, timeZone = 
 }
 
 // The metadata of the workspace for this person, filtered for the AI.
-async function builderMeta(user: Identity, workspaceId: string): Promise<BuilderMeta> {
+async function builderMeta(user: Identity, workspaceId: string, prompt: string): Promise<BuilderMeta> {
   const pages = await all<Page>("SELECT * FROM pages WHERE workspace_id=? AND deleted_at IS NULL AND kind<>'workflow' AND (journal_date IS NULL OR journal_date='') ORDER BY updated_at DESC LIMIT 2000", workspaceId);
   const readable: Page[] = [];
   for (const p of pages) if (await pageRole(user, p)) readable.push(p);
   const allowed = await aiFilter(user, readable.map((p) => ({ pageId: p.id, page: p })));
-  const dbs = allowed.filter((a) => a.page.kind === "database").slice(0, AI_BUILDER_LIMITS.databases);
+  // More than fit: what the description is about first, then the newest.
+  const first = (databases: boolean) => namedFirst(prompt, allowed.filter((a) => (a.page.kind === "database") === databases).map((a) => ({ ...a, id: a.page.id, title: a.page.title })));
+  const dbs = first(true).slice(0, AI_BUILDER_LIMITS.databases);
   const spaces = await all<{ id: string; name: string }>("SELECT id,name FROM spaces WHERE workspace_id=? ORDER BY name", workspaceId);
   const visibleSpaces = spaces.filter((s) => readable.some((p) => p.space_id === s.id));
   return {
     databases: await Promise.all(dbs.map(async (d) => ({ id: d.page.id, title: d.page.title, fields: (await visibleFields(user, d.page, await databaseFields(d.page.id))).map((f) => ({ id: f.id, name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}) }) as Field) }))),
-    pages: allowed.filter((a) => a.page.kind !== "database").slice(0, AI_BUILDER_LIMITS.pages).map((a) => ({ id: a.page.id, title: a.page.title, kind: a.page.kind })),
+    pages: first(false).slice(0, AI_BUILDER_LIMITS.pages).map((a) => ({ id: a.page.id, title: a.page.title, kind: a.page.kind })),
     spaces: visibleSpaces,
     chatHooks: (await workflowChatHooks(workspaceId)).map((h) => ({ id: h.id, host: h.host })),
   };
@@ -228,7 +231,7 @@ export async function aiDraftWorkflow(user: Identity, raw: unknown, signal?: Abo
   const page = await requireWorkflow(user, b.pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireAi(user, "workflows", { workspaceId: page.workspace_id });
-  const meta = await builderMeta(user, page.workspace_id);
+  const meta = await builderMeta(user, page.workspace_id, b.prompt);
   const timeZone = (await draftOf(page)).settings.timeZone;
   const answer = await aiJson(
     user,
