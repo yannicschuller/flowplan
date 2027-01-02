@@ -1,9 +1,9 @@
 {
   "section": "fixes",
-  "de": "Reißt beim Importieren die Verbindung ab, versucht Flowplan es weiter. Importierst du dieselbe Datei danach noch einmal, kommt nur der Rest dazu, nichts doppelt. „Abbrechen“ beendet das Kopieren einer veröffentlichten Seite jetzt wirklich: Von der Kopie bleibt nichts zurück.",
-  "en": "If the connection drops during an import, Flowplan keeps trying. Import the same file again afterwards and only the rest is added, nothing twice. “Cancel” now really ends the copying of a published page: nothing of the copy is left behind.",
-  "fr": "Si la connexion est coupée pendant un import, Flowplan réessaie. En important ensuite le même fichier, seul le reste est ajouté, rien en double. « Annuler » met maintenant vraiment fin à la copie d’une page publiée : il n’en reste rien.",
-  "zh": "导入过程中连接中断时，Flowplan 会继续尝试。之后再次导入同一文件，只会添加剩余部分，不会重复。复制已发布的页面时，“取消”现在会真正结束复制，不会留下任何副本内容。",
+  "de": "Reißt beim Importieren die Verbindung ab, versucht Flowplan es weiter. Bricht der Import doch ab, siehst du, wie weit er kam. Importierst du dieselbe Datei noch einmal, wählst du: nur den Rest oder alles noch einmal.",
+  "en": "If the connection drops during an import, Flowplan keeps trying. If the import still breaks off, you see how far it got. Import the same file again and you choose: only the rest, or everything again.",
+  "fr": "Si la connexion est coupée pendant un import, Flowplan réessaie. Si l’import s’interrompt quand même, vous voyez jusqu’où il est allé. En important à nouveau le même fichier, vous choisissez : seulement le reste ou tout à nouveau.",
+  "zh": "导入过程中连接中断时，Flowplan 会继续尝试。如果导入仍然中止，会显示已完成到哪里。再次导入同一文件时，你可以选择：只导入剩余部分，或全部重新导入。",
   "issues": [
     2081
   ]

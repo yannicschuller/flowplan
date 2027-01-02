@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Mit der Tastatur löscht ein Druck zu viel auf „Wiederholen“ nicht mehr alle Markierungen eines Bilds, und einer zu viel auf „Zurück“ schaltet die Folien nicht mehr weiter. Am Handy dreht ein Tipp, der die Karte einer erwähnten Person schließt, die Lernkarte nicht mehr um.",
+  "en": "By keyboard, one press too many on “Redo” no longer removes all markings of a picture, and one too many on “Back” no longer moves the slides forward. On phones, a tap that closes the card of a mentioned person no longer turns the flashcard over.",
+  "fr": "Au clavier, une pression de trop sur « Rétablir » n’efface plus toutes les marques d’une image, et une de trop sur « Retour » ne fait plus avancer les diapositives. Sur téléphone, fermer la fiche d’une personne mentionnée ne retourne plus la carte mémoire.",
+  "zh": "使用键盘时，多按一次“重做”不再清除图片的所有标记，多按一次“返回”也不再使幻灯片前进。在手机上，点按关闭被提及人员的卡片时，不再翻转抽认卡。",
+  "issues": [
+    2081
+  ]
+}

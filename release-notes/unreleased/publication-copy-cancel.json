@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "„Abbrechen“ beendet das Kopieren einer veröffentlichten Seite jetzt wirklich: Von der Kopie bleibt nichts zurück. Beim Import von Dateien als Seiten hält eine zu große Datei die anderen nicht mehr auf.",
+  "en": "“Cancel” now really ends the copying of a published page: nothing of the copy is left behind. When you import files as pages, one that is too large no longer gets in the way of the others.",
+  "fr": "« Annuler » met maintenant vraiment fin à la copie d’une page publiée : il n’en reste rien. Quand vous importez des fichiers comme pages, un fichier trop volumineux ne gêne plus les autres.",
+  "zh": "复制已发布的页面时，“取消”现在会真正结束复制，不会留下任何副本内容。将文件导入为页面时，过大的文件不再影响其他文件。",
+  "issues": [
+    2081
+  ]
+}
