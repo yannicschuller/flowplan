@@ -282,6 +282,8 @@ export function MailCompose({
     if (!initial.storing) return;
     savingRef.current = initial.storing.then((saved) => {
       storing.current = false;
+      // Its number means another mail in another account's folder.
+      if (draftRef.current.accountId !== initial.accountId) return;
       draftRef.current = { ...draftRef.current, saved };
       setDraft((d) => ({ ...d, saved }));
     });
@@ -398,7 +400,7 @@ export function MailCompose({
       storing.current = true;
       try {
         const saved = await runtime.saveDraft(acc.id, draftMessage(current, acc).message, current.saved);
-        if (saved) {
+        if (saved && draftRef.current.accountId === acc.id) {
           draftRef.current = { ...draftRef.current, saved };
           setDraft((d) => ({ ...d, saved }));
         }
