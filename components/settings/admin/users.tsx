@@ -5,6 +5,7 @@
 // quick actions per row, and one account's details and every action in a
 // side panel (a bottom sheet on phones). Registration is set under
 // Anmeldung & SSO.
+import "@/app/admin-users.css";
 import { formatDateTime } from "@/lib/clock";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";

@@ -3,6 +3,7 @@
 // a section, and rows that save one instance setting (lib/instance-settings.ts)
 // as soon as it changes, with the saving state next to the control. A form
 // sends only its own fields; the others keep their stored values.
+import "@/app/admin-users.css";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ArrowRight, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import type { InstanceSettings } from "@/lib/instance-settings";

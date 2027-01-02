@@ -106,12 +106,13 @@ test("a part the server draws with a page opened without the app has its texts t
 test("the styles of a feature on demand come with it, and nothing else uses them", () => {
   const classesIn = (sheet: string) => [...readFileSync(sheet, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\.([a-z][\w-]*)(?=[^{};]*\{)/g)].map((m) => m[1]);
   const sheets = readdirSync("app").filter((name) => name.endsWith(".css")).map((name) => `app/${name}`);
-  for (const [sheet, entry, parts] of [
-    ["app/admin-monitoring.css", "components/settings/admin/monitoring.tsx", /^components\/settings\/admin\/(?:monitoring|error-issue)[\w-]*\.tsx$/],
-    ["app/import-wizard.css", "components/import-wizard.tsx", /^components\/import-(?:wizard|running)\.tsx$/],
+  for (const [sheet, entries, parts] of [
+    ["app/admin-users.css", ["components/settings/admin/users.tsx", "components/settings/admin/parts.tsx", "components/settings/admin/directory-groups.tsx"], /^components\/settings\/admin\/(?:users|parts|directory-groups)\.tsx$/],
+    ["app/admin-monitoring.css", ["components/settings/admin/monitoring.tsx"], /^components\/settings\/admin\/(?:monitoring|error-issue)[\w-]*\.tsx$/],
+    ["app/import-wizard.css", ["components/import-wizard.tsx"], /^components\/import-(?:wizard|running)\.tsx$/],
   ] as const) {
     assert.doesNotMatch(readFileSync("app/layout.tsx", "utf8"), new RegExp(sheet.slice(4)));
-    assert.match(readFileSync(entry, "utf8"), new RegExp(`^import "@/${sheet}";$`, "m"));
+    for (const entry of entries) assert.match(readFileSync(entry, "utf8"), new RegExp(`^import "@/${sheet}";$`, "m"), entry);
     const elsewhere = new Set(sheets.filter((other) => other !== sheet).flatMap(classesIn));
     const own = [...new Set(classesIn(sheet))].filter((name) => name.includes("-") && !elsewhere.has(name));
     assert.ok(own.length > 30, `${sheet}: ${own.length}`);
