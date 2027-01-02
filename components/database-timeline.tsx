@@ -59,7 +59,7 @@ import type { Field, Row, View } from "@/lib/types";
 import { tagByName, useTagOptions } from "./tag-options-context";
 import { dragCursor, startPointerDrag } from "./pointer-drag";
 import { glide, layoutPosition, motionAllowed, prefersReducedMotion, type Point } from "@/lib/motion";
-import { besideLabel, dataRange, dayAt, keyDay, outsideLabel, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH, scaleOf, scheduleSpan, type SavedRange } from "@/lib/timeline-scale";
+import { besideLabel, dataRange, dayAt, keyDay, labelBesideArrows, outsideLabel, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH, scaleOf, scheduleSpan, type SavedRange } from "@/lib/timeline-scale";
 import {
   barPlacement,
   BarText,
@@ -404,7 +404,8 @@ export default function DatabaseTimeline({
         })),
       [links, outline, cyclic, critical],
     ),
-    lineLinksInto = useMemo(() => byTarget(lineLinks), [lineLinks]);
+    lineLinksInto = useMemo(() => byTarget(lineLinks), [lineLinks]),
+    lineAt = useMemo(() => new Map(outline.lines.map((l, i) => [l.id, i])), [outline]);
   const lineOf = (id: string) => outline.anchor.get(id) || id;
   const focus = keyLine ?? (selectedId && rowsById.has(selectedId) ? lineOf(selectedId) : null);
   const hoveredLink = hoverLink && lineLinks.find((l) => l.key === hoverLink);
@@ -1027,6 +1028,13 @@ export default function DatabaseTimeline({
       </span>
     );
   }
+  // A title on the side where arrows end: below or above their line.
+  function besideArrows(id: string, side: "left" | "right" | null) {
+    const shown = settings.arrowVisibility,
+      drawn = shown === "hidden" ? [] : (lineLinksInto.get(id) || []).filter((l) => shown !== "critical" || l.critical);
+    const at = labelBesideArrows(side, dependencyType, lineAt.get(id) ?? 0, drawn.map((l) => lineAt.get(l.from) ?? 0));
+    return at ? ` label-${at}` : "";
+  }
   // A row's bar, its summary bar (parents, #394) or a group's.
   function lane(line: OutlineLine, row: Row | null) {
     const id = line.id;
@@ -1061,7 +1069,7 @@ export default function DatabaseTimeline({
           )}
           {box ? (
             <div
-              className={`timeline-range summary label-${side}${box.clippedStart ? " clipped-start" : ""}${box.clippedEnd ? " clipped-end" : ""}${linkHover ? " link-hover" : ""}`}
+              className={`timeline-range summary label-${side}${besideArrows(id, side)}${box.clippedStart ? " clipped-start" : ""}${box.clippedEnd ? " clipped-end" : ""}${linkHover ? " link-hover" : ""}`}
               style={{ left: box.left, width: box.width, "--bar-left": `${box.left}px` } as React.CSSProperties}
               title={`${label(summary.start, { day: "numeric", month: "short", year: "numeric" })} – ${label(summary.end, { day: "numeric", month: "short", year: "numeric" })}`}
               onPointerEnter={() => hover.enter(id)}
@@ -1134,7 +1142,7 @@ export default function DatabaseTimeline({
         {ghost(id)}
         {bar ? (
           <div
-            className={`timeline-range${preview.changed.has(row.id) || drag?.row.id === row.id ? " is-dragging" : ""}${drag?.row.id === row.id && drag.unschedule ? " is-unscheduling" : ""}${critical.has(row.id) ? " critical" : ""}${color ? ` colored opt-${color}` : ""}${linkHover ? " link-hover" : ""}${linking && linking.from !== row.id ? " link-target" : ""}${outside ? ` label-${outside}` : ""}${bar.clippedStart ? " clipped-start" : ""}${bar.clippedEnd ? " clipped-end" : ""}${milestone ? " milestone" : ""}`}
+            className={`timeline-range${preview.changed.has(row.id) || drag?.row.id === row.id ? " is-dragging" : ""}${drag?.row.id === row.id && drag.unschedule ? " is-unscheduling" : ""}${critical.has(row.id) ? " critical" : ""}${color ? ` colored opt-${color}` : ""}${linkHover ? " link-hover" : ""}${linking && linking.from !== row.id ? " link-target" : ""}${outside ? ` label-${outside}${besideArrows(id, outside)}` : ""}${bar.clippedStart ? " clipped-start" : ""}${bar.clippedEnd ? " clipped-end" : ""}${milestone ? " milestone" : ""}`}
             style={{ left: bar.left, width: bar.width, "--bar-left": `${bar.left}px` } as React.CSSProperties}
             title={`${label(range!.start, { day: "numeric", month: "short", year: "numeric" })} – ${label(range!.end, { day: "numeric", month: "short", year: "numeric" })}`}
             onPointerEnter={() => hover.enter(id)}

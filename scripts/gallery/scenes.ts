@@ -13865,6 +13865,38 @@ const publicScenes: Scene[] = [
       await page.locator(".checklist-done summary").waitFor();
     },
   },
+  // The app's timeline, read-only (#390): bars, a milestone at the end and
+  // the arrows between them.
+  {
+    id: "public-timeline",
+    group: "Public",
+    title: "Published database, a timeline with links shown",
+    signedOut: true,
+    covers: ["components/public-timeline.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Autumn fair" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "start", name: "Start", type: "date" },
+          { id: "end", name: "End", type: "date" },
+          { id: "after", name: "After", type: "relation", relationPage: db },
+        ],
+        views: [{ id: "plan", name: "Plan", type: "timeline", filters: [], sorts: [], dateField: "start", endDateField: "end", timeline: { scale: "month", showWeekends: true, dependencyField: "after" } }],
+      });
+      let before: string[] = [];
+      for (const [title, start, end] of [["Book the hall", "2026-10-02", "2026-10-07"], ["Invite the stands", "2026-10-08", "2026-10-14"], ["Print the posters", "2026-10-15", "2026-10-21"], ["Opening", "2026-10-26", "2026-10-26"]])
+        before = [(await ctx.command({ action: "row.create", pageId: db, cells: { title, start, end, after: before } })).id as string];
+      await ctx.command({ action: "page.publish", pageId: db, enabled: true });
+      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).page.public_token as string;
+      await ctx.open(`/share/${token}?view=plan`);
+      await page.locator(".public-timeline-app .timeline-range").first().waitFor();
+    },
+  },
   { id: "share-link", group: "Public", title: "Share link (editor)", covers: ["components/public-parts.tsx", "components/shared-interactions.tsx"], path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
   { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true, covers: ["app/templates/page.tsx", "components/public-brand.tsx"] },
   { id: "public-template", group: "Public", title: "A template of the gallery", path: "/templates/starter-meeting", signedOut: true, covers: ["app/templates/[id]/page.tsx", "components/public-brand.tsx"] },

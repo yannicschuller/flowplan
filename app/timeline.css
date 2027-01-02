@@ -409,6 +409,15 @@
 .timeline-range.summary.label-left .timeline-range-label {
   right: calc(100% + var(--timeline-label-gap));
 }
+/* A title on the side where arrows end: next to their line, which ends in
+   the middle of the bar (lib/timeline-scale.ts labelBesideArrows). */
+.timeline-range:is(.label-above, .label-below) .timeline-range-label {
+  top: 50%;
+  translate: 0 -100%;
+}
+.timeline-range.label-below .timeline-range-label {
+  translate: 0 0;
+}
 /* The parent's own stored dates, when they differ. */
 .timeline-baseline {
   position: absolute;

@@ -324,6 +324,15 @@ export function outsideLabel(bar: Bar, name: string, lane: number, seen?: SeenPa
 export function besideLabel(bar: Bar, name: string, lane: number, seen?: SeenPart | null): "right" | "left" {
   return seenSide(bar, name, seen) ?? (lane - bar.left - bar.width >= 120 || bar.left < 120 ? "right" : "left");
 }
+// Arrows end in the middle of a bar's linked side: a title beside the bar on
+// that side stands next to their line, not on it. Below the line where one
+// comes from an earlier line, as most do, else above, so neither an angled
+// nor a curved arrow crosses it. `line` and `sources`: where the bar and
+// those it waits for stand in the outline. null: no arrow ends on that side.
+export function labelBesideArrows(side: "left" | "right" | null, type: LinkType, line: number, sources: readonly number[]): "below" | "above" | null {
+  if (!sources.length || side !== (type === "fs" || type === "ss" ? "left" : "right")) return null;
+  return sources.some((source) => source < line) ? "below" : "above";
+}
 
 // Bars at least this wide get their edge handles (narrower ones only move,
 // the edges then change by keyboard or in the date dialog): a one-day bar
