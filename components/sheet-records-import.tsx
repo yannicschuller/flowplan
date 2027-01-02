@@ -173,13 +173,13 @@ export default function SheetRecordsImport({
 
 type Answer = { id?: string; title?: string; sheets?: string[] };
 
-async function sendSheet(file: File, place: FilePagePlace, signal: AbortSignal, sheet?: number): Promise<Answer> {
+async function sendSheet(file: File, place: FilePagePlace, signal: AbortSignal, deleted: (pageId: unknown) => boolean, sheet?: number): Promise<Answer> {
   const body = new FormData();
   body.set("spaceId", place.spaceId);
   if (place.parentId) body.set("parentId", place.parentId);
   if (sheet !== undefined) body.set("sheet", String(sheet));
   body.set("file", file);
-  const response = await postOnce("/api/import/sheet-database", body, { signal });
+  const response = await postOnce("/api/import/sheet-database", body, { signal, gone: (made) => deleted(made.id) });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(serverMessage(result.error) || "Upload failed.");
   return result as Answer;
@@ -188,12 +188,15 @@ async function sendSheet(file: File, place: FilePagePlace, signal: AbortSignal, 
 export function SheetDatabaseUpload({
   files,
   place,
+  deleted,
   onCreated,
   onDone,
   onError,
 }: {
   files: File[];
   place: FilePagePlace;
+  // Whether this tab knows that a page was deleted (components/import-wizard.tsx).
+  deleted: (pageId: unknown) => boolean;
   // A database was made (the caller shows and opens it).
   onCreated: (page: CreatedFilePage) => void;
   // Every file is through (made, refused or cancelled).
@@ -223,7 +226,7 @@ export function SheetDatabaseUpload({
     }
     const controller = new AbortController();
     const signal = (passed.current = controller.signal);
-    sendSheet(file, place, signal)
+    sendSheet(file, place, signal, deleted)
       .then((answer) => {
         if (signal.aborted) return;
         if (answer.sheets) setSheets(answer.sheets);
@@ -255,7 +258,7 @@ export function SheetDatabaseUpload({
       onChoose={async (sheet) => {
         const signal = passed.current!;
         try {
-          created(await sendSheet(file, place, signal, sheet));
+          created(await sendSheet(file, place, signal, deleted, sheet));
         } catch (e) {
           if (!signal.aborted) onError((e as Error).message);
         }

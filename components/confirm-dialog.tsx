@@ -6,6 +6,7 @@
 //
 //   if (!(await confirmDanger(t("Webhook löschen? …", "Delete the webhook? …"), t("Löschen", "Delete")))) return;
 //   if (!(await confirmAsk(t("3 Änderungen übernehmen?", "Apply 3 changes?"), t("Übernehmen", "Apply")))) return;
+//   const rest = await confirmEither(t("Nur den Rest …?", "Only the rest …?"), t("Nur den Rest", "Only the rest"), t("Alles", "Everything"));
 //   const name = await promptText(t("Name des Geräts:", "Name of the device:"), { value: "Switch", confirm: t("Speichern", "Save") });
 //
 // An alert dialog in the app's look, rendered once by <ConfirmHost/> in the
@@ -34,10 +35,11 @@ type Kind = "danger" | "ask" | "prompt" | "which";
 // A prompt's `suffix`: fixed text after the field (a file's extension,
 // #1138); `check`: what is wrong with the text, shown under the field
 // (the confirming button waits until it is right).
+// `other`: a second way on, between the safe button and the confirming one.
 // `choices`: a few ways to make what is named, the first one chosen; each
 // with the name it suggests, taken over as long as nothing was typed.
 type Choices = { label: string; list: { name: string; value: string }[]; onChoose: (index: number) => void };
-type Question = { id: number; kind: Kind; text: string; confirm: string; dismiss?: string; values?: { label: string; text: string }[]; value: string; maxLength?: number; suffix?: string; check?: (value: string) => string | null; choices?: Choices; resolve: (answer: string | null) => void; returnTo: FocusMark };
+type Question = { id: number; kind: Kind; text: string; confirm: string; dismiss?: string; other?: string; values?: { label: string; text: string }[]; value: string; maxLength?: number; suffix?: string; check?: (value: string) => string | null; choices?: Choices; resolve: (answer: string | null) => void; returnTo: FocusMark };
 // The safe button's label: the question's own, else "Abbrechen" – or
 // "Zurück" when the confirming button is already called "Abbrechen".
 export function dismissLabel(confirm: string, dismiss: string | undefined, t: (de: string, en: string) => string) {
@@ -71,7 +73,9 @@ function escape(event: KeyboardEvent) {
   if (current.kind !== "which") settle(false);
 }
 
-// `answer`: the text (a prompt) or "" (confirmed); null: cancelled.
+// `answer`: the text (a prompt), "" (confirmed) or OTHER (the second way on);
+// null: cancelled.
+const OTHER = "other";
 function settle(ok: boolean, answer = "") {
   const question = current;
   if (!question) return;
@@ -82,7 +86,7 @@ function settle(ok: boolean, answer = "") {
   question.resolve(ok ? answer : null);
 }
 
-function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: number, dismiss?: string, extra: Pick<Question, "suffix" | "check" | "choices" | "values"> = {}): Promise<string | null> {
+function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: number, dismiss?: string, extra: Pick<Question, "suffix" | "check" | "choices" | "values" | "other"> = {}): Promise<string | null> {
   // A newer question replaces an open one, which counts as cancelled – but
   // waits for one about two values: a text would go with it.
   if (current?.kind === "which") return which.then(() => ask(kind, text, confirm, value, maxLength, dismiss, extra));
@@ -109,6 +113,13 @@ export function confirmDanger(text: string, confirm: string, options: { dismiss?
 export function confirmAsk(text: string, confirm: string, options: { dismiss?: string } = {}): Promise<boolean> {
   if (!hosts) return Promise.resolve(typeof window !== "undefined" && window.confirm(text));
   return ask("ask", text, confirm, "", undefined, options.dismiss).then((answer) => answer !== null);
+}
+
+// A question with two ways on: true for `confirm`, the main one, false for
+// `other`, null when cancelled.
+export function confirmEither(text: string, confirm: string, other: string): Promise<boolean | null> {
+  if (!hosts) return Promise.resolve(typeof window !== "undefined" && window.confirm(text) ? true : null);
+  return ask("ask", text, confirm, "", undefined, undefined, { other }).then((answer) => (answer === null ? null : answer !== OTHER));
 }
 
 // Closing something that still holds what was typed, drawn or recorded:
@@ -284,6 +295,11 @@ export function ConfirmHost() {
               <button ref={cancel} type="button" className="button" onClick={() => settle(false)}>
                 {dismissLabel(question?.confirm ?? "", question?.dismiss, t)}
               </button>
+              {question?.other && (
+                <button type="button" className="button" onClick={() => settle(true, OTHER)}>
+                  {question.other}
+                </button>
+              )}
               <button type="submit" className={`button ${question?.kind === "danger" ? "danger-solid" : "primary"}`} disabled={refused}>
                 {question?.confirm}
               </button>

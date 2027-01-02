@@ -3,8 +3,9 @@
 // a preview of what the frontmatter maps to, then the import.
 import { useEffect, useRef, useState } from "react";
 import { serverMessage } from "@/lib/server-message";
-import { postOnce } from "@/lib/upload-retry";
+import { postOnce, postScope } from "@/lib/upload-retry";
 import { useT } from "./i18n";
+import { importAgain } from "./import-again";
 import { Modal } from "./ui";
 
 type Plan = {
@@ -16,11 +17,14 @@ type Plan = {
   unread: { name: string; values: number }[];
 };
 
+// Null: an import that broke off before is not to go on.
 async function send(pageId: string, files: File[], options: Record<string, string>, signal: AbortSignal) {
+  const url = `/api/pages/${pageId}/import-markdown`;
   const body = new FormData();
   for (const file of files) body.append("file", file);
   for (const [key, value] of Object.entries(options)) body.set(key, value);
-  const response = await postOnce(`/api/pages/${pageId}/import-markdown`, body, { signal });
+  if (!options.dryRun && !(await importAgain(postScope(url, body)))) return null;
+  const response = await postOnce(url, body, { signal });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(serverMessage(result.error) || "Import failed.");
   return result;
@@ -82,7 +86,7 @@ export function MarkdownRecordsImport({
             const signal = closed.current!;
             try {
               const result = await send(pageId, files, { createMissing: createMissing ? "1" : "0", updateExisting: updateExisting ? "1" : "0" }, signal);
-              onDone(Number(result.created) || 0, Number(result.updated) || 0);
+              if (result) onDone(Number(result.created) || 0, Number(result.updated) || 0);
             } catch (error) {
               if (!signal.aborted) onError((error as Error).message);
             } finally {

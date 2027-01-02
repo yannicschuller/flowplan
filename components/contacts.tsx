@@ -34,13 +34,14 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { qrModules, qrPath } from "@/lib/qr";
 import { nativeApp } from "@/lib/native-app";
 import { rowsImport } from "@/lib/unfinished-imports";
-import { sendOnce } from "@/lib/upload-retry";
+import { onceScope, sendOnce } from "@/lib/upload-retry";
 import type { Field, Row } from "@/lib/types";
 import { useT } from "./i18n";
 import { api, downloadBlob, Modal } from "./ui";
 import { safeCollisionPadding } from "./safe-area";
 import { showToast } from "./toast";
 import { confirmDanger } from "./confirm-dialog";
+import { importAgain } from "./import-again";
 import { canInstallProfile } from "./caldav-profile-install";
 
 // Only loaded when opened (#1444).
@@ -277,7 +278,10 @@ function useContactsMenu({
     setBusy(true);
     try {
       if (chosen.size > 5 * 1024 * 1024) throw new Error(t("Die Datei ist zu groß (höchstens 5 MB).", "The file is too large (at most 5 MB)."));
-      const r = await sendOnce(rowsImport(pageId, "vcard"), { action: "vcard.import", pageId, text: await chosen.text() }, (body) =>
+      const what = rowsImport(pageId, "vcard");
+      const command = { action: "vcard.import", pageId, text: await chosen.text() };
+      if (!(await importAgain(onceScope(what, command)))) return;
+      const r = await sendOnce(what, command, (body) =>
         api<{ created: number; updated: number; skipped: number; companiesCreated?: number; companiesMissing?: number }>("/api/contacts", body),
       );
       const details = [

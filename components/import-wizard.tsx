@@ -87,7 +87,8 @@ import {
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { packageFile } from "@/lib/marketplace-handover";
 import { counted, importedLine } from "@/lib/counted";
-import { importRun, postOnce, sendOnce } from "@/lib/upload-retry";
+import { deletedAmong } from "@/lib/unfinished-imports";
+import { brokeOff, importRun, postOnce, sendOnce } from "@/lib/upload-retry";
 import { useT } from "./i18n";
 import { cancelImport, ImportBusy, ImportCancelled, importEnded, importErrorText, importFailed, importGoesOn, importLimitLine, importTooLargeText, refusal, sendImport, startZipImport, waitForJob, warningText, zipOutcome, type ImportLimit, type JobState, type RunningJob } from "./import-client";
 import { ImportRunning, ProgressLine, type Progress } from "./import-running";
@@ -206,7 +207,8 @@ export function ImportWizard({
   workspace: { id: string; name: string };
   // The spaces imports may go to (plain ones, not end-to-end encrypted).
   spaces: SpaceInfo[];
-  // Pages of those spaces: the parent page of a new database (CSV).
+  // Pages of those spaces: the parent page of a new database (CSV). The
+  // deleted ones with them: an import that broke off may have made one.
   pages?: PageInfo[];
   spaceId?: string;
   canWrite: boolean;
@@ -511,6 +513,7 @@ export function ImportWizard({
 
   const run = async (): Promise<Outcome | null> => {
     const id = source!;
+    const deleted = deletedAmong(pages);
     switch (route) {
       case "source": {
         const file = await bundle(files, id);
@@ -540,6 +543,10 @@ export function ImportWizard({
         const still = (made: { id?: string } | null) => pages.some((p) => p.id === made?.id && !p.deleted_at);
         const errors: string[] = [];
         const made: string[] = [];
+        const there: string[] = [];
+        // A file that is too large or refused is the end of it. Only an
+        // import that broke off keeps in mind what is in.
+        let broken = false;
         for (const [i, file] of files.entries()) {
           if (signal.aborted) break;
           const now: Progress = { phase: "work", share: i / files.length, done: i, total: files.length };
@@ -550,22 +557,33 @@ export function ImportWizard({
           }
           try {
             const command = { action: "page.import", workspaceId: workspace.id, spaceId: space, title: pageTitle(file.name), content: await file.text(), format: pageFormat(file.name) };
-            const created = await attempt.send(command, (body) => mutate(body) as Promise<{ id?: string } | null>, { signal, still, onWait: () => setProgress({ ...now, waiting: true }) });
-            if (created?.id) made.push(created.id);
+            let list = made;
+            const created = await attempt.send(command, (body) => mutate(body) as Promise<{ id?: string } | null>, {
+              signal,
+              still,
+              gone: (page) => deleted(page?.id),
+              onKnown: () => (list = there),
+              onWait: () => setProgress({ ...now, waiting: true }),
+            });
+            if (created?.id) list.push(created.id);
           } catch (error) {
             if (signal.aborted) break;
+            broken ||= brokeOff(error);
             errors.push(`${file.name}: ${(error as Error).message}`);
           }
         }
-        const skipped = files.length - made.length - errors.length;
-        attempt.end(!skipped && !errors.length);
-        if (!made.length && errors.length) throw Object.assign(new Error(errors.join(" ")), { partial: "" });
+        const imported = made.length + there.length;
+        const skipped = files.length - imported - errors.length;
+        attempt.end(!skipped && !broken);
+        if (!imported && errors.length) throw Object.assign(new Error(errors.join(" ")), { partial: "" });
+        const lines = there.length ? [there.length === 1 ? t("1 Seite war schon da.", "1 page was already there.") : t(`${there.length} Seiten waren schon da.`, `${there.length} pages were already there.`)] : [];
+        if (made.length || !there.length) lines.unshift(made.length === 1 ? t("1 Seite erstellt.", "1 page created.") : t(`${made.length} Seiten erstellt.`, `${made.length} pages created.`));
         return {
-          lines: [made.length === 1 ? t("1 Seite erstellt.", "1 page created.") : t(`${made.length} Seiten erstellt.`, `${made.length} pages created.`)],
+          lines,
           warnings: errors,
-          open: made[0],
+          open: made[0] ?? there[0],
           partial: skipped
-            ? t(`Abgebrochen: ${made.length} von ${files.length} Dateien sind importiert, die übrigen nicht.`, `Cancelled: ${made.length} of ${files.length} files were imported, the rest was not.`)
+            ? t(`Abgebrochen: ${imported} von ${files.length} Dateien sind importiert, die übrigen nicht.`, `Cancelled: ${imported} of ${files.length} files were imported, the rest was not.`)
             : undefined,
         };
       }
@@ -576,7 +594,7 @@ export function ImportWizard({
           // import (mapping, batches with progress and cancel).
           setProgress({ phase: "work", share: null });
           const command = { action: "page.create", workspaceId: workspace.id, spaceId: space, ...(parent ? { parentId: parent } : {}), kind: "database", title: pageTitle(file.name) };
-          const created = (await sendOnce("page.create", command, mutate)) as { id?: string } | null;
+          const created = (await sendOnce("page.create", command, mutate, { gone: (made) => deleted((made as { id?: string } | null)?.id) })) as { id?: string } | null;
           if (!created?.id) throw new Error(t("Die Datenbank wurde nicht erstellt.", "The database was not created."));
           queueDatabaseImport(created.id, file);
           await onRefresh();
@@ -590,7 +608,7 @@ export function ImportWizard({
         if (parent) body.set("parentId", parent);
         if (sheets) body.set("sheet", String(sheet));
         body.set("file", file);
-        const response = await postOnce("/api/import/sheet-database", body);
+        const response = await postOnce("/api/import/sheet-database", body, { gone: (made) => deleted(made.id) });
         const answer = (await response.json().catch(() => ({}))) as { error?: string; id?: string; rows?: number; fields?: number; truncated?: boolean; sheets?: string[] };
         if (!response.ok) throw new Error(serverMessage(answer.error) || t("Import fehlgeschlagen.", "Import failed."));
         if (answer.sheets) {
@@ -610,7 +628,7 @@ export function ImportWizard({
         body.set("workspaceId", workspace.id);
         body.set("spaceId", space);
         body.set("file", files[0]);
-        const response = await postOnce("/api/import/tracker", body);
+        const response = await postOnce("/api/import/tracker", body, { gone: (made) => deleted(made.pageId) });
         const result = (await response.json().catch(() => ({}))) as { error?: string; rows?: number; comments?: number; pageId?: string };
         if (!response.ok) throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
         return { lines: [result.rows === 1 ? t(`1 Eintrag und ${result.comments} Kommentare importiert.`, `1 record and ${result.comments} comments imported.`) : t(`${result.rows} Einträge und ${result.comments} Kommentare importiert.`, `${result.rows} records and ${result.comments} comments imported.`)], warnings: [], open: result.pageId };

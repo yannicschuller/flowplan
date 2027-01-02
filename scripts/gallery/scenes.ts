@@ -7571,6 +7571,32 @@ const databaseScenes: Scene[] = [
       await dialog(page, "Values that can't be read").getByRole("button", { name: "Import without these values" }).waitFor({ timeout: 15_000 });
     },
   },
+  // The same file after an import that broke off (#2081): only the rest, or
+  // everything again? The server's answers are made up, nothing is imported.
+  {
+    id: "database-import-again",
+    group: "Databases",
+    title: "Import: only the rest, or everything again",
+    covers: ["components/import-again.ts", "components/confirm-dialog.tsx", "components/import-mapping.tsx"],
+    path: dbPath,
+    steps: async (page) => {
+      let batches = 0;
+      await page.route("**/api/command", async (route) => {
+        if (!route.request().postData()?.includes('"rows.import"')) return route.fallback();
+        if (++batches === 1) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ imported: 5000 }) });
+        return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "The server failed." }) });
+      });
+      const text = `Item,Amount\n${Array.from({ length: 5003 }, (_, i) => `Item ${i + 1},${i + 1}`).join("\n")}\n`;
+      const choose = async () => {
+        await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({ name: "Expenses.csv", mimeType: "text/csv", buffer: Buffer.from(text) });
+        await dialog(page, "Match the columns").getByRole("button", { name: "Import" }).click({ timeout: 15_000 });
+      };
+      await choose();
+      await page.getByText("Import stopped: 5,000 of 5,003 records were imported.").first().waitFor({ timeout: 30_000 });
+      await choose();
+      await page.getByRole("button", { name: "Only the rest" }).waitFor({ timeout: 15_000 });
+    },
+  },
   // Into a database with records (#1175): update existing ones by a key
   // column, with the preview of what is updated, added and skipped.
   {

@@ -18,6 +18,7 @@ import dynamic from "next/dynamic";
 import { settingsHash } from "@/lib/settings-sections";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
+import { deletedAmong } from "@/lib/unfinished-imports";
 import { sendOnce } from "@/lib/upload-retry";
 import { importLimitLine, importLimitOf } from "../../import-client";
 import { RestoreProgress, useRestore } from "../../restore-progress";
@@ -268,7 +269,11 @@ export default function DataSection() {
                   report("restore", null);
                   try {
                     const command = { action: "workspace.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, backup: JSON.parse(await file.text()) };
-                    const imported = (await sendOnce("workspace.import", command, mutate)) as { omittedSettings?: { linkRules?: number; fonts?: number; theme?: number } } | undefined;
+                    const gone = (made: unknown) => {
+                      const ids = Object.values((made as { pageIds?: Record<string, string> } | null)?.pageIds ?? {});
+                      return ids.length > 0 && ids.every(deletedAmong(boot.pages));
+                    };
+                    const imported = (await sendOnce("workspace.import", command, mutate, { gone })) as { omittedSettings?: { linkRules?: number; fonts?: number; theme?: number } } | undefined;
                     report("restore", { tone: "ok", text: t("Sicherung importiert.", "Backup imported.") + omittedNote(imported?.omittedSettings) });
                   } catch (e) {
                     fail("restore")(e);

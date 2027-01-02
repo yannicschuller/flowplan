@@ -26,6 +26,9 @@ Object.defineProperty(globalThis, "navigator", { value: { onLine: true, userAgen
 
 const block = "00000000-0000-4000-8000-000000000001";
 const server = { title: "A", refuse: false, down: false, hold: null as null | ((go: () => void) => void), reads: 0 };
+// The commands the server took, as it tells them apart; the answers still to get lost.
+const commands: { key: string; body: string }[] = [];
+let lost = 0;
 const body = () => ({
   page: { id: "src", workspace_id: "w", kind: "database", title: "Quelle", space_id: "s", parent_id: null, updated_at: "1" },
   role: "owner",
@@ -38,6 +41,10 @@ const body = () => ({
 });
 globalThis.fetch = (async (_: string, init?: RequestInit) => {
   const command = !!init?.body;
+  if (command) {
+    commands.push({ key: new Headers(init.headers).get("Idempotency-Key")!, body: String(init.body) });
+    if (lost && lost--) throw new TypeError("Failed to fetch");
+  }
   const refused = command && server.refuse;
   if (!command) server.reads++;
   if (!command && server.down) return new Response("<h1>Bad Gateway</h1>", { status: 502, headers: { "Content-Type": "text/html" } });
@@ -52,6 +59,8 @@ const { createRoot } = await import("react-dom/client");
 const { Editor, EditorContent } = await import("@tiptap/react");
 const { documentExtensions } = await import("../lib/document-schema");
 const { linkedDatabaseNode } = await import("../components/linked-database");
+const { forgetImport, importBegun, rowsImport } = await import("../lib/unfinished-imports");
+const { importRun } = await import("../lib/upload-retry");
 
 type Shown = { data: { rows: { cells: Record<string, unknown> }[] }; mutate: (m: Record<string, unknown>) => Promise<unknown>; onError: (message: string) => void };
 const view = () => g.__view as Shown;
@@ -137,5 +146,38 @@ test("a refresh that failed is tried again soon, and nothing is asked while noth
   const reads = server.reads;
   await pass(t, 9_000);
   assert.equal(server.reads, reads);
+  await block.close();
+});
+
+test("an import whose answer got lost goes again as the same command, so its records come in once", async (t) => {
+  const block = await open(t);
+  commands.length = 0;
+  lost = 1;
+  const reads = server.reads;
+  const run = importRun(rowsImport("src", "file"));
+  await act(async () => void (await run.send({ action: "rows.import", pageId: "src", rows: [{ title: "Neu" }] }, view().mutate, { wait: async () => {} })));
+  await settle();
+  assert.equal(commands.length, 2);
+  assert.deepEqual(commands[1], commands[0]);
+  assert.equal(server.reads, reads + 1);
+  await block.close();
+});
+
+test("records deleted here or in My tasks: an import into their database that lost its answer asks before it goes on", async (t) => {
+  const block = await open(t);
+  const { api } = await import("../components/ui");
+  const inMyTasks = (op: string) => api("/api/command", { action: "tasks.batch", op: { kind: op }, items: [{ kind: "task", pageId: "doc" }, { kind: "record", pageId: "src", rowId: "r" }] });
+  const inView = () => view().mutate({ action: "row.delete", pageId: "src", rowId: "r" });
+  for (const remove of [inView, () => inMyTasks("delete")]) {
+    const scope = rowsImport("src", "other file");
+    const run = importRun(scope);
+    await assert.rejects(run.send({ action: "rows.import" }, async () => Promise.reject(new TypeError("Failed to fetch")), { wait: async () => {} }));
+    run.end(false);
+    await act(async () => void (await inMyTasks("done")));
+    assert.equal(importBegun(scope), false);
+    await act(async () => void (await remove()));
+    assert.equal(importBegun(scope), true);
+    forgetImport(scope);
+  }
   await block.close();
 });

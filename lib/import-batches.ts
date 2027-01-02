@@ -16,10 +16,12 @@
 //   towards a batch's bytes.
 // - A batch that fails stops the import: the batches before it stay, the
 //   outcome names how many records came in and which ones failed. Cancel
-//   stops before the next batch (the one under way still completes).
+//   stops before the next batch (the one under way still completes; if its
+//   answer takes too long, the outcome names its records as open).
 import { addSummaries, emptySummary, type ImportSummary } from "./import-keys";
 import { isTagField } from "./page-properties";
 import type { Field } from "./types";
+import { StillUnderWay } from "./upload-retry";
 
 // Records per rows.import call (lib/openapi.ts, lib/api.ts).
 export const IMPORT_BATCH_ROWS = 5000;
@@ -42,12 +44,15 @@ export const IMPORT_CONTENT_MAX = 100_000;
 type Cells = Record<string, unknown>;
 export type NewOptions = { id: string; name: string; options: string[] }[];
 // With `match` (#1175, lib/import-keys.ts) a batch also answers what it
-// updated and skipped.
-export type BatchAnswer = ({ imported?: number; newOptions?: NewOptions } & Partial<Pick<ImportSummary, "updated" | "unchanged" | "skipped">>) | null | undefined;
+// updated and skipped. `earlier`: it was in since an earlier try.
+export type BatchAnswer = ({ imported?: number; newOptions?: NewOptions; earlier?: boolean } & Partial<Pick<ImportSummary, "updated" | "unchanged" | "skipped">>) | null | undefined;
 // `waiting`: a batch got no answer and is sent again in a moment.
 export type ImportProgress = { done: number; total: number; waiting?: boolean };
 export type BatchOutcome = {
   imported: number;
+  // Those of them that an earlier try had brought. What that one updated,
+  // skipped and added as options is its own affair: not counted again.
+  earlier: number;
   total: number;
   newOptions: NewOptions;
   // Rows of the file sent and answered (imported, updated or skipped).
@@ -57,6 +62,9 @@ export type BatchOutcome = {
   // The records (counted from 1) of the batch that failed, and why.
   failed?: { from: number; to: number; message: string };
   cancelled?: boolean;
+  // Cancelled while the server was still adding these records (from 1): they
+  // may come in yet, `late` ends with its answer.
+  open?: { from: number; to: number; late: Promise<unknown> };
 };
 
 const utf8Length = (text: string) => {
@@ -146,7 +154,7 @@ export async function importInBatches({
   bytes?: number;
 }): Promise<BatchOutcome> {
   const total = records.length;
-  const outcome: BatchOutcome = { imported: 0, total, newOptions: [], processed: 0 };
+  const outcome: BatchOutcome = { imported: 0, earlier: 0, total, newOptions: [], processed: 0 };
   onProgress?.({ done: 0, total });
   for (const [from, to] of importBatches(records, rows, bytes, contents)) {
     if (signal?.aborted) return { ...outcome, cancelled: true };
@@ -164,14 +172,15 @@ export async function importInBatches({
       );
     } catch (e) {
       // Cancelled while a batch without an answer waited for its next try.
-      if (signal?.aborted) return { ...outcome, cancelled: true };
+      if (signal?.aborted) return { ...outcome, cancelled: true, ...(e instanceof StillUnderWay ? { open: { from: from + 1, to, late: e.late } } : {}) };
       return { ...outcome, failed: { from: from + 1, to, message: (e as Error)?.message || String(e) } };
     }
     const added = typeof answer?.imported === "number" ? answer.imported : to - from;
     outcome.imported += added;
     outcome.processed = to;
-    if (answer && (answer.updated !== undefined || answer.skipped)) outcome.summary = addSummaries(outcome.summary ?? emptySummary(), { ...answer, added });
-    mergeOptions(outcome.newOptions, answer?.newOptions);
+    if (answer?.earlier) outcome.earlier += added;
+    else if (answer && (answer.updated !== undefined || answer.skipped)) outcome.summary = addSummaries(outcome.summary ?? emptySummary(), { ...answer, added });
+    if (!answer?.earlier) mergeOptions(outcome.newOptions, answer?.newOptions);
     onProgress?.({ done: to, total });
   }
   return outcome;
