@@ -40,6 +40,15 @@ export type MailConfig = {
   tlsRejectUnauthorized: boolean;
 };
 
+// SMTP_FROM as written in a .env or compose file, where quotes around the
+// whole value can stay part of it. nodemailer refuses such a sender, and a
+// name with an "@" that is not quoted; both went out before version 11.
+export function senderSetting(value: string | undefined) {
+  const from = (value || "").trim().replace(/^(["'])([^"']*)\1$/, "$2").trim();
+  const named = /^([^"<>]*@[^"<>]*)<([^<>\s]+@[^<>\s]+)>$/.exec(from);
+  return named ? `"${named[1].trim().replace(/\\/g, "")}" <${named[2]}>` : from;
+}
+
 export function mailConfig(): MailConfig | null {
   const host = process.env.SMTP_HOST?.trim();
   if (!host) return null;
@@ -51,7 +60,7 @@ export function mailConfig(): MailConfig | null {
     secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465,
     user: process.env.SMTP_USER || "",
     password: process.env.SMTP_PASSWORD || "",
-    from: process.env.SMTP_FROM || `Flowplan <${process.env.SMTP_USER || "flowplan@localhost"}>`,
+    from: senderSetting(process.env.SMTP_FROM) || `Flowplan <${process.env.SMTP_USER || "flowplan@localhost"}>`,
     tlsCa: tlsCaOf(process.env.SMTP_TLS_CA),
     tlsServername: tlsServername("SMTP"),
     tlsRejectUnauthorized: !tlsVerifyOff("SMTP"),
