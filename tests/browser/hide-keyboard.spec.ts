@@ -1,9 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import { diagramPng } from "../helpers/png";
 
 // #120: on a touch phone the formatting toolbar that docks above the
 // on-screen keyboard ends with "Tastatur ausblenden". It ends the input (the
 // keyboard closes), the text stays; on a desktop the button does not exist.
-async function openNewPage(page: Page) {
+async function openNewPage(page: Page, picture = false) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -12,6 +13,14 @@ async function openNewPage(page: Page) {
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Tastatur ${Date.now()}`, kind: "document" },
   });
   const pageId = (await created.json()).id;
+  if (picture) {
+    const upload = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId, file: { name: "bild.png", mimeType: "image/png", buffer: diagramPng(120, 60) } } });
+    const { htmlState } = await import("../../lib/document-server");
+    const { generation } = await (await page.request.get(`/api/pages/${pageId}`)).json();
+    const update = Buffer.from(htmlState(`<p>Anfang</p><img src="${(await upload.json()).url}" alt="Bild"><p>Ende</p>`)).toString("base64");
+    const synced = await page.request.post("/api/command", { headers: { origin }, data: { action: "document.sync", pageId, generation, update } });
+    expect(synced.ok(), await synced.text()).toBe(true);
+  }
   await page.goto(`/#page=${pageId}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toBeVisible();
@@ -163,20 +172,26 @@ test("iOS: the toolbar sits above a keyboard that only shrinks the visual viewpo
 // #2133: a picture or a diagram is selected, no text has the focus, and iOS
 // keeps the keyboard up. The button then hands the focus to a field that asks
 // for no keyboard and ends that.
-for (const at of ["nothing", "a button"] as const)
-  test(`the button also closes a keyboard that stayed open while ${at} has the focus`, async ({ page }, info) => {
+for (const at of ["nothing has the focus", "a button has the focus", "a picture is selected"] as const)
+  test(`the button also closes a keyboard that stayed open while ${at}`, async ({ page }, info) => {
     test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
     test.setTimeout(120_000);
     await fakeVisualViewport(page);
-    const editor = await openNewPage(page);
+    const picture = at === "a picture is selected";
+    const editor = await openNewPage(page, picture);
     const hide = page.getByRole("button", { name: "Tastatur ausblenden" });
-    await editor.tap();
-    await page.keyboard.type("Hello World");
+    await (picture ? editor.getByText("Ende") : editor).tap();
+    if (!picture) await page.keyboard.type("Hello World");
     await keyboard(page, KEYBOARD);
     await expect(hide).toBeVisible();
+    if (picture) {
+      await editor.getByRole("img", { name: "Bild" }).tap();
+      await expect(editor.locator(".ProseMirror-selectednode")).toHaveCount(1);
+      await expect.poll(() => focusInEditor(page)).toBe(true);
+    }
     await page.evaluate((at) => {
-      if (at === "nothing") (document.activeElement as HTMLElement).blur();
-      else {
+      if (at === "nothing has the focus") (document.activeElement as HTMLElement).blur();
+      else if (at === "a button has the focus") {
         const part = document.createElement("button");
         part.style.cssText = "position:fixed;top:0;left:0";
         document.querySelector(".ProseMirror")!.parentElement!.append(part);
@@ -190,12 +205,20 @@ for (const at of ["nothing", "a button"] as const)
       });
     }, at);
     await keyboard(page, KEYBOARD);
-    await expect(hide).toBeVisible();
-    await hide.tap();
+    // Nobody writes: the toolbar is gone, the round button comes instead.
+    if (at === "nothing has the focus") {
+      const round = page.locator(".hide-keyboard-fab");
+      await expect(round).toBeVisible();
+      // It stays, it does not come and go.
+      const same = await round.elementHandle();
+      await page.waitForTimeout(700);
+      expect(await same!.evaluate((el) => el.isConnected)).toBe(true);
+    }
+    await page.locator('button[title="Tastatur ausblenden"]:visible').tap();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __handed: string[] }).__handed)).toEqual(["none"]);
     await expect(page.locator("[data-close-keyboard]")).toHaveCount(0);
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
-    await expect(editor).toHaveText("Hello World");
+    await expect(editor).toHaveText(picture ? "AnfangEnde" : "Hello World");
   });
 
 test("app: the toolbar sits above a keyboard that resizes the web view", async ({ page }, info) => {

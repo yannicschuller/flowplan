@@ -28,11 +28,13 @@ function handOver() {
 
 export function closeKeyboard() {
   const active = document.activeElement as HTMLElement | null;
-  const wasTyping = typing();
+  // With a picture or a diagram selected the focus is still in the document,
+  // but there is no caret whose end would close the keyboard.
+  const caret = typing() && !active?.querySelector(".ProseMirror-selectednode");
   // Safari keeps the caret blinking otherwise.
   if (active?.closest("[contenteditable]")) window.getSelection()?.removeAllRanges();
   active?.blur();
-  if (!wasTyping) return handOver();
+  if (!caret) return handOver();
   setTimeout(() => {
     remeasureKeyboard();
     if (softKeyboardIsOpen() && !typing()) handOver();

@@ -8,7 +8,7 @@
 // .hide-keyboard-fab – iOS 26 places bottom: against the height from before
 // the keyboard).
 import { CaretDown, Keyboard } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "./i18n";
 import { closeKeyboard } from "./close-keyboard";
@@ -21,6 +21,8 @@ const TOUCH_PHONE = TOUCH_PHONE_MEDIA;
 // html.hide-keyboard-fab-shown .modal; app/mobile-ux.css and
 // app/comment-margin.css for the other sheets).
 const STRIP = 56;
+// A keyboard that closes needs a moment, and iOS reports it late.
+const STUCK_MS = 1500;
 
 // Whether a docked toolbar's own "Hide keyboard" is on screen and not under
 // a dialog (what lies on top at its centre, this button aside, is it).
@@ -37,8 +39,12 @@ function toolbarButtonShown(fab: Element | null) {
   return false;
 }
 
-function wanted(fab: Element | null) {
-  if (!window.matchMedia(TOUCH_PHONE).matches || !typing()) return false;
+// `stuck`: the keyboard is still there long after the last field lost the
+// focus (#2133). No toolbar shows then, so this is the only way to close it.
+function wanted(fab: Element | null, stuck: boolean) {
+  if (!window.matchMedia(TOUCH_PHONE).matches) return false;
+  // Zoomed in with two fingers the window is shorter too, without a keyboard.
+  if (!typing()) return stuck && (window.visualViewport?.scale ?? 1) < 1.01 && !toolbarButtonShown(fab);
   const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
   if (el && "readOnly" in el && el.readOnly) return false;
   return !toolbarButtonShown(fab);
@@ -71,6 +77,8 @@ export function HideKeyboardButton() {
   const keyboardOpen = useSoftKeyboard();
   const [shown, setShown] = useState(false);
   const [fab, setFab] = useState<HTMLButtonElement | null>(null);
+  // When the focus last moved (kept while the button comes and goes).
+  const moved = useRef(0);
   // The tap must not move the focus first (that would keep the keyboard up
   // or open it for another field), and an open dialog must not take it for
   // a tap outside and close (Radix listens on the document).
@@ -88,6 +96,9 @@ export function HideKeyboardButton() {
     };
   }, [fab]);
   useEffect(() => {
+    if (keyboardOpen) moved.current = Date.now();
+  }, [keyboardOpen]);
+  useEffect(() => {
     if (!keyboardOpen) {
       setShown(false);
       return;
@@ -96,24 +107,28 @@ export function HideKeyboardButton() {
     // (or removed) a toolbar's button.
     let frame = 0;
     let timers: ReturnType<typeof setTimeout>[] = [];
-    const check = () => setShown(wanted(fab));
+    const check = () => setShown(wanted(fab, Date.now() - moved.current >= STUCK_MS));
     const later = () => {
       cancelAnimationFrame(frame);
       for (const timer of timers) clearTimeout(timer);
       frame = requestAnimationFrame(check);
-      timers = [120, 400].map((ms) => setTimeout(check, ms));
+      timers = [120, 400, STUCK_MS + 50].map((ms) => setTimeout(check, ms));
+    };
+    const focusMoved = () => {
+      moved.current = Date.now();
+      later();
     };
     const vv = window.visualViewport;
-    document.addEventListener("focusin", later);
-    document.addEventListener("focusout", later);
+    document.addEventListener("focusin", focusMoved);
+    document.addEventListener("focusout", focusMoved);
     vv?.addEventListener("resize", later);
     vv?.addEventListener("scroll", later);
     later();
     return () => {
       cancelAnimationFrame(frame);
       for (const timer of timers) clearTimeout(timer);
-      document.removeEventListener("focusin", later);
-      document.removeEventListener("focusout", later);
+      document.removeEventListener("focusin", focusMoved);
+      document.removeEventListener("focusout", focusMoved);
       vv?.removeEventListener("resize", later);
       vv?.removeEventListener("scroll", later);
     };
@@ -181,6 +196,7 @@ export function HideKeyboardButton() {
       title={label}
       aria-label={label}
       onClick={() => {
+        moved.current = Date.now();
         closeKeyboard();
         setShown(false);
       }}
