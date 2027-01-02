@@ -493,6 +493,10 @@ async function fakeImap(messages: Map<number, Buffer>, sizes = new Map<number, n
         else if (/^UID FETCH [\d,]+ \(UID RFC822\.SIZE\)$/.test(cmd)) {
           const uids = cmd.split(" ")[2].split(",").map(Number);
           socket.write(uids.map((u, i) => `* ${i + 1} FETCH (UID ${u} RFC822.SIZE ${sizes.get(u) ?? messages.get(u)!.length})\r\n`).join("") + `${tag} OK fetched\r\n`);
+        } else if (/^UID FETCH \d+ \(BODY\.PEEK\[HEADER\]\)$/.test(cmd)) {
+          const data = messages.get(Number(cmd.split(" ")[2]))!;
+          const header = data.subarray(0, data.indexOf("\r\n\r\n") + 4);
+          socket.write(Buffer.concat([Buffer.from(`* 1 FETCH (BODY[HEADER] {${header.length}}\r\n`), header, Buffer.from(`)\r\n${tag} OK fetched\r\n`)]));
         } else if (/^UID FETCH/.test(cmd)) {
           const uid = Number(cmd.split(" ")[2]);
           fetched.push(uid);
@@ -543,18 +547,27 @@ test("the IMAP poller routes inbox+<token> mail, marks it seen and leaves the re
   }
 });
 
-test("a message above the limit is marked as seen without being downloaded", async () => {
+test("a message above the limit is marked as seen without being downloaded, and its address says so", async () => {
   const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"] });
   const token = await tokenOf(addressId);
-  const raw = (subject: string) => Buffer.from(`From: ada@example.org\r\nTo: inbox+${token}@example.test\r\nSubject: ${subject}\r\n\r\nx`);
-  const imap = await fakeImap(new Map([[1, raw("Riesig")], [2, raw("Klein")]]), new Map([[1, inbound.INBOUND_REQUEST_BYTES + 1]]));
+  const note = async () => (await one<{ last_error: string | null }>("SELECT last_error FROM inbound_addresses WHERE id=?", addressId))!.last_error;
+  const raw = (subject: string, to = `inbox+${token}`) => Buffer.from(`From: Ada <ada@example.org>\r\nTo: ${to}@example.test\r\nSubject: ${subject}\r\n\r\nx`);
+  const large = inbound.INBOUND_REQUEST_BYTES + 1;
+  // The third one is for nobody here.
+  const imap = await fakeImap(new Map([[1, raw("Klein")], [2, raw("Riesig")], [3, raw("Fremd", "other")]]), new Map([[2, large], [3, large]]));
   try {
     assert.equal((await inbound.pollInboundMailbox(imap.options)).processed, 1);
-    assert.deepEqual(imap.fetched, [2]);
-    assert.deepEqual(imap.seen.sort(), [1, 2]);
+    assert.deepEqual(imap.fetched, [1]);
+    assert.deepEqual(imap.seen.sort(), [1, 2, 3]);
+    assert.equal(await note(), "E-Mail von ada@example.org nicht angenommen: größer als 40 MB.");
   } finally {
     imap.close();
   }
+  await run("UPDATE inbound_addresses SET last_error=NULL WHERE id=?", addressId);
+  const { POST } = await import("../app/api/inbound-mail/[token]/handler");
+  const sent = await POST(new Request("http://localhost/api/inbound-mail/x", { method: "POST", headers: { "content-length": String(large) }, body: "x" }), { params: Promise.resolve({ token }) });
+  assert.equal(sent.status, 413);
+  assert.equal(await note(), "E-Mail nicht angenommen: größer als 40 MB.");
 });
 
 test("IMAP: a message arrives whole however its bytes are cut up, copied once and not with every packet", async () => {

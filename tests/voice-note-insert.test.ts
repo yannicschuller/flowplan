@@ -125,3 +125,55 @@ test("on a touch screen the small button that cancels is 44 px to hit", () => {
   assert.match(lists.find(([, , after]) => after)![3], /inset: min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/);
   assert.match(lists.find(([, , after]) => !after)![3], /position: relative;/);
 });
+
+test("a try that fails says why and offers another, with the same recording; closed, nothing comes", async () => {
+  const editor = withRecording("<p>Before</p><p></p><p>After</p>", 9);
+  const before = { ...held };
+  const box = () => editor.view.dom.querySelector<HTMLElement>(".upload-placeholder");
+  const button = (name: string) => [...box()!.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") || b.textContent) === name);
+  const until = async (ready: () => unknown) => {
+    for (let i = 0; i < 100 && !ready(); i++) await new Promise((resolve) => setTimeout(resolve, 1));
+    assert.ok(ready());
+  };
+  let tries = 0;
+  const waiting = voiceTextBelow(editor, {
+    file,
+    url: URL,
+    t,
+    ready: null,
+    begin,
+    transcribe: async () => {
+      if (++tries < 3) throw new Error("The service does not answer.");
+      return timed;
+    },
+    lost: never,
+  });
+  for (const attempt of [1, 2]) {
+    await until(() => tries === attempt && button("Try again"));
+    assert.match(box()!.textContent!, /The voice note was not turned into text\.The service does not answer\.Try again/);
+    assert.equal(box()!.querySelector('[role="progressbar"]'), null);
+    // Nothing is on its way: the page can be left.
+    assert.equal(held.begun - before.begun, attempt);
+    assert.equal(held.over - before.over, attempt);
+    // The text goes on below meanwhile.
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    doc.typeText(editor, "!");
+    button("Try again")!.click();
+  }
+  assert.ok(await waiting);
+  assert.equal(box(), null);
+  const at = kinds(editor).indexOf("media");
+  assert.match(JSON.stringify(editor.getJSON().content![at + 1]), /Milk and bread\./);
+  assert.equal(editor.state.doc.lastChild!.textContent, "After!!");
+
+  const closed = voiceTextBelow(editor, { file, url: URL, t, ready: null, begin, transcribe: () => Promise.reject(new Error("No.")), lost: never });
+  await until(() => box() && button("Close notice"));
+  button("Close notice")!.click();
+  assert.equal(await closed, null);
+  assert.equal(box(), null);
+  editor.destroy();
+});
+
+test("nowhere to say that it failed: the caller does", async () => {
+  await assert.rejects(voiceTextBelow(null, { file, url: URL, t, ready: null, begin, transcribe: () => Promise.reject(new Error("No.")), lost: never }), /No\./);
+});

@@ -77,15 +77,21 @@ import {
   useTimelineFrame,
   VisibleRange,
   frameStyle,
-  type ArrowObstacle,
-  type MeasuredLink,
 } from "./timeline-frame";
-import { HoverArrows, HoverAxis, useTimelineHover } from "./timeline-hover";
+import { HoverArrows, HoverAxis, useMeasuredArrows, useTimelineHover } from "./timeline-hover";
+import { VirtualRows, VIRTUAL_MIN, holdRow, type DrawnList } from "./virtual-rows";
+import { linksPassing } from "@/lib/virtual-rows";
 import { serverMessage } from "@/lib/server-message";
 // Touch: how long a finger rests on a bar before it moves it, and how far
 // it may wander meanwhile (further, it is a swipe that scrolls).
 const TOUCH_HOLD_MS = 350;
 const TOUCH_SLOP = 8;
+// A long timeline draws only the lines near the visible part
+// (components/virtual-rows.tsx): a line's height until one is measured, and
+// how many lines fold with motion there – those below that move up are
+// drawn already, half a screen of them.
+const LINE_HEIGHT = 48;
+const LONG_FOLD = 8;
 type Drag = {
   row: Row;
   version: number;
@@ -181,7 +187,7 @@ export default function DatabaseTimeline({
       // The dates were changed meanwhile, and the dialog has said so.
       warned?: boolean;
     } | null>(null);
-  const [measured, setMeasured] = useState<{ links: MeasuredLink[]; obstacles: ArrowObstacle[] }>({ links: [], obstacles: [] });
+  const measured = useMeasuredArrows();
   const [, setMeasureTick] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false),
     [helpOpen, setHelpOpen] = useState(false);
@@ -207,7 +213,17 @@ export default function DatabaseTimeline({
     lanePointer = useRef("");
   const grid = useRef<HTMLDivElement>(null);
   // Arrows of links that appear after the first render draw in once.
-  const knownArrows = useRef<Map<string, number> | null>(null);
+  const knownArrows = useRef<Map<string, number> | null>(null),
+    // The links of a long timeline asked about last (arrowFresh()).
+    askedLinks = useRef<LineLink[] | null>(null);
+  // From VIRTUAL_MIN records on only the lines near the visible part are
+  // drawn. Far fewer (a filter, a search) are all drawn again. Never
+  // changed under a gesture or the keyboard focus: all lines are drawn anew
+  // with it. What a long timeline draws and where its lines are: `drawnLines`.
+  const [long, setLong] = useState(rows.length >= VIRTUAL_MIN);
+  const drawnLines = useRef<DrawnList | null>(null);
+  const longNow = rows.length >= (long ? VIRTUAL_MIN / 2 : VIRTUAL_MIN);
+  if (long !== longNow && !drag && !linking && !placing && !keyLine) setLong(longNow);
   // Bar positions of the last render, to let moved bars glide (FLIP).
   const barPositions = useRef<{ period: string; at: Map<string, Point> } | null>(null);
   const dragging = useRef<Drag | null>(null),
@@ -362,6 +378,7 @@ export default function DatabaseTimeline({
     motion: motionAllowed,
     lines: (collapsed) => outlineOf(collapsed).lines.map((l) => l.id),
     onFrame: () => setMeasureTick((n) => n + 1),
+    most: long ? LONG_FOLD : undefined,
   });
   const outline = useMemo(
     () => timelineOutline(outlineInput, { groups: grouping?.groups, collapsed: outlineState.collapsed }),
@@ -389,6 +406,9 @@ export default function DatabaseTimeline({
     }
     return new Map([...members].map(([key, ids]) => [key, groupRange(ids, rangeOf)]));
   }, [grouping, rangeOf]);
+  // For a long timeline (VirtualRows): its lines, and the records among them.
+  const lineIds = useMemo(() => outline.lines.map((l) => l.id), [outline]),
+    recordIds = useMemo(() => outline.lines.flatMap((l) => (l.type === "row" ? [l.id] : [])), [outline]);
   const collapsible = outline.lines.filter((l) => l.type === "group" || l.children > 0).map((l) => l.id);
   // Links between shown lines: a hidden record's links attach to the line
   // it shows on (its collapsed parent's summary bar, or its group).
@@ -425,26 +445,53 @@ export default function DatabaseTimeline({
     if (id.startsWith("group:")) return groupRanges.get(id.slice(6)) || null;
     return summaries.get(id) || rangeOf(id);
   };
-  // Arrows follow the rendered bars, including clipping and active drags.
-  useLayoutEffect(() => {
+  // Where the bar of a line is that a long timeline does not draw (null: it
+  // has none in the period shown): across from its dates, as lane() places
+  // it, and in the middle of its line.
+  function undrawnBar(root: HTMLElement, lines: DrawnList) {
+    const origin = root.getBoundingClientRect(),
+      top = lines.top.getBoundingClientRect().top - origin.top,
+      lanes = (root.querySelector(":scope > .timeline-heading > .timeline-axis")?.getBoundingClientRect().left ?? origin.left) - origin.left;
+    return (id: string) => {
+      const at = lines.index.get(id);
+      if (at === undefined) return undefined;
+      const summary = id.startsWith("group:") ? groupRanges.get(id.slice(6)) : summaries.get(id),
+        range = summary || rangeOf(id);
+      if (!range) return null;
+      const row = preview.changed.get(id) || rowsById.get(id);
+      const flagged = !summary && !!milestoneField && row?.cells[milestoneField.id] === true;
+      const bar = barPlacement(range, flagged, period, !!summary || !!config.milestoneOnlyField).box;
+      if (!bar) return null;
+      const left = lanes + bar.left;
+      return { left, right: left + bar.width, top: top + (lines.offsets[at] + lines.offsets[at + 1]) / 2, height: 0 };
+    };
+  }
+  // Arrows follow the rendered bars, including clipping and active drags. A
+  // long timeline has those that end at its drawn lines or pass them.
+  function measureArrows() {
     const root = grid.current;
+    if (!root) return;
     // Layout positions, not screen boxes: a bar gliding to its new place
     // must not pull its arrows along the old way.
-    const box = (el: HTMLElement, origin: DOMRect) => layoutPosition(el, root!, origin);
-    const next = root
-      ? measureLinks(root, lineLinks, box).map((a) => (arrowFresh(a.key) ? { ...a, fresh: true } : a))
-      : [];
-    const obstacles = root && next.length && settings.arrowOverlap === "transparent" ? measureObstacles(root, box) : [];
+    const box = (el: HTMLElement, origin: DOMRect) => layoutPosition(el, root, origin);
+    const lines = long ? drawnLines.current : null;
+    // An arrow that scrolls into view is not a new one: there the links
+    // count, drawn or not.
+    if (lines && knownArrows.current && askedLinks.current !== lineLinks) for (const l of lineLinks) arrowFresh(l.key);
+    askedLinks.current = lineLinks;
+    const next = (
+      lines
+        ? measureLinks(root, linksPassing(lineLinks, lines.index, lines.start, lines.end), box, undrawnBar(root, lines))
+        : measureLinks(root, lineLinks, box)
+    ).map((a) => (arrowFresh(a.key) ? { ...a, fresh: true } : a));
+    const obstacles = next.length && settings.arrowOverlap === "transparent" ? measureObstacles(root, box) : [];
     // The first arrows seen once the records are there are known, not
     // fresh: rows often arrive after the first render (an empty timeline
     // first), and existing dependencies must not draw in then.
-    if (!knownArrows.current && rows.length) knownArrows.current = new Map(next.map((a) => [a.key, 0]));
-    setMeasured((previous) =>
-      JSON.stringify(previous.links) === JSON.stringify(next) && JSON.stringify(previous.obstacles) === JSON.stringify(obstacles)
-        ? previous
-        : { links: next, obstacles },
-    );
-  });
+    if (!knownArrows.current && rows.length) knownArrows.current = new Map((lines ? lineLinks : next).map((a) => [a.key, 0]));
+    measured.set({ links: next, obstacles });
+  }
+  useLayoutEffect(measureArrows);
   // Links made after the first render (drawn onto a bar, set in a record)
   // count as fresh for a moment: their arrows draw in.
   function arrowFresh(key: string) {
@@ -461,7 +508,9 @@ export default function DatabaseTimeline({
   // a parent opens or closes (the rows move with it then).
   useLayoutEffect(() => {
     const root = grid.current;
-    if (!root) return;
+    // (A long timeline is a large one, and its lines come and go.)
+    if (long) barPositions.current = null;
+    if (!root || long) return;
     const bars = [...root.querySelectorAll<HTMLElement>(".timeline-entry[data-line-id] > .timeline-lane > .timeline-range")];
     const id = (el: Element) => el.closest<HTMLElement>(".timeline-entry")?.dataset.lineId;
     const origin = root.getBoundingClientRect(),
@@ -914,12 +963,15 @@ export default function DatabaseTimeline({
     const done = () => {
       placeStop.current = null;
       placeActive.current = false;
+      holdRow(null);
     };
     placeStop.current = startPointerDrag(event, {
       touch: "none",
       source,
       onStart: () => {
         placeActive.current = true;
+        // The line it starts from stays while a long timeline scrolls.
+        holdRow(row.id);
         setError("");
         hover.clear();
       },
@@ -1339,6 +1391,27 @@ export default function DatabaseTimeline({
             <CalendarBlank size={17} />
           </button>
         )}
+      </div>
+    );
+  }
+  // A line: its title and its lane.
+  function entry(line: OutlineLine) {
+    const row = line.type === "row" ? rowsById.get(line.id) || null : null;
+    return (
+      <div
+        className={`timeline-entry${line.type === "group" ? " timeline-group" : ""}${line.type === "row" && line.children ? " is-parent" : ""}`}
+        key={line.id}
+        data-line-id={line.id}
+        data-row-id={row ? row.id : undefined}
+        onFocus={(event) => {
+          if ((event.target as HTMLElement).matches?.(":focus-visible")) setKeyLine(line.id);
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setKeyLine((k) => (k === line.id ? null : k));
+        }}
+      >
+        {labelCell(line, row)}
+        {lane(line, row)}
       </div>
     );
   }
@@ -1853,7 +1926,7 @@ export default function DatabaseTimeline({
             ref={frame.scrollRef}
             aria-label={t("Zeitleiste horizontal scrollen", "Scroll the timeline horizontally")}
           >
-            <div className="timeline-grid" ref={grid} style={frameStyle(frame, weekends)}>
+            <div className={`timeline-grid${outlined && outline.lines.length ? " is-outlined" : ""}`} ref={grid} style={frameStyle(frame, weekends)}>
               <div className="timeline-heading">
                 <strong>
                   {unscheduleTarget ? (
@@ -1893,8 +1966,7 @@ export default function DatabaseTimeline({
                 hover={hover}
                 id={view.id}
                 frame={frame}
-                links={measured.links}
-                obstacles={measured.obstacles}
+                measured={measured}
                 type={dependencyType}
                 settings={{ visibility: settings.arrowVisibility, overlap: settings.arrowOverlap, routing: settings.arrowRouting }}
                 focus={focus}
@@ -1902,26 +1974,30 @@ export default function DatabaseTimeline({
                 onHover={hoverArrow}
                 linking={linking}
               />
-              {outline.lines.map((line) => {
-                const row = line.type === "row" ? rowsById.get(line.id) || null : null;
-                return (
-                  <div
-                    className={`timeline-entry${line.type === "group" ? " timeline-group" : ""}${line.type === "row" && line.children ? " is-parent" : ""}`}
-                    key={line.id}
-                    data-line-id={line.id}
-                    data-row-id={row ? row.id : undefined}
-                    onFocus={(event) => {
-                      if ((event.target as HTMLElement).matches?.(":focus-visible")) setKeyLine(line.id);
-                    }}
-                    onBlur={(event) => {
-                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setKeyLine((k) => (k === line.id ? null : k));
-                    }}
-                  >
-                    {labelCell(line, row)}
-                    {lane(line, row)}
-                  </div>
-                );
-              })}
+              {long ? (
+                <VirtualRows
+                  keys={lineIds}
+                  records={recordIds}
+                  render={(i) => entry(outline.lines[i])}
+                  estimate={LINE_HEIGHT}
+                  printed={Infinity}
+                  // The bar moved or linked from and the record open beside
+                  // the timeline, wherever it scrolls.
+                  keep={[drag?.row.id, landing?.row.id, linking?.from, placing?.row.id, selectedId && lineOf(selectedId)]}
+                  onDraw={(lines) => {
+                    drawnLines.current = lines;
+                    measureArrows();
+                    // Scrolled away under the pointer: a line no longer in
+                    // the page does not tell that the pointer left it.
+                    const over = hover.line(),
+                      at = over === null ? undefined : lines.index.get(over);
+                    if (at === undefined || at < lines.start || at >= lines.end) hover.clear();
+                    if (hoverLink && !measured.get().links.some((l) => l.key === hoverLink)) hoverArrow(null);
+                  }}
+                />
+              ) : (
+                outline.lines.map(entry)
+              )}
               {/* No records: the view's one empty state below says so (#717). */}
             </div>
           </div>

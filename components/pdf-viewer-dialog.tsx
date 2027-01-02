@@ -22,9 +22,7 @@ import { DownloadStatus } from "./download-status";
 import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import { useInkShortcuts } from "./ink/use-ink-editor";
-import { borrowPdf, usePdfProgress } from "./pdf-document";
-import { type PdfDocument } from "./pdf-viewer";
-import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useAnnotatedDownload, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { AnnotateBar, AnnotatedDownload, PdfError, PdfNotice, PdfTrouble, scrollToPage, useAnnotatedDownload, useFirstPageSize, usePdfAnnotations, useViewerPdf, ViewerPage } from "./pdf-annotations";
 import { PdfMoreMenu } from "./pdf-more-menu";
 import type { ContextMenuItem } from "./context-menu";
 import { useMedia } from "./use-media";
@@ -61,8 +59,6 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
   const renamable = useFileRename(src);
   const [renamed, setRenamed] = useState<string | null>(null);
   const title = renamed ?? given;
-  const [doc, setDoc] = useState<PdfDocument | null>(null);
-  const [error, setError] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [fitWidth, setFitWidth] = useState(800);
   const [current, setCurrent] = useState(1);
@@ -104,16 +100,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
     onClose();
     window.dispatchEvent(new CustomEvent("flowplan:flashcards-ai", { detail: { file: { id: fileId, name: title || "PDF", pages } } }));
   }
-  const progress = usePdfProgress(src);
-  useEffect(() => {
-    let alive = true;
-    const held = borrowPdf(src);
-    held.doc.then((d) => alive && setDoc(d)).catch(() => alive && setError(true));
-    return () => {
-      alive = false;
-      held.release();
-    };
-  }, [src, ann.content]);
+  const { doc, error, progress, trouble, again } = useViewerPdf(src, ann.content);
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
     if (event.key === "Escape") void close();
@@ -262,6 +249,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
       </header>
       {annotating && <AnnotateBar ann={ann} onDone={() => void finish()} />}
       <PdfNotice notice={notice} onDismiss={() => setNotice(null)} />
+      <PdfTrouble src={src} trouble={trouble} again={again} />
       <div className="pdf-viewer-main">
       {contents && outline.length > 0 && (
         <div className="pdf-viewer-contents">
@@ -279,9 +267,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
       )}
       <div className="pdf-viewer-pages-area" ref={scroller} onScroll={onScroll} tabIndex={0} role="group" aria-label={t("Seiten", "Pages")}>
         {error ? (
-          <p className="pdf-viewer-message" role="alert">
-            {t("Das PDF ließ sich nicht anzeigen. Du kannst es herunterladen.", "The PDF could not be shown. You can download it.")}
-          </p>
+          <PdfError again={again} />
         ) : !doc ? (
           <DownloadStatus className="pdf-viewer-message" progress={progress} loading={t("PDF wird geladen …", "Loading PDF …")} reading={t("PDF wird gelesen …", "Reading PDF …")} />
         ) : (

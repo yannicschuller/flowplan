@@ -23,7 +23,7 @@
       "exhaustive-deps": 1
     },
     "components/database-timeline.tsx": {
-      "exhaustive-deps": 2
+      "exhaustive-deps": 1
     },
     "components/database-view.tsx": {
       "exhaustive-deps": 8

@@ -11,11 +11,12 @@ import { useT } from "./i18n";
 import { sizeText } from "@/lib/size-text";
 import { canvasSize } from "@/lib/ink/coords";
 import { fileIdOf } from "@/lib/file-cells";
-import { onFileContent, useFileContent } from "./file-content";
+import { fileContentChanged, onFileContent, useFileContent } from "./file-content";
 import { sharedDocuments } from "@/lib/shared-documents";
 import { turns } from "@/lib/turns";
 import { preparePrint } from "./print-ready";
 import { downloadBytes } from "@/lib/download-bytes";
+import { inPieces, PdfPieces, PIECE_BYTES, PiecesError, type PieceTrouble } from "@/lib/pdf-pieces";
 import type { Progress } from "@/lib/progress-fetch";
 import { openPdf, THUMBNAIL_NEAR, type PdfDocument } from "./pdf-viewer";
 
@@ -38,10 +39,22 @@ function pdfjs() {
     });
   return library ?? Promise.reject(new Error("pdf.js runs in the browser only."));
 }
-async function readPdf(data: Uint8Array): Promise<PdfDocument> {
+async function pdfTask(source: { data: Uint8Array } | { pieces: PdfPieces; head: Uint8Array }) {
   const lib = await pdfjs();
+  let given;
+  if ("data" in source) given = source;
+  else {
+    const { pieces, head } = source;
+    const range = new lib.PDFDataRangeTransport(pieces.total, head);
+    range.requestDataRange = (begin, end) => pieces.ask(begin, end);
+    range.abort = () => pieces.stop();
+    pieces.onPiece = (begin, bytes) => range.onDataRange(begin, bytes);
+    pieces.onRest = (bytes) => range.onDataProgressiveRead(bytes);
+    // Nothing that no page shown needs.
+    given = { range, rangeChunkSize: PIECE_BYTES, disableAutoFetch: true };
+  }
   return lib.getDocument({
-    data,
+    ...given,
     cMapUrl: "/pdfjs/cmaps/",
     cMapPacked: true,
     standardFontDataUrl: "/pdfjs/standard_fonts/",
@@ -49,8 +62,9 @@ async function readPdf(data: Uint8Array): Promise<PdfDocument> {
     // Named here, it is not a document's own: closing one would end the
     // connection to the worker for a document that loads meanwhile.
     worker: lib.PDFWorker.create({ port: lib.GlobalWorkerOptions.workerPort ?? undefined }),
-  }).promise;
+  });
 }
+const readPdf = async (data: Uint8Array): Promise<PdfDocument> => (await pdfTask({ data })).promise;
 // How much of a file has arrived: of the one shared load, whoever started it
 // (a preview of the page before the viewer opened).
 const arriving = new Map<string, Progress>();
@@ -62,17 +76,96 @@ function setArriving(src: string, progress: Progress | null) {
 }
 const onArrival = (tell: () => void) => (arrivals.add(tell), () => void arrivals.delete(tell));
 export const usePdfProgress = (src: string) => useSyncExternalStore(onArrival, () => arriving.get(src) ?? null, () => null);
+// Those read in pieces (lib/pdf-pieces.ts): large files the server gives parts
+// of. The first page shows when what it needs is there.
+const piecesOf = new WeakMap<PdfDocument, PdfPieces>();
 async function fetchPdf(src: string) {
-  try {
-    const response = await fetch(src, { credentials: "same-origin" });
-    if (!response.ok) throw new Error(String(response.status));
+  // A new version may come while the first pieces of one are on their way.
+  for (let left = 2; ; left--)
+    try {
+      return await openPdfAt(src);
+    } catch (error) {
+      if (!(error instanceof PiecesError && error.trouble === "changed") || !left) throw error;
+    } finally {
+      setArriving(src, null);
+    }
+}
+async function openPdfAt(src: string) {
+  const response = await fetch(src, { credentials: "same-origin" });
+  if (!response.ok) throw new Error(String(response.status));
+  // Loads meanwhile.
+  pdfjs().catch(() => {});
+  const parts = inPieces(response);
+  if (!parts) {
     const data = new Uint8Array(await downloadBytes(response, (progress) => setArriving(src, progress)));
     setArriving(src, { loaded: data.length, total: data.length });
     return await readPdf(data);
-  } finally {
-    setArriving(src, null);
+  }
+  const pieces = new PdfPieces(src, parts.total, parts.content, parts.kept);
+  // How much the first page takes is not known: no total.
+  pieces.onBytes = (loaded) => setArriving(src, { loaded, total: 0 });
+  let task: Awaited<ReturnType<typeof pdfTask>> | undefined;
+  try {
+    task = await pdfTask({ pieces, head: await pieces.head(response) });
+    const doc: PdfDocument = await pieces.until(task.promise);
+    pieces.onBytes = null;
+    piecesOf.set(doc, pieces);
+    pieces.subscribe(() => {
+      if (pieces.trouble !== "changed") return;
+      documents.forget((at) => at === src);
+      const id = fileIdOf(src);
+      if (id) fileContentChanged(id);
+    });
+    return doc;
+  } catch (error) {
+    pieces.stop();
+    void task?.destroy();
+    throw error;
   }
 }
+// What pdf.js does with a document: it ends with an error when a part of the
+// file cannot be had. Asked for again later, the part is asked for again.
+export const withParts = <T,>(doc: PdfDocument, work: Promise<T>): Promise<T> => piecesOf.get(doc)?.until(work) ?? work;
+// Resolves once parts that could not be had are asked for again.
+export const partsAgain = (doc: PdfDocument) =>
+  new Promise<void>((resolve) => {
+    const pieces = piecesOf.get(doc);
+    const off = pieces?.subscribe(() => {
+      if (pieces.trouble) return;
+      off?.();
+      resolve();
+    });
+    if (pieces && !pieces.trouble) (off?.(), resolve());
+  });
+const never = () => () => {};
+// Parts of the document shown are missing and could not be had.
+export const usePdfTrouble = (doc: PdfDocument | null): PieceTrouble | null =>
+  useSyncExternalStore((doc && piecesOf.get(doc)?.subscribe) || never, () => (doc && piecesOf.get(doc)?.trouble) || null, () => null);
+// False: the document has to be opened again.
+export const retryParts = (doc: PdfDocument) => piecesOf.get(doc)?.retry() ?? false;
+// Where all of the file will be needed, or may be: the parts that are not
+// there yet come one after the other, until they have or `release`.
+export const holdParts = (doc: PdfDocument) => piecesOf.get(doc)?.hold() ?? { done: Promise.resolve(), release: () => {} };
+// For who reads on: not with an offline copy, which takes the whole file
+// itself, nor where the connection is to be spared.
+export function restMeanwhile(doc: PdfDocument) {
+  const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (saving || piecesOf.get(doc)?.kept) return () => {};
+  const { done, release } = holdParts(doc);
+  done.catch(() => {});
+  return release;
+}
+export async function allParts(doc: PdfDocument) {
+  const held = holdParts(doc);
+  await held.done.finally(held.release);
+}
+export async function pdfData(doc: PdfDocument): Promise<Uint8Array> {
+  await allParts(doc);
+  return doc.getData();
+}
+// Whether pages of it may take a moment to arrive.
+export const hasParts = (doc: PdfDocument) => piecesOf.has(doc);
+export const pdfBytes = async (doc: PdfDocument) => piecesOf.get(doc)?.total ?? (await doc.getDownloadInfo()).length;
 // One loaded document per file, shared by previews and the viewer.
 const documents = sharedDocuments<PdfDocument>({ idle: 4, close: (doc) => doc.loadingTask.destroy() });
 // A new version of the file (#1659): read again.
@@ -99,7 +192,7 @@ export async function pdfPagesText(src: string, from: number, to: number) {
   const first = Math.max(1, Math.min(from, to, doc.numPages)),
     last = Math.min(doc.numPages, Math.max(from, to));
   const pages: string[] = [];
-  for (let n = first; n <= last; n++) pages.push(await pageText(doc, n));
+  for (let n = first; n <= last; n++) pages.push(await withParts(doc, pageText(doc, n)));
   return { text: pages.filter(Boolean).join("\n\n"), from: first, to: last, total: doc.numPages };
 }
 export const pdfPageCount = async (src: string) => (await loadPdf(src)).numPages;
@@ -135,7 +228,7 @@ const drawing = new WeakMap<HTMLCanvasElement, { cancel: () => void }>();
 // `ratio` 1 draws exactly `width` pixels wide (the whiteboard, #455).
 export async function renderPage(doc: PdfDocument, number: number, canvas: HTMLCanvasElement, width: number, ratio?: number) {
   drawing.get(canvas)?.cancel();
-  const page = await doc.getPage(number);
+  const page = await withParts(doc, doc.getPage(number));
   const base = page.getViewport({ scale: 1 });
   const size = canvasSize(base, width, ratio ?? (window.devicePixelRatio || 1));
   const viewport = page.getViewport({ scale: size.scale });
@@ -146,8 +239,9 @@ export async function renderPage(doc: PdfDocument, number: number, canvas: HTMLC
   const task = page.render({ canvas, viewport });
   drawing.set(canvas, task);
   try {
-    await task.promise;
+    await withParts(doc, task.promise);
   } catch (error) {
+    if (error instanceof PiecesError) task.cancel();
     if ((error as Error)?.name !== "RenderingCancelledException") throw error;
   } finally {
     if (drawing.get(canvas) === task) drawing.delete(canvas);
@@ -156,9 +250,9 @@ export async function renderPage(doc: PdfDocument, number: number, canvas: HTMLC
 
 export const stopDrawing = (canvas: HTMLCanvasElement) => drawing.get(canvas)?.cancel();
 
-// The first page as a small preview. It takes the whole file: a folder of a
-// hundred PDFs loads those near the screen, three at a time, and lets go of
-// each once its page is drawn.
+// The first page as a small preview. Small files are loaded whole for it: a
+// folder of a hundred PDFs loads those near the screen, three at a time, and
+// lets go of each once its page is drawn.
 export const thumbnailTurn = turns(3);
 export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -232,6 +326,7 @@ export function PdfInline({ src, title, pages = false, named = true }: { src: st
   const [doc, setDoc] = useState<PdfDocument | null>(null);
   const [bytes, setBytes] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const [drawn, setDrawn] = useState(false);
   const [page, setPage] = useState(1);
   const [width, setWidth] = useState(0);
@@ -271,9 +366,8 @@ export function PdfInline({ src, title, pages = false, named = true }: { src: st
         if (!alive) return;
         setFailed(false);
         setDoc(loaded);
-        // The size of the data pdf.js was given: known without a request.
-        loaded.getDownloadInfo().then(
-          (info) => alive && setBytes(info.length),
+        pdfBytes(loaded).then(
+          (size) => alive && setBytes(size),
           () => {},
         );
       })
@@ -282,7 +376,7 @@ export function PdfInline({ src, title, pages = false, named = true }: { src: st
       alive = false;
       held.release();
     };
-  }, [near, src, content]);
+  }, [near, src, content, tries]);
   const total = doc?.numPages ?? 0;
   const current = total ? Math.min(Math.max(1, page), total) : 1;
   useEffect(() => {
@@ -294,7 +388,12 @@ export function PdfInline({ src, title, pages = false, named = true }: { src: st
     return () => {
       alive = false;
     };
-  }, [doc, current, width]);
+  }, [doc, current, width, tries]);
+  const again = () => {
+    setFailed(false);
+    setDrawn(false);
+    setTries((n) => n + 1);
+  };
   const onDrawn = useCallback(() => setDrawn(true), []);
   const go = (to: number) => {
     if (total) setPage(Math.min(Math.max(1, to), total));
@@ -327,6 +426,9 @@ export function PdfInline({ src, title, pages = false, named = true }: { src: st
           <a href={src} download={name}>
             {name}
           </a>
+          <button type="button" className="button compact" onClick={again}>
+            {t("Erneut versuchen", "Try again")}
+          </button>
         </p>
       ) : pages ? (
         doc && width ? (

@@ -33,7 +33,9 @@ export function ProgressLine({ progress }: { progress: Progress }) {
               ? t(`Seite ${step.done} von ${step.total} wird vorbereitet … ${percent} %`, `Preparing page ${step.done} of ${step.total} … ${percent} %`)
               : step.phase === "create"
                 ? t(`Seite ${step.done} von ${step.total} wird erstellt … ${percent} %`, `Creating page ${step.done} of ${step.total} … ${percent} %`)
-                : t(`Seite ${step.done} von ${step.total} wird gespeichert … ${percent} %`, `Saving page ${step.done} of ${step.total} … ${percent} %`)
+                : step.phase === "files"
+                  ? t(`Datei ${step.done} von ${step.total} wird gespeichert … ${percent} %`, `Saving file ${step.done} of ${step.total} … ${percent} %`)
+                  : t(`Seite ${step.done} von ${step.total} wird gespeichert … ${percent} %`, `Saving page ${step.done} of ${step.total} … ${percent} %`)
           : progress.share
             ? t(`Wird verarbeitet … ${percent} %`, `Processing … ${percent} %`)
             : t("Wird verarbeitet …", "Processing …"));

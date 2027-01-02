@@ -105,8 +105,9 @@ export async function sendImport(query: URLSearchParams, body: File | null, onPr
 // asking again later, for up to half an hour without an answer. Giving up
 // at the first of them (#1819) said "failed" while the import went on.
 const PATIENCE_MS = 30 * 60_000;
-// Where an import is (#594): preparing, making or saving page `done` of `total`.
-export type JobStep = { phase: "prepare" | "create" | "write"; done: number; total: number };
+// Where an import is (#594): preparing, making or saving page `done` of
+// `total`, or saving that file.
+export type JobStep = { phase: "prepare" | "create" | "write" | "files"; done: number; total: number };
 // `cancellable`: it still only reads; `cancelling`: somebody asked for that.
 export type JobState = { cancellable?: boolean; cancelling?: boolean };
 const askAgain = (status: number) => status >= 500 || status === 408 || status === 429;
@@ -136,7 +137,7 @@ export async function waitForJob(job: string, onProgress: (share: number | null,
     if (!response.ok) throw refusal(response.status, data);
     if (data?.status === "done") return data.result;
     if (data?.status === "failed" && data.code === 499) throw new ImportCancelled(serverMessage(data.error));
-    if (data?.status === "failed") throw new Error(serverMessage(data.error) || String(data.code || 500));
+    if (data?.status === "failed") throw Object.assign(new Error(serverMessage(data.error) || String(data.code || 500)), { code: data.code || 500 });
     onProgress(typeof data?.progress === "number" ? data.progress : null, data?.step, { cancellable: data?.cancellable, cancelling: data?.cancelling });
   }
 }

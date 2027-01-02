@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Konnte eine Sprachnotiz nicht in Text umgewandelt werden, steht der Grund unter der Aufnahme, mit „Erneut versuchen“. Du musst nichts neu aufnehmen.",
+  "en": "When a voice note could not be turned into text, the reason is shown below the recording, with “Try again”. You do not have to record anything again.",
+  "fr": "Si une note vocale n’a pas pu être convertie en texte, la raison s’affiche sous l’enregistrement, avec « Réessayer ». Inutile de tout réenregistrer.",
+  "zh": "如果语音笔记未能转换为文字，录音下方会显示原因，并提供重试。无需重新录音。",
+  "issues": []
+}

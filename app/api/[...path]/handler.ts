@@ -1994,7 +1994,12 @@ export const POST = withRequestLocale(
       const path = new URL(req.url).pathname.replace(/^\/api\//, "");
       return readsWithBody.has(path) || /^whiteboards\/[^/]+\/cursor$/.test(path) || /^pages\/[^/]+\/matching$/.test(path);
     },
-    atomic: (req) => new URL(req.url).pathname === "/api/command",
+    // A copy made in the background answers with its job: its key is kept
+    // around the handler, as for an import.
+    atomic: (req) => {
+      const url = new URL(req.url);
+      return url.pathname === "/api/command" && url.searchParams.get("background") !== "1";
+    },
     check: checkOrigin,
   }),
 );
@@ -2361,6 +2366,18 @@ async function handlePOST(
       const cursor = carriedPresence(body);
       // Set here, whatever the body says (lib/document-format.ts).
       if (body?.action === "document.sync" || body?.action === "row.document.sync") body.olderEditor = olderEditor(req.headers, user);
+      if (new URL(req.url).searchParams.get("background") === "1") {
+        const { copiesAhead } = await import("@/lib/copy-ahead");
+        if (!copiesAhead(body?.action, body)) throw new HttpError(400, "Im Hintergrund läuft nur das Duplizieren von Seiten und Bereichen.");
+        const { launchCopy } = await import("@/lib/copy-job");
+        const work = async () => {
+          const copy = await command(user, body);
+          void dispatchPush().catch(() => {});
+          return copy;
+        };
+        const made = await launchCopy(user, body.action, work, (running) => after(() => running));
+        return "job" in made ? NextResponse.json(made, { status: 202 }) : NextResponse.json(made.result);
+      }
       const hook = idempotencyHook();
       const result = await command(user, body, false, body?.action === "publication.copy" ? unlessLeft(req.signal, hook) : hook);
       const peers = cursor && (await presenceAfterSync(user, hash((await cookies()).get(cookieName)?.value || ""), cursor));

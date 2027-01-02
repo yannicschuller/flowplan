@@ -631,6 +631,10 @@ async function creatorIdentity(userId: string): Promise<Identity | null> {
 async function noteError(addressId: string, message: string) {
   await run("UPDATE inbound_addresses SET last_error=? WHERE id=?", message.slice(0, 300), addressId);
 }
+// A mail above INBOUND_REQUEST_BYTES is never read: the list of addresses
+// says that one was there, and from whom where that is known.
+export const noteTooLarge = (addressId: string, from = "") =>
+  noteError(addressId, from ? `E-Mail von ${from.slice(0, 200)} nicht angenommen: größer als 40 MB.` : "E-Mail nicht angenommen: größer als 40 MB.");
 
 // Counted on its own, before the work: refused and rejected mail count too.
 async function takeRate(addressId: string, now: number) {
@@ -1033,9 +1037,14 @@ export async function pollInboundMailbox(options = imapOptionsFromEnv(), now: ()
     const sizes = await client.messageSizes(batch);
     for (const uid of batch) {
       imapState.flowplanInboundCursor = uid;
-      // Too large: not even downloaded.
-      const raw = (sizes.get(uid) ?? 0) > IMAP_MESSAGE_BYTES ? null : await client.fetchMessage(uid);
-      if (!raw || raw.length > IMAP_MESSAGE_BYTES) {
+      // Too large: not even downloaded, its address only hears of it.
+      const large = (sizes.get(uid) ?? 0) > IMAP_MESSAGE_BYTES;
+      const raw = large ? await client.fetchHeader(uid) : await client.fetchMessage(uid);
+      if (large || !raw || raw.length > IMAP_MESSAGE_BYTES) {
+        const mail = raw && fromMime(raw);
+        const token = mail && (await tokenForMail(mail));
+        const address = token ? await inboundAddressByToken(token) : undefined;
+        if (address) await noteTooLarge(address.id, mail!.from);
         await client.markSeen(uid);
         continue;
       }

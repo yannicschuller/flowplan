@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Anrufe verbinden sich nach einer Unterbrechung von selbst neu und sagen Bescheid, wenn Mikrofon oder Kamera wegfallen.",
+  "en": "Calls reconnect by themselves after an interruption and tell you when the microphone or camera is gone.",
+  "fr": "Les appels se reconnectent d’eux-mêmes après une interruption et vous préviennent si le micro ou la caméra n’est plus disponible.",
+  "zh": "通话中断后会自动重新连接，麦克风或摄像头断开时也会提醒你。",
+  "issues": []
+}

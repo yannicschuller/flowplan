@@ -63,7 +63,7 @@ import { convertSelection } from "../ink/convert";
 import { PaperSvg, PdfBackground } from "./paper";
 import { PaperDialog, type PaperScope } from "./paper-dialog";
 import { takeNotebookImport } from "./pending-import";
-import { loadPdf } from "../pdf-document";
+import { allParts, loadPdf } from "../pdf-document";
 import { SheetPdfLinks } from "../pdf-links";
 import { pdfOutline, pdfPageSheet, type PdfDocLike, type PdfPlace } from "@/lib/pdf-links";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -677,6 +677,8 @@ export default function NotebookView({
         const uploaded = await uploadToPage(pageId, file);
         if (uploaded.mime !== "application/pdf") throw new Error(t("Bitte ein PDF wählen.", "Please choose a PDF."));
         const doc = await loadPdf(uploaded.url);
+        // Every page is read, and shown on a sheet next.
+        await allParts(doc);
         const count = Math.min(doc.numPages, room);
         const pages: PageSize[] = [];
         for (let i = 1; i <= count; i++) {
