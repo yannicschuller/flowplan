@@ -149,6 +149,14 @@ test("cancelled while the server is still at a batch: its records are named, and
   const other = new AbortController();
   const waiting = await importInto(server(["request"]), "not under way", other.signal, async () => other.abort());
   assert.deepEqual([waiting.cancelled, waiting.open], [true, undefined]);
+
+  // Only the gateway gave up, or the server says itself that it is at it.
+  for (const refusal of [{ status: 504, transient: true }, { status: 409, data: { code: "idempotency_in_progress" } }]) {
+    const slow = new AbortController();
+    const receive = async () => Promise.reject(Object.assign(new Error("No answer"), refusal));
+    const busy = await importInto({ ...server(), receive }, "gave up", slow.signal, async () => slow.abort());
+    assert.deepEqual([busy.cancelled, busy.open?.from, busy.open?.to], [true, 1, 2]);
+  }
 });
 // It is in, and its answer is lost.
 const lostAfter = async (to: ReturnType<typeof server>, body: Batch) => {

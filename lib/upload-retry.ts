@@ -105,6 +105,12 @@ const unanswered = (error: unknown) => {
   const e = error as { transient?: boolean; data?: { code?: string } | null } | null;
   return noConnection(error) || offline(error) || !!e?.transient || e?.data?.code === IDEMPOTENCY_CODES.processing;
 };
+// The server has the part and is not done with it: it says so, or the gateway
+// did not wait for it any longer.
+const stillAtIt = (error: unknown) => {
+  const e = error as { status?: number; data?: { code?: string } | null } | null;
+  return e?.status === 504 || e?.data?.code === IDEMPOTENCY_CODES.processing;
+};
 // Worth importing again as it is: no answer, the server failed, or it refused
 // for now (signed out, too many requests). Anything else is refused again.
 export const brokeOff = (error: unknown) => {
@@ -173,12 +179,13 @@ export function importRun(scope: string) {
       }
       signal?.throwIfAborted();
       const next = wait ?? (signal ? (ms: number) => online(signal).then(() => pause(ms, signal)) : waitFor);
+      let atIt = false;
       const under = (part: ImportPart) => {
         parts.set(id, part);
         keyed(body, part.key);
         return repeated(() => send(body), {
           signal,
-          again: (error) => unanswered(error) && (!!signal || !offline(error)),
+          again: (error) => ((atIt = stillAtIt(error)), unanswered(error) && (!!signal || !offline(error))),
           wait: (ms) => (onWait?.(), next(ms)),
         }).then((value) => ((part.answer = { value }), value));
       };
@@ -189,6 +196,8 @@ export function importRun(scope: string) {
       } catch (error) {
         // Refused: the server knows nothing of it.
         if (!signal?.aborted && !unanswered(error)) parts.delete(id);
+        // Cancelled between two tries: nobody hears its answer any more.
+        if (signal?.aborted && atIt && !(error instanceof StillUnderWay)) throw new StillUnderWay(new Promise(() => {}));
         throw error;
       }
     },
