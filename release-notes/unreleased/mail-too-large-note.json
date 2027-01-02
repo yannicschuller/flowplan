@@ -1,6 +1,6 @@
 {
   "section": "fixes",
-  "de": "Kommt an einer Adresse für „Per E-Mail“ eine Mail über 40 MB an, steht das jetzt in der Liste der Adressen, möglichst mit Absender. Bisher fehlte die Mail ohne Hinweis.",
+  "de": "Kommt an einer Adresse unter „E-Mail-Eingang“ eine Mail über 40 MB an, steht das jetzt in der Liste der Adressen, möglichst mit Absender. Bisher fehlte die Mail ohne Hinweis.",
   "en": "When an e-mail above 40 MB arrives at one of your e-mail addresses for pages, the list of addresses now says so, with the sender where known. Until now, it was missing without a word.",
   "fr": "Quand un e-mail de plus de 40 Mo arrive à l’une de vos adresses d’envoi vers des pages, la liste des adresses l’indique maintenant, avec l’expéditeur s’il est connu. Jusqu’ici, il manquait sans avertissement.",
   "zh": "当你用于接收到页面的邮箱地址收到超过 40 MB 的邮件时，地址列表现在会注明，并尽可能显示发件人。此前邮件会毫无提示地丢失。",

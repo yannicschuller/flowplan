@@ -101,7 +101,9 @@ test("several people: chips with a search, both columns on the board, off keeps 
   // Backspace in the empty search removes the last one, ✕ another.
   await page.keyboard.press("Backspace");
   await expect.poll(async () => (await cells()).team).toEqual([cleo]);
-  await page.keyboard.type("ben");
+  // In lower case, and no other "Ben" of the shared workspace.
+  await page.keyboard.type("ben brandt");
+  await expect(list.getByRole("option")).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await cells()).team).toEqual([cleo, ben]);
   await page.keyboard.press("Escape");

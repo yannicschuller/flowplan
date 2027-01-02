@@ -802,7 +802,8 @@ test("the lists of sub-spaces and sub-pages and a journal day's bar reach 44 × 
   for (const title of ["Zahnarzt", "Designsystem dokumentieren und abstimmen"]) await command(page, { action: "row.create", pageId: calendar.id, cells: { title, start: today } });
   await page.goto(`/#page=${dayId}`);
   const bar = page.locator(".journal-daybar");
-  const events = bar.locator(".journal-daybar-events li > a:not(.meeting-note-link)");
+  // Those of this calendar: a run before this one left its own for today.
+  const events = bar.locator(`.journal-daybar-events li > a[href*="page=${calendar.id}"]:not(.meeting-note-link)`);
   await expect(events).toHaveCount(2, { timeout: 30_000 });
   await expect(bar.getByRole("link", { name: "Karte" })).toBeVisible();
   found.push(...report("day bar", await smallTargets(page, ".journal-daybar")));

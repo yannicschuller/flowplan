@@ -69,8 +69,9 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA busy_timeout=5000;");
   const mia = randomUUID();
-  // The projects share the demo workspace: a name of its own each.
-  const name = info.project.name === "mobile" ? "Mia Moll" : "Mia Dahl";
+  // All specs share the demo workspace, and a repeated run finds what the one
+  // before left: a name nobody else has ("Mia M" also found "Mia Mention").
+  const name = `Mia ${mia.slice(0, 8)}`;
   db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(mia, `mia:${mia}`, name, `${mia}@example.test`, Date.now());
   db.prepare("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')").run(boot.workspace.id, mia);
   db.close();
@@ -90,10 +91,11 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
   const message = dialog.getByRole("textbox", { name: "Nachricht", exact: true });
   await message.click();
   await page.keyboard.type("Bitte Handbuch lesen, ");
-  // "@Mia D" opens the list of members; Enter takes Mia.
-  await page.keyboard.type(`@${name.slice(0, 5)}`);
+  // "@Mia …" opens the list of members; Enter takes her.
+  await page.keyboard.type(`@${name.slice(0, -1)}`);
   const list = dialog.getByRole("listbox", { name: "Mitglieder" });
-  await expect(list.getByRole("option", { name: new RegExp(name) }).first()).toBeVisible();
+  await expect(list.getByRole("option")).toHaveCount(1);
+  await expect(list.getByRole("option", { name: new RegExp(name) })).toBeVisible();
   await press(page, "Enter");
   await expect(message.locator(".mention")).toHaveText(`@${name}`);
   await page.keyboard.type("rechnet $E=mc^2$ nach.");
