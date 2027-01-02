@@ -2,12 +2,15 @@
 // pointing at it, when reached with the keyboard, and on a tap where a tap
 // does nothing else. One small box for the whole page, drawn without React:
 // a table has many names, and none of them should draw the table again.
+import { onWindowResize } from "./window-resize";
+
 const WAIT_MS = 350;
 const GAP = 6;
 const EDGE = 8;
 
 let box: HTMLElement | null = null;
 let at: HTMLElement | null = null;
+let unresize: (() => void) | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 export function hideDescription() {
@@ -18,7 +21,7 @@ export function hideDescription() {
   document.removeEventListener("pointermove", moved);
   document.removeEventListener("pointerdown", hideDescription, true);
   document.removeEventListener("scroll", hideDescription, true);
-  window.removeEventListener("resize", hideDescription);
+  unresize?.();
   window.removeEventListener("keydown", pressed, true);
 }
 // A name that is drawn anew sends no "leave": so the pointer itself is asked.
@@ -38,7 +41,8 @@ export function showDescription(el: HTMLElement, name: string, text: string) {
   hideDescription();
   if (!el.isConnected) return;
   box ??= Object.assign(document.createElement("div"), { className: "description-tip" });
-  box.setAttribute("role", "tooltip");
+  // Screen readers have the text at the name itself (aria-description).
+  box.setAttribute("aria-hidden", "true");
   const title = document.createElement("strong");
   title.textContent = name;
   box.replaceChildren(title, text);
@@ -53,7 +57,7 @@ export function showDescription(el: HTMLElement, name: string, text: string) {
   document.addEventListener("pointermove", moved);
   document.addEventListener("pointerdown", hideDescription, true);
   document.addEventListener("scroll", hideDescription, true);
-  window.addEventListener("resize", hideDescription);
+  unresize = onWindowResize({ close: hideDescription, place: hideDescription });
   window.addEventListener("keydown", pressed, true);
 }
 
