@@ -25148,6 +25148,10 @@ button.task-assignee {
   background: var(--blue-light);
   box-shadow: inset 3px 0 0 var(--blue);
 }
+/* A row's checkbox starts 4 px in: its bar stands just outside. */
+.my-tasks-group li.selected {
+  box-shadow: -3px 0 0 var(--blue);
+}
 .my-tasks-bulk {
   position: sticky;
   bottom: 12px;
@@ -33467,9 +33471,11 @@ h3 .block-reactions {
   .my-tasks-group li.my-record > input[type="checkbox"] {
     grid-row: 1;
     grid-column: 1;
-    /* In the middle of the 24 px a task's box takes. */
-    margin-left: 4px;
-    margin-right: 7px;
+    /* As large as a task's, on the title's first line; the title where it
+       was. */
+    width: 24px;
+    height: 24px;
+    margin: calc((1.4em - 24px) / 2) 3px calc((1.4em - 24px) / 2) 0;
   }
   .my-tasks-group li.my-record > .my-record-main {
     grid-row: 1 / 3;
