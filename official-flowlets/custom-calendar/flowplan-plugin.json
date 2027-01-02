@@ -17,6 +17,7 @@
         "end": { "name": "End day", "type": "number" },
         "category": { "name": "Kind", "type": "select" },
         "dateText": { "name": "Date as text", "type": "text" },
+        "shortText": { "name": "Short date as text", "type": "text" },
         "year": { "name": "Year", "type": "number" },
         "month": { "name": "Month", "type": "number" },
         "dayOfMonth": { "name": "Day of month", "type": "number" },

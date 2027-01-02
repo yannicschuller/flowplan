@@ -79,6 +79,7 @@ import "./database-phone.css";
 import "./block-display.css";
 import "./consent-embed.css";
 import "./home-tasks-widget.css";
+import "./home-recent.css";
 import "./postpone-options.css";
 import "./checklist-view.css";
 import "./record-activity.css";

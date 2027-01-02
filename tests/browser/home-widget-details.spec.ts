@@ -131,6 +131,9 @@ test("Schnell erfassen: a text below the title", async ({ page }, info) => {
   // The choice takes its place once the databases are known; measured after.
   await expect(widget.getByRole("combobox", { name: "Datenbank" })).toBeVisible();
 
+  // The choice takes its place once the databases are known; measured after.
+  await expect(widget.getByRole("combobox", { name: "Datenbank" })).toBeVisible();
+
   // The field comes with the title, below it, and is next with the keyboard.
   const before = (await title.boundingBox())!;
   await title.click();

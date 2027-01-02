@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Startseite: Die Karten der zuletzt geöffneten und bearbeiteten Seiten zeigen für Ordner, Whiteboards, Journal, Dashboards, Notizbücher und Workflows je ein eigenes Bild.",
+  "en": "Home page: the cards of recently opened and edited pages show a picture of their own for folders, whiteboards, the journal, dashboards, notebooks and workflows.",
+  "issues": [
+    2132
+  ]
+}

@@ -147,6 +147,9 @@ export function ImageTools({
   const annotating = useRef(false);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
+  // The last touch began outside the tools: a tap on a picture's top brings
+  // them up under the finger, and its click then lands on one of them.
+  const tapBeside = useRef(false);
   useEffect(() => {
     // At most once a frame (#546), with the element last moved over.
     let moveFrame = 0;
@@ -167,8 +170,9 @@ export function ImageTools({
     // A tap: the image tapped keeps its tools (the selection on it can
     // change when the keyboard comes up); a tap elsewhere ends them.
     const onDown = (event: PointerEvent) => {
-      if (event.pointerType !== "touch" || editor.isDestroyed) return;
       const target = event.target as Element | null;
+      tapBeside.current = event.pointerType === "touch" && !!target && !layer.current?.contains(target);
+      if (event.pointerType !== "touch" || editor.isDestroyed) return;
       if (!target || layer.current?.contains(target) || target.closest?.(".block-menu-sheet, .image-viewer")) return;
       const image = target.closest?.("[data-resize-container], img") ? imageAtDom(editor, target) : null;
       setHovered(image);
@@ -318,6 +322,13 @@ export function ImageTools({
         <div
           className="image-tools"
           role="toolbar"
+          onClickCapture={(event) => {
+            if (!tapBeside.current || event.detail === 0) return;
+            // That tap meant the picture.
+            event.preventDefault();
+            event.stopPropagation();
+            editor.commands.setNodeSelection(shown.pos);
+          }}
           aria-label={t("Bild", "Image")}
           style={{ right: origin.right - box.right + 8, top: box.top - origin.top + 8 }}
         >
