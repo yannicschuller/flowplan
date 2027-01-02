@@ -434,10 +434,11 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
             </button>
           </div>
           <div>
-            <button type="button" aria-label={t("Rückgängig", "Undo")} title={t("Rückgängig", "Undo") + keyHints.suffix("Mod+Z")} disabled={!past.length} onClick={undo}>
+            {/* Not disabled without a step: the focus would go on to the next button. */}
+            <button type="button" aria-label={t("Rückgängig", "Undo")} title={t("Rückgängig", "Undo") + keyHints.suffix("Mod+Z")} aria-disabled={!past.length || undefined} onClick={undo}>
               <ArrowArcLeft size={18} />
             </button>
-            <button type="button" aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo") + keyHints.suffix("Mod+Shift+Z")} disabled={!future.length} onClick={redo}>
+            <button type="button" aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo") + keyHints.suffix("Mod+Shift+Z")} aria-disabled={!future.length || undefined} onClick={redo}>
               <ArrowArcRight size={18} />
             </button>
             <button

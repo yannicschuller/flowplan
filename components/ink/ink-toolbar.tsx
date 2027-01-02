@@ -234,10 +234,11 @@ export function InkToolbar({
         <RulerToggle editor={editor} />
       </div>
       <div className="ink-group">
-        <button type="button" aria-label={t("Rückgängig", "Undo")} title={t("Rückgängig", "Undo") + keyHints.suffix("Mod+Z")} disabled={!editor.canUndo} onClick={editor.undo}>
+        {/* Not disabled without a step: after the last Redo the focus would go on to "Paste". */}
+        <button type="button" aria-label={t("Rückgängig", "Undo")} title={t("Rückgängig", "Undo") + keyHints.suffix("Mod+Z")} aria-disabled={!editor.canUndo || undefined} onClick={editor.undo}>
           <ArrowArcLeft size={19} />
         </button>
-        <button type="button" aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo") + keyHints.suffix("Mod+Shift+Z")} disabled={!editor.canRedo} onClick={editor.redo}>
+        <button type="button" aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo") + keyHints.suffix("Mod+Shift+Z")} aria-disabled={!editor.canRedo || undefined} onClick={editor.redo}>
           <ArrowArcRight size={19} />
         </button>
         {editor.clipboard && (

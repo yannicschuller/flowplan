@@ -2,12 +2,17 @@
 // to the focus when the button that has it is switched off.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { ReactElement } from "react";
 import { act, mount, pass, resized, win } from "./helpers/react-page";
 
 const { createElement: h } = await import("react");
 const { ownToolbarKey, useToolbarKeys } = await import("../components/toolbar-keys");
 const { Presentation } = await import("../components/presentation");
 const { NotebookPresentation } = await import("../components/notebook/notebook-presentation");
+const { InkToolbar } = await import("../components/ink/ink-toolbar");
+const { useInkEditor } = await import("../components/ink/use-ink-editor");
+const { ImageAnnotator } = await import("../components/image-annotator");
+const { OcclusionEditor } = await import("../components/study/occlusion-editor");
 const { emptyInk } = await import("../lib/ink/model");
 
 // Nothing has a size here, and nobody else listens.
@@ -19,6 +24,19 @@ Object.assign(globalThis, {
   },
   fetch: async () => new Response("{}"),
 });
+// Pictures load at once, and a canvas takes every drawing.
+Object.assign(win, {
+  Image: class {
+    naturalWidth = 400;
+    naturalHeight = 300;
+    onload?: () => void;
+    set src(_: string) {
+      setTimeout(() => this.onload?.(), 0);
+    }
+  },
+});
+Object.defineProperty(win.HTMLElement.prototype, "clientWidth", { value: 1000 });
+win.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: () => () => ({ width: 10 }), set: () => true }) as never;
 
 function Bar({ undo }: { undo: boolean }) {
   return h("div", { role: "toolbar", ref: useToolbarKeys<HTMLDivElement>() }, h("button", { id: "undo", disabled: !undo }), h("button", { id: "redo" }));
@@ -94,4 +112,61 @@ test("a presentation's arrow that reached the end keeps the focus and the keys",
     await end();
   }
   assert.deepEqual(closed, []);
+});
+
+// Undo and Redo were switched off without a step, and the button beside them
+// took the next press: after the last Redo "Remove all markings", or "Paste".
+test("Undo and Redo of the markup bars keep the focus without a step", async (t) => {
+  const pen = { type: "pen", color: "#e03131", width: 2, points: [[1, 1], [9, 9]] };
+  const line = { id: "a", type: "pen", color: "#e03131", width: 2, points: [1, 1, 9, 9] } as never;
+  const ink = emptyInk();
+  let editor!: ReturnType<typeof useInkEditor>;
+  function Ink() {
+    editor = useInkEditor(ink);
+    return h(InkToolbar, { editor });
+  }
+  const press = async (label?: string) => {
+    await act(async () => (label ? document.querySelector<HTMLElement>(`[aria-label='${label}']`)! : (document.activeElement as HTMLElement)).click());
+    await pass();
+  };
+  const save = async () => {};
+  const onClose = () => {};
+  // Each with two steps taken.
+  const bars: [string, ReactElement, () => Promise<void>][] = [
+    ["a picture", h(ImageAnnotator, { src: "/a.png", original: "/a.png", annotations: JSON.stringify([pen, pen]), onSave: save, onClose }), pass],
+    ["ink", h(Ink), async () => {
+      for (let i = 0; i < 2; i++) await act(async () => editor.paste("p", [line]));
+    }],
+    ["masks", h(OcclusionEditor, { src: "/a.png", alt: "", value: null, onSave: save, onClose }), async () => {
+      await act(async () => void document.querySelector(".occlusion-edit-frame img")!.dispatchEvent(new Event("load")));
+      for (let i = 0; i < 2; i++) await press("Maske hinzufügen");
+    }],
+  ];
+  for (const [name, view, take] of bars)
+    await t.test(name, async (t) => {
+      const { draw, end } = mount();
+      t.after(end);
+      await draw(view);
+      await pass();
+      await take();
+      await resized();
+      const [undo, redo] = ["Rückgängig", "Wiederholen"].map((label) => document.querySelector<HTMLElement>(`[role='toolbar'] [aria-label='${label}']`)!);
+      const off = () => [undo, redo].map((el) => el.matches(":disabled, [aria-disabled='true']"));
+      assert.deepEqual(off(), [false, true]);
+      for (const [el, last] of [[undo, [true, false]], [redo, [false, true]]] as const) {
+        el.focus();
+        // Once more than there are steps.
+        for (let i = 0; i < 3; i++) await press();
+        assert.equal(document.activeElement?.getAttribute("aria-label"), el.getAttribute("aria-label"));
+        assert.deepEqual(off(), last);
+      }
+      // Without a step Redo leaves the chosen marking alone, too.
+      const mark = document.querySelector<HTMLElement>(".annotator-mark");
+      if (name === "a picture") {
+        await act(async () => mark!.focus());
+        assert.equal(mark!.getAttribute("aria-pressed"), "true");
+        await press("Wiederholen");
+        assert.equal(mark!.getAttribute("aria-pressed"), "true");
+      }
+    });
 });

@@ -806,10 +806,12 @@ export function ImageAnnotator({
   const zoomBy = (direction: 1 | -1) => apply(stepView(viewRef.current, direction, size()));
   const fitView = () => apply(clampView(FRAME_VIEW, size()));
   function undo() {
+    if (!canUndo(history)) return;
     setSelected(null);
     setHistory(undoChange);
   }
   function redo() {
+    if (!history.future.length) return;
     setSelected(null);
     setHistory(redoChange);
   }
@@ -1048,10 +1050,11 @@ export function ImageAnnotator({
             ))}
           </div>
           <div>
-            <button type="button" aria-label={t("Rückgängig", "Undo")} title={t("Rückgängig", "Undo") + keyHints.suffix("Mod+Z")} disabled={!canUndo(history)} onClick={undo}>
+            {/* Not disabled without a step: after the last Redo the focus would go on to "Remove all markings". */}
+            <button type="button" aria-label={t("Rückgängig", "Undo")} title={t("Rückgängig", "Undo") + keyHints.suffix("Mod+Z")} aria-disabled={!canUndo(history) || undefined} onClick={undo}>
               <ArrowArcLeft size={18} />
             </button>
-            <button type="button" aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo") + keyHints.suffix("Mod+Shift+Z")} disabled={!history.future.length} onClick={redo}>
+            <button type="button" aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo") + keyHints.suffix("Mod+Shift+Z")} aria-disabled={!history.future.length || undefined} onClick={redo}>
               <ArrowArcRight size={18} />
             </button>
             <button
