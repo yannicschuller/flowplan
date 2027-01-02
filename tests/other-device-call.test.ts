@@ -7,7 +7,13 @@ import { registerHooks } from "node:module";
 import { Window } from "happy-dom";
 
 registerHooks({
-  resolve: (specifier, context, next) => (specifier === "next/error" ? { url: "stub:next-error", shortCircuit: true } : next(specifier, context)),
+  resolve: (specifier, context, next) => {
+    if (specifier === "next/error") return { url: "stub:next-error", shortCircuit: true };
+    const found = next(specifier, context);
+    // A page has one place: the bar's is the one of its own page (below).
+    const page = specifier === "./call-place" && /\?page=\d+/.exec(context.parentURL ?? "");
+    return page ? { ...found, url: found.url + page[0] } : found;
+  },
   load: (url, context, next) => {
     const source = url === "stub:next-error" ? "export const catchError = (view) => view; export default null;" : /\.css(\?|$)/.test(url) ? "" : null;
     return source === null ? next(url, context) : { format: "module", shortCircuit: true, source };
@@ -27,8 +33,7 @@ Object.assign(globalThis, {
 });
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { OtherDeviceCall } = await import("../components/calls/other-device-call");
-const { keepPlace, placeOf, takePlace } = await import("../components/calls/call-place");
+const { placeOf } = await import("../components/calls/call-place");
 
 const context = { kind: "page", id: "p1" } as const;
 const running = { call: "c1", context, key: "page:p1", title: "Planung", startedAt: 1 };
@@ -40,7 +45,14 @@ globalThis.fetch = (async () => {
 
 let close = async () => {};
 afterEach(() => close());
-async function bar() {
+// A page of this tab, as it starts: what the one before left in the tab's
+// storage is still there.
+let pages = 0;
+async function opened() {
+  const at = (file: string) => new URL(`../components/calls/${file}?page=${pages}`, import.meta.url).href;
+  pages++;
+  const { OtherDeviceCall } = (await import(at("other-device-call.tsx"))) as typeof import("../components/calls/other-device-call");
+  const place = (await import(at("call-place.ts"))) as typeof import("../components/calls/call-place");
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -49,27 +61,41 @@ async function bar() {
     await act(async () => root.unmount());
   };
   await act(async () => root.render(h(OtherDeviceCall, { workspaceId: "w", self: { id: "mara", name: "Mara" } })));
-  return () => host.querySelector(".other-device-call-title")?.textContent ?? null;
+  return { ...place, shown: () => host.querySelector(".other-device-call-title")?.textContent ?? null };
 }
+const left = (place: string) => sessionStorage.setItem("flowplan:call-place", JSON.stringify({ place, client: "tab", at: Date.now() }));
+const askAgain = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")));
 
 test("reloaded while it joined: not called another device, until its own place is over", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1e12 });
-  keepPlace(placeOf(context, "mara"), "tab");
+  left(placeOf(context, "mara"));
   t.mock.timers.tick(2000);
-  const shown = await bar();
-  assert.deepEqual([asked, shown()], [1, null]);
-  // Reading it does not use it up: joining again still takes that place over.
-  assert.equal(takePlace(placeOf(context, "mara")), "tab");
-  keepPlace(placeOf(context, "mara"), "tab");
+  const first = await opened();
+  assert.deepEqual([asked, first.shown()], [1, null]);
+  // A tab duplicated now does not copy it, yet the next reload still has it.
+  assert.equal(sessionStorage.length, 0);
+  await close();
+  window.dispatchEvent(new Event("pagehide"));
+  const { shown } = await opened();
+  await askAgain();
+  assert.deepEqual([asked, shown()], [3, null]);
   // Still in that call a minute later: that is another device.
   await act(async () => t.mock.timers.tick(60_000));
-  assert.deepEqual([asked, shown()], [2, "Planung"]);
+  assert.deepEqual([asked, shown()], [4, "Planung"]);
 });
 
 test("a call elsewhere and another account's place are shown at once", async () => {
   for (const place of [placeOf({ kind: "page", id: "p2" }, "mara"), placeOf(context, "ben")]) {
-    keepPlace(place, "tab");
-    assert.equal((await bar())(), "Planung");
+    left(place);
+    assert.equal((await opened()).shown(), "Planung");
     await close();
   }
+});
+
+test("a join without an answer, the page not reloaded: still shown, and tried again as the same tab", async () => {
+  const { keepPlace, takePlace, shown } = await opened();
+  keepPlace(placeOf(context, "mara"), "tab");
+  await askAgain();
+  assert.equal(shown(), "Planung");
+  assert.equal(takePlace(placeOf(context, "mara")), "tab");
 });

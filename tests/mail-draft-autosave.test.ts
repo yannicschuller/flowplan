@@ -29,7 +29,7 @@ Object.assign(globalThis, {
 });
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { blankDraft, MailCompose } = await import("../components/mail/mail-compose");
+const { blankDraft, MailCompose, replyDraft } = await import("../components/mail/mail-compose");
 const { MailCtx } = await import("../components/mail/use-mail");
 const { mailRuntime } = await import("../components/mail/runtime");
 const { autosaveGap } = await import("../lib/mail-app/compose");
@@ -40,18 +40,22 @@ const file = (bytes: number) => ({ filename: "plan.zip", contentType: "applicati
 const account = { id: "one", email: "ada@x.test", name: "Ada", aliases: [], label: "", signature: "", signatureHtml: "", signaturePlacement: "above" };
 const boot = { relay: "/x", ai: false, oauth: {}, connections: 4, dailyMb: 0 };
 const runtime = mailRuntime(boot as never, "me");
-(runtime as unknown as { set(patch: object): void }).set({ accounts: [account] });
+const accounts = (list: object[]) => (runtime as unknown as { set(patch: object): void }).set({ accounts: list });
+accounts([account]);
 
 let close: () => Promise<void> = async () => {};
-afterEach(() => close());
+afterEach(async () => {
+  await close();
+  accounts([account]);
+});
 type Sent = Parameters<Parameters<typeof MailCompose>[0]["onSend"]>;
 async function writing(t: import("node:test").TestContext, attachment: number, takes = 0, to = "", undone = {}) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1e12 });
-  const saves: { at: number; text: string; files: number; replaces?: number }[] = [];
+  const saves: { at: number; account: string; text: string; files: number; replaces?: number }[] = [];
   let now = 0;
   Object.assign(runtime, {
-    saveDraft: async (_account: string, message: { text: string; attachments?: unknown[] }, previous: { uid: number } | null) => {
-      saves.push({ at: now, text: message.text, files: message.attachments?.length ?? 0, replaces: previous?.uid });
+    saveDraft: async (account: string, message: { text: string; attachments?: unknown[] }, previous: { uid: number } | null) => {
+      saves.push({ at: now, account, text: message.text, files: message.attachments?.length ?? 0, replaces: previous?.uid });
       if (takes) await new Promise((done) => setTimeout(done, takes * 1000));
       return { folder: "Drafts", uid: saves.length };
     },
@@ -83,6 +87,13 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
     });
   const detach = () => act(async () => host.querySelector<HTMLElement>(".mail-compose-attachments button")!.click());
   const send = () => act(async () => host.querySelector<HTMLElement>(".mail-compose-foot button")!.click());
+  const discard = () => act(async () => host.querySelector<HTMLElement>("[aria-label='Entwurf verwerfen']")!.click());
+  const from = (value: string) =>
+    act(async () => {
+      const select = host.querySelector<HTMLSelectElement>(".mail-compose-fields select")!;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
   const seconds = async (n: number) => {
     for (let i = 0; i < n; i++) {
       now++;
@@ -101,7 +112,7 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
     window.dispatchEvent(event);
     return !event.defaultPrevented;
   };
-  return { saves, sent, type, attach, detach, send, seconds, keepTyping, leaves };
+  return { saves, sent, type, attach, detach, send, discard, from, seconds, keepTyping, leaves };
 }
 
 test("how long a draft waits, by its attachments", () => {
@@ -192,6 +203,95 @@ test("taken back from sending while a copy still goes up: the next one waits for
   // Sent again: nothing of the first time goes along.
   await send();
   assert.deepEqual([sent[0][0].saved?.uid, sent[0][0].storing, sent[0][3]], [1, undefined, undefined]);
+});
+
+// A number in one mailbox's "Entwürfe" is another mail in the other one's.
+const two = { ...account, id: "two", email: "ben@y.test" };
+test("taken back from sending, then another sender: the other mailbox never gets the number of that copy", async (t) => {
+  accounts([account, two]);
+  const undone = async () => {
+    t.mock.timers.reset();
+    const up = Promise.withResolvers<{ folder: string; uid: number }>();
+    const mail = await writing(t, 20 * MB, 0, "lena@x.test", { storing: up.promise, unsaved: true });
+    await mail.from("two ben@y.test");
+    return { ...mail, arrives: () => act(async () => up.resolve({ folder: "Drafts", uid: 71 })) };
+  };
+  const stored = await undone();
+  await stored.arrives();
+  await stored.seconds(10);
+  assert.deepEqual(stored.saves.map((s) => [s.account, s.replaces]), [["two", undefined]]);
+  await close();
+  // Sent before that copy is there.
+  const again = await undone();
+  await again.send();
+  await again.arrives();
+  const [[draft, , , storing]] = again.sent;
+  assert.deepEqual([draft.accountId, draft.saved, await storing], ["two", null, null]);
+  await close();
+  // Back at the first sender before it is there: that is its copy.
+  const back = await undone();
+  await back.from("one ada@x.test");
+  await back.arrives();
+  await back.seconds(10);
+  assert.deepEqual(back.saves.map((s) => [s.account, s.replaces]), [["one", 71]]);
+});
+
+test("another sender chosen while it is stored by itself: the same", async (t) => {
+  accounts([account, two]);
+  const { saves, type, from, seconds } = await writing(t, 0, 20);
+  await type("eins");
+  await seconds(5);
+  await from("two ben@y.test");
+  await seconds(60);
+  assert.deepEqual(
+    saves.map((s) => [s.account, s.replaces]),
+    [
+      ["one", undefined],
+      ["two", undefined],
+    ],
+  );
+});
+
+test("its account is removed while it is written: the next one's mail with that number stays", async (t) => {
+  const alias = { ...two, aliases: ["mail@y.test"] };
+  const discarded = t.mock.method(runtime, "discardDraft", async () => {});
+  const removed = async (takes = 0) => {
+    t.mock.timers.reset();
+    accounts([account, alias]);
+    const mail = await writing(t, 0, takes, "lena@x.test");
+    await mail.type("eins");
+    await mail.seconds(takes ? 5 : 10);
+    assert.equal(mail.saves.length, 1);
+    await act(async () => accounts([alias]));
+    return mail;
+  };
+  const gone = await removed();
+  await gone.send();
+  assert.deepEqual([gone.sent[0][2].id, gone.sent[0][0].saved], ["two", null]);
+  await close();
+  // Its copy still goes up when it is sent.
+  const slow = await removed(20);
+  await slow.send();
+  await slow.seconds(20);
+  assert.equal(await slow.sent[0][3], null);
+  await close();
+  const other = await removed();
+  await other.from("two mail@y.test");
+  await other.seconds(10);
+  assert.deepEqual([other.saves[1].account, other.saves[1].replaces], ["two", undefined]);
+  await close();
+  await (await removed()).discard();
+  assert.equal(discarded.mock.callCount(), 0);
+});
+
+test("a reply sent from another account still names the mailbox of the mail it answers", async (t) => {
+  accounts([account, two]);
+  const asked = await parseMessage(new TextEncoder().encode("From: lena@x.test\r\nTo: ada@x.test\r\nSubject: Plan\r\n\r\nHallo\r\n"));
+  const reply = replyDraft("reply", asked, { account: "one", folder: "INBOX", uid: 34, date: 0 } as never, account as never, ["ada@x.test"], (de) => de, "de");
+  const { sent, from, send } = await writing(t, 0, 0, "", reply);
+  await from("two ben@y.test");
+  await send();
+  assert.deepEqual([sent[0][2].id, sent[0][0].answered], ["two", { account: "one", folder: "INBOX", uid: 34 }]);
 });
 
 test("the large file taken out again: saved as any other mail", async (t) => {

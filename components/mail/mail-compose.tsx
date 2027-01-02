@@ -60,7 +60,8 @@ export type ComposeDraft = {
   attachments: OutgoingAttachment[];
   inReplyTo?: string;
   references?: string[];
-  answered: { folder: string; uid: number } | null;
+  // In the account it came to, whichever this one goes out from.
+  answered: { account?: string; folder: string; uid: number } | null;
   // The copy in the Drafts folder.
   saved: { folder: string; uid: number } | null;
   // Taken back from sending while a copy of it still went there: where it is then.
@@ -112,7 +113,7 @@ export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEn
     body: composeBody("reply", account, { own: aiText, quoted: quote }),
     inReplyTo: threading.inReplyTo,
     references: threading.references,
-    answered: { folder: envelope.folder, uid: envelope.uid },
+    answered: { account: envelope.account, folder: envelope.folder, uid: envelope.uid },
   };
 }
 
@@ -282,6 +283,8 @@ export function MailCompose({
     if (!initial.storing) return;
     savingRef.current = initial.storing.then((saved) => {
       storing.current = false;
+      // Its number means another mail in another account's folder.
+      if (draftRef.current.accountId !== initial.accountId) return;
       draftRef.current = { ...draftRef.current, saved };
       setDraft((d) => ({ ...d, saved }));
     });
@@ -290,6 +293,9 @@ export function MailCompose({
   const account = runtime.account(draft.accountId) ?? snapshot.accounts[0] ?? null;
   const senders = useMemo(() => senderOptions(snapshot.accounts), [snapshot.accounts]);
   const from = account ? senderAddress(account, draft.from) : "";
+  // Its account was removed meanwhile: in the next one's folder the copy's
+  // number means another mail.
+  const copyOf = (d: ComposeDraft) => (d.accountId === account?.id ? d.saved : null);
   const gate = useAiGate(`compose:${draft.key}`);
   const size = draft.attachments.reduce((n, a) => n + a.content.length, 0);
   const gap = autosaveGap(size);
@@ -398,7 +404,7 @@ export function MailCompose({
       storing.current = true;
       try {
         const saved = await runtime.saveDraft(acc.id, draftMessage(current, acc).message, current.saved);
-        if (saved) {
+        if (saved && draftRef.current.accountId === acc.id) {
           draftRef.current = { ...draftRef.current, saved };
           setDraft((d) => ({ ...d, saved }));
         }
@@ -507,13 +513,13 @@ export function MailCompose({
     }
     // Later: what is written goes into Drafts first (no autosave runs
     // after it), the copy that waits there replaces it.
-    if (later && onSchedule) void saveDraft().then(() => onSchedule(draftRef.current, built.message, account, () => (settled.current = true)));
+    if (later && onSchedule) void saveDraft().then(() => onSchedule({ ...draftRef.current, saved: copyOf(draftRef.current) }, built.message, account, () => (settled.current = true)));
     else {
       // The mail is with the caller now, no draft any more.
       settled.current = true;
       const unsaved = changed.current;
       changed.current = false;
-      onSend({ ...filled, unsaved }, built.message, account, storing.current ? savingRef.current.then(() => draftRef.current.saved) : undefined);
+      onSend({ ...filled, saved: copyOf(filled), unsaved }, built.message, account, storing.current ? savingRef.current.then(() => copyOf(draftRef.current)) : undefined);
     }
   };
 
@@ -532,7 +538,7 @@ export function MailCompose({
       });
     // The copy an autosave under way is still writing goes, too.
     await savingRef.current;
-    const saved = draftRef.current.saved;
+    const saved = copyOf(draftRef.current);
     if (saved && account) await runtime.discardDraft(account.id, saved).catch(() => undefined);
   };
 
@@ -618,7 +624,7 @@ export function MailCompose({
                   onChange={(e) => {
                     const next = senders.find((s) => s.value === e.target.value);
                     // Another account keeps its own draft; an alias stays in this one's.
-                    if (next) update({ accountId: next.accountId, from: next.address, ...(next.accountId === account.id ? {} : { saved: null }) });
+                    if (next) update({ accountId: next.accountId, from: next.address, ...(next.accountId === draft.accountId ? {} : { saved: null }) });
                   }}
                 >
                   {senders.map((s) => (
