@@ -231,8 +231,9 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
         fields,
         rows: shown.map(withCells(used)),
         related: Object.fromEntries(Object.entries(related).map(([id, records]) => [id, records.map(withCells([...new Set(["title", relatedSchemas[id]?.[0]?.id ?? "title"])]))])),
-        // What the names in groups come from: a rollup's listed values, sprints.
-        ...(drawn.some((f) => f.type === "rollup") ? { schemas } : {}),
+        // What the names in groups come from: a rollup's listed values, the
+        // title property of linked records (it may be a person), sprints.
+        ...(drawn.some((f) => f.type === "rollup") ? { schemas } : Object.keys(relatedSchemas).length ? { schemas: Object.fromEntries(Object.entries(relatedSchemas).map(([id, own]) => [id, own.slice(0, 1)])) } : {}),
         ...(fields.some((f) => f.type === "sprint") ? { sprints: (await databaseSettings(page.id)).sprints ?? [] } : {}),
         // The filters did their work above: they may name values of
         // properties this person cannot see.
