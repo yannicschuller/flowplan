@@ -726,7 +726,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   function onPageHide() {
     if (ended) return;
     if (!callId) {
-      if (how && view.status === "joining") keepPlace(place, client);
+      if (how && view.status === "joining") keepPlace(place, client, true);
       return;
     }
     try {

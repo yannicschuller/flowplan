@@ -23,7 +23,7 @@ import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { api } from "../ui";
 import { useT } from "../i18n";
-import { keptPlace, placeOf } from "./call-place";
+import { leftByReload, placeOf } from "./call-place";
 import { activeCall, handedToAppAt, joinCall, serverActiveCall, subscribeActiveCall } from "./call-store";
 import "@/app/call-button.css";
 
@@ -51,7 +51,7 @@ export function OtherDeviceCall({ workspaceId, self }: { workspaceId: string; se
       (answer) => {
         const list = Array.isArray(answer.calls) ? answer.calls : [];
         setCalls(list);
-        setReloaded(list.find((c) => keptPlace(placeOf(c.context, self.id)))?.key ?? null);
+        setReloaded(list.find((c) => leftByReload(placeOf(c.context, self.id)))?.key ?? null);
         setSkip(null);
       },
       () => {},

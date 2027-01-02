@@ -176,6 +176,8 @@ Object.assign(globalThis, {
 });
 const { startCallSession } = await import("../components/calls/call-session");
 const { closeCall, joinCall, activeCall } = await import("../components/calls/call-store");
+// What the tab's next page starts with: the module loaded anew.
+const nextPage = new URL("../components/calls/call-place.ts?next", import.meta.url).href;
 const { Room } = (await import(fakeLiveKit)) as typeof import("./helpers/fake-livekit");
 
 // Everything that is ready runs (never the clock: `tick` moves it).
@@ -420,6 +422,7 @@ test("reloaded while it still joins: the same tab joins again, once, and only fo
     const gone = start();
     await settle();
     page.dispatchEvent(new Event("pagehide"));
+    assert.equal(tabStore.size, 1);
     await gone.leave();
     after();
     server.hold.clear();
@@ -440,7 +443,17 @@ test("reloaded while it still joins: the same tab joins again, once, and only fo
   const dropped = start();
   await settle();
   assert.equal(dropped.snapshot().status, "error");
+  // While the page is open, also one shown again, no tab duplicated from it
+  // copies its place.
+  assert.equal(tabStore.size, 0);
   page.dispatchEvent(new Event("pagehide"));
+  page.dispatchEvent(new Event("pageshow"));
+  assert.equal(tabStore.size, 0);
+  page.dispatchEvent(new Event("pagehide"));
+  const next = (await import(nextPage)) as typeof import("../components/calls/call-place");
+  assert.equal(tabStore.size, 0);
+  assert.equal(next.takePlace(next.placeOf(context, ME)), joins()[0]);
+  // Tried again without a reload: the same tab as well.
   delete server.answer.join;
   const again = start();
   await settle();
