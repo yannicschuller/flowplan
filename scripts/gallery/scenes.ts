@@ -4,7 +4,7 @@ import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
-import { RECORD, boardItems, button, chatChannel, dialog, documentReady, editor, loaded, menu, menuEntry, secondLevel, waitDialog } from "./helpers";
+import { RECORD, boardItems, button, chatChannel, dialog, documentReady, editor, loaded, menu, menuEntry, secondLevel, waitDialog, wholeBootstrap } from "./helpers";
 import type { Device, Scene, SceneContext } from "./types";
 import { whiteboardToolScenes } from "./scenes/whiteboard";
 import { notebookScenes } from "./scenes/notebook";
@@ -2726,9 +2726,7 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
   // The first bootstrap comes with the page (rendered on the server); the
   // start page loads it again, through this route.
   await page.route("**/api/bootstrap?*", async (route) => {
-    const headers = { ...route.request().headers() };
-    delete headers["if-none-match"];
-    const response = await route.fetch({ headers });
+    const response = await wholeBootstrap(route);
     if (!response.ok()) return route.fulfill({ response });
     const boot = (await response.json()) as Boot;
     await route.fulfill({ response, json: { ...boot, ...(typeof patch === "function" ? patch(boot) : patch) } });
@@ -12096,9 +12094,7 @@ const dialogScenes: Scene[] = [
       await page.route(
         (url) => url.pathname === "/api/bootstrap",
         async (route) => {
-          // The whole list, not what changed in it (lib/page-list.ts).
-          const { "if-none-match": _tag, ...headers } = route.request().headers();
-          const response = await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
+          const response = await wholeBootstrap(route);
           const data = await response.json();
           const like = data.pages?.find((p: { parent_id: string | null; kind: string }) => !p.parent_id && p.kind === "document");
           if (like) for (let i = 0; i < 640; i++) data.pages.push({ ...like, id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, title: `Protocol ${i + 1}`, icon: "", position: 1000 + i });
@@ -13235,6 +13231,12 @@ const PRESENTED =
   '<h1>Quarterly review</h1><p>Where we stand, and what comes next.</p><aside data-callout="note"><p>Welcome everyone, thank Ben for the numbers.</p></aside>' +
   '<h1>Numbers</h1><ul><li><p>12 new customers</p></li><li><p>€62,000 in open offers</p></li></ul><aside data-callout="note"><p>Pause here for questions.</p></aside>' +
   "<h1>Outlook</h1><p>Two hires in spring.</p>";
+// One account presents in all scenes, side by side: without its own runs named
+// (`ends`), the server neither asks about the others' nor ends them.
+const besideOthers = (route: Route) => {
+  const { ends: _ends, ...data } = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
+  return route.request().method() === "POST" ? { postData: JSON.stringify(data) } : {};
+};
 async function onDisplay(page: Page, ctx: SceneContext) {
   const display = await fakeDisplay(ctx.api, ctx.origin, ctx.ids.workspaceId, "Meeting room Alster");
   // Not those of the scenes beside this one.
@@ -13243,6 +13245,7 @@ async function onDisplay(page: Page, ctx: SceneContext) {
     const { displays } = (await answer.json()) as { displays: { id: string }[] };
     await route.fulfill({ response: answer, json: { displays: displays.filter((d) => d.id === display.id) } });
   });
+  await page.route("**/api/displays/present", (route) => route.continue(besideOthers(route)));
   const pageId = await ctx.fixture({ title: "Quarterly review", html: PRESENTED });
   await ctx.open(`#page=${pageId}`);
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:show-on-display", { detail: { pageId: id } })), pageId);
@@ -13320,7 +13323,7 @@ const presentScenes: Scene[] = [
       let real = "";
       await page.route(/\/api\/displays\/present(\/|$)/, async (route) => {
         if (route.request().url().endsWith("/events")) return await route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" });
-        const answer = await route.fetch({ url: route.request().url().replace(fixed, real) });
+        const answer = await route.fetch({ url: route.request().url().replace(fixed, real), ...(real ? {} : besideOthers(route)) });
         const text = await answer.text();
         if (!real) real = (JSON.parse(text) as { id?: string }).id ?? "";
         await route.fulfill({ response: answer, body: real ? text.replaceAll(real, fixed) : text });
@@ -15899,9 +15902,7 @@ async function withTheme(page: Page, ctx: SceneContext, id: string, theme: Theme
     formattingToolbar: switchesOf(theme.switches).formattingToolbar === "on-demand" ? "hide" : "show",
   };
   await page.route("**/api/bootstrap?*", async (route) => {
-    const headers = { ...route.request().headers() };
-    delete headers["if-none-match"];
-    const response = await route.fetch({ headers });
+    const response = await wholeBootstrap(route);
     if (!response.ok()) return route.fulfill({ response });
     await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
   });
@@ -15975,9 +15976,7 @@ const themeScenes: Scene[] = [
     covers: ["components/settings/user/theme-editor.tsx", "components/settings/user/theme-preview.tsx"],
     steps: async (page, ctx) => {
       await page.route("**/api/bootstrap?*", async (route) => {
-        const headers = { ...route.request().headers() };
-        delete headers["if-none-match"];
-        const response = await route.fetch({ headers });
+        const response = await wholeBootstrap(route);
         if (!response.ok()) return route.fulfill({ response });
         await route.fulfill({ response, json: { ...(await response.json()), look: { theme: { fonts: { ui: "lora", display: "eb-garamond" } }, fonts: [] } } });
       });

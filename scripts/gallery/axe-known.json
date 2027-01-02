@@ -45,6 +45,7 @@
     {"rule":"target-size","impact":"serious","where":"button.row-order-handle","reason":"partly scrolled out of its area when the picture is taken"},
     {"rule":"target-size","impact":"serious","where":"button.table-handle.column","reason":"sits on the table's edge; larger, it would cover the text"},
     {"rule":"target-size","impact":"serious","where":"button.table-handle.row","reason":"sits on the table's edge; larger, it would cover the text"},
+    {"rule":"target-size","impact":"serious","where":"button.timeline-range-body","reason":"between the two edges of a bar one day wide; a click on an edge opens the record too, and so does its name at the left"},
     {"rule":"target-size","impact":"serious","where":"button.timeline-resize.resize-end","reason":"the edge of the bar, for dragging; the dates are fields in the record too"},
     {"rule":"target-size","impact":"serious","where":"button.timeline-resize.resize-start","reason":"the edge of the bar, for dragging; the dates are fields in the record too"},
     {"rule":"target-size","impact":"serious","where":"div.meeting-part.meeting-summary > ul > label > input","reason":"the box stands in the line of a text that is edited; its label is larger"},

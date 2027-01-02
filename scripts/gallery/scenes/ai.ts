@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { AI_FEATURE_IDS } from "../../../lib/ai/features";
 import { LINKS_HEADER, type LinkTarget } from "../../../lib/ai/links";
-import { button, dialog, documentReady, editor, loaded, menuEntry, waitDialog } from "../helpers";
+import { button, dialog, documentReady, editor, loaded, menuEntry, waitDialog, wholeBootstrap } from "../helpers";
 import type { Scene, SceneContext } from "../types";
 
 // What the AI offers in pages, databases, dashboards and the study screen,
@@ -30,9 +30,7 @@ async function openWithAi(page: Page, ctx: SceneContext, id: string, ready: (pag
   await page.route("**/api/ai/quota", (route) => route.fulfill({ json: null }));
   await noRelatedPages(page);
   await page.route("**/api/bootstrap?*", async (route) => {
-    const headers = { ...route.request().headers() };
-    delete headers["if-none-match"];
-    const response = await route.fetch({ headers });
+    const response = await wholeBootstrap(route);
     if (!response.ok()) return route.fulfill({ response });
     await route.fulfill({ response, json: { ...(await response.json()), ai: AI_ON } });
   });

@@ -56,6 +56,8 @@
 :is(.wb-own-color-menu, .wb-own-color-panel) .color-picker-hex {
   flex: 1;
   display: flex;
+  flex-direction: row;
+  margin: 0;
   align-items: center;
   gap: 8px;
   color: var(--secondary);

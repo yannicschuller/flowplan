@@ -1188,6 +1188,11 @@ export default function DatabaseTimeline({
                     aria-disabled={busy}
                     onPointerDown={(event) => begin(event, row, operation)}
                     {...handlers}
+                    // Not dragged: a short bar is nearly all edge.
+                    onClick={(event) => {
+                      if (!busy && event.detail && !suppressed.current) onOpen(row.id);
+                      suppressed.current = false;
+                    }}
                     onKeyDown={(event) => {
                       if (!busy && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
                         event.preventDefault();

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { settingsHash } from "../../../lib/settings-sections";
-import { button, dialog, editor, menu, waitDialog } from "../helpers";
+import { button, dialog, editor, menu, waitDialog, wholeBootstrap } from "../helpers";
 import type { Scene, SceneContext } from "../types";
 
 // Account, groups, sharing and what surrounds a workspace.
@@ -31,9 +31,7 @@ async function withBoot(page: Page, ctx: SceneContext, hash: string, patch: (boo
   await page.route(
     (url) => url.pathname === "/api/bootstrap",
     async (route) => {
-      const headers = { ...route.request().headers() };
-      delete headers["if-none-match"];
-      const response = await route.fetch({ headers });
+      const response = await wholeBootstrap(route);
       if (!response.ok()) return route.fulfill({ response });
       const boot = (await response.json()) as Boot;
       const parents = new Map(boot.pages.map((p) => [p.id, p.parent_id]));

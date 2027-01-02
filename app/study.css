@@ -1307,8 +1307,9 @@
   padding: 6px 4px;
   border-bottom: 1px solid var(--border);
 }
-.study-deck-list li.done {
-  opacity: 0.72;
+/* Nothing left today: quieter, still readable. */
+.study-deck-list li.done .study-deck-name {
+  color: var(--secondary);
 }
 .study-deck-name {
   display: flex;

@@ -388,11 +388,19 @@ test("one-day records as bars (#823): the setting turns the diamond into a one-d
     await expect(row.getByRole("button", { name: "Beginn von Ganztags ziehen", exact: true })).toHaveCount(1);
     await expect(page.locator(`.timeline-dependencies > path[data-link="${f.a.id}>${task.id}"]`)).toHaveCount(1);
     await shot("on");
+    // The bar is nearly all edge: a click on one opens the record, too.
+    const end = row.getByRole("button", { name: "Ende von Ganztags ziehen", exact: true }),
+      record = page.getByRole("dialog", { name: /^Eintrag „Ganztags/ });
+    await end.click();
+    await expect(record).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(record).toHaveCount(0);
     // The end handle one day further (grabbed at its grip line, which the
     // dependency handle used to cover): two days, the end property written.
     const cells = async () => (await f.read()).rows.find((r: any) => r.id === task.id).cells;
-    await drag(page, row.getByRole("button", { name: "Ende von Ganztags ziehen", exact: true }), 32, mobile);
+    await drag(page, end, 32, mobile);
     await expect.poll(cells).toMatchObject({ start: "2026-09-25", end: "2026-09-26" });
+    await expect(record).toHaveCount(0);
     await expect(row.locator(".timeline-range-body")).toHaveAttribute("aria-label", "Ganztags: 2026-09-25 bis 2026-09-26");
     expect(Math.round((await bar.boundingBox())!.width)).toBe(64);
     await shot("two-days");

@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import type { SceneContext } from "./types";
 
 // What the scenes of scenes.ts and scenes/*.ts share: the ways to dialogs,
@@ -73,4 +73,11 @@ export async function boardItems(ctx: SceneContext, id: string, items: Record<st
   const before = Y.encodeStateVector(doc);
   for (const [key, props] of Object.entries(items)) doc.getMap("items").set(key, new Y.Map<unknown>(Object.entries(props)));
   await ctx.command({ action: "whiteboard.sync", pageId: id, generation: data.whiteboard.generation, update: Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64") });
+}
+
+// The workspace's answer to /api/bootstrap for a scene that changes it: whole
+// and with its page list, not only what changed in it (lib/page-list.ts).
+export async function wholeBootstrap(route: Route) {
+  const { "if-none-match": _tag, "x-flowplan-pages-since": _since, ...headers } = route.request().headers();
+  return await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
 }
