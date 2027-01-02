@@ -31,6 +31,6 @@ test("a record titled by linked records reads as this person may read them (#208
   assert.equal(store.shownLinkText(link, "SECRET"), "…");
   await new Promise<void>((resolve) => store.subscribeLinkTargets(resolve));
   assert.equal(store.shownLinkText(link, "SECRET"), "Nicht verfügbar");
-  store.keepLinkTexts(`<p><a href="${link.replace("&", "&amp;")}">my own words</a></p>`);
+  store.keepLinkTexts(`<p><a href="${link.replaceAll("&", "&amp;")}">my own words</a></p>`);
   assert.equal(store.shownLinkText(link, "my own words"), "my own words");
 });
