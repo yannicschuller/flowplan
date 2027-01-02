@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import type { ReactElement } from "react";
 import { act, mount, pass, resized, win } from "./helpers/react-page";
 
-const { createElement: h } = await import("react");
+const { createElement: h, useState } = await import("react");
 const { ownToolbarKey, useToolbarKeys } = await import("../components/toolbar-keys");
 const { Presentation } = await import("../components/presentation");
 const { NotebookPresentation } = await import("../components/notebook/notebook-presentation");
@@ -13,6 +13,7 @@ const { InkToolbar } = await import("../components/ink/ink-toolbar");
 const { useInkEditor } = await import("../components/ink/use-ink-editor");
 const { ImageAnnotator } = await import("../components/image-annotator");
 const { OcclusionEditor } = await import("../components/study/occlusion-editor");
+const { InsertBar } = await import("../components/office/slides/tools");
 const { emptyInk } = await import("../lib/ink/model");
 
 // Nothing has a size here, and nobody else listens.
@@ -115,7 +116,8 @@ test("a presentation's arrow that reached the end keeps the focus and the keys",
 });
 
 // Undo and Redo were switched off without a step, and the button beside them
-// took the next press: after the last Redo "Remove all markings", or "Paste".
+// took the next press: after the last Redo "Remove all markings", or "Paste",
+// after the last Undo Redo.
 test("Undo and Redo of the markup bars keep the focus without a step", async (t) => {
   const pen = { type: "pen", color: "#e03131", width: 2, points: [[1, 1], [9, 9]] };
   const line = { id: "a", type: "pen", color: "#e03131", width: 2, points: [1, 1, 9, 9] } as never;
@@ -124,6 +126,12 @@ test("Undo and Redo of the markup bars keep the focus without a step", async (t)
   function Ink() {
     editor = useInkEditor(ink);
     return h(InkToolbar, { editor });
+  }
+  function Slides() {
+    const [step, setStep] = useState(2);
+    const to = (next: number) => (next < 0 || next > 2 ? null : () => setStep(next));
+    const none = () => {};
+    return h(InsertBar, { insert: {} as never, layouts: [], frame: {} as never, undo: to(step - 1), redo: to(step + 1), zoom: "fit", percent: 100, onZoom: none, onPresent: none, onPresenter: null, readOnly: false, back: none });
   }
   const press = async (label?: string) => {
     await act(async () => (label ? document.querySelector<HTMLElement>(`[aria-label='${label}']`)! : (document.activeElement as HTMLElement)).click());
@@ -141,6 +149,7 @@ test("Undo and Redo of the markup bars keep the focus without a step", async (t)
       await act(async () => void document.querySelector(".occlusion-edit-frame img")!.dispatchEvent(new Event("load")));
       for (let i = 0; i < 2; i++) await press("Maske hinzufügen");
     }],
+    ["slides", h(Slides), pass],
   ];
   for (const [name, view, take] of bars)
     await t.test(name, async (t) => {
