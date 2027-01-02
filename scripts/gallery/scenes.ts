@@ -5993,6 +5993,56 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #2145: the option's chip in the headings of groups and sub-groups.
+    id: "database-group-chips",
+    group: "Databases",
+    title: "Grouped table: the option's colour in the headings",
+    covers: ["components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Town plan" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Place", type: "text" },
+          { id: "area", name: "Area", type: "select", options: ["Harbour", "Old town"], optionColors: { Harbour: "blue", "Old town": "orange" } },
+          { id: "state", name: "State", type: "select", options: ["Open", "Closed"], optionColors: { Open: "green", Closed: "red" } },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true, groupBy: "area", subGroupBy: "state" }],
+      });
+      for (const cells of [
+        { title: "Lighthouse", area: "Harbour", state: "Open" },
+        { title: "Fish market", area: "Harbour", state: "Closed" },
+        { title: "Clock tower", area: "Old town", state: "Open" },
+        { title: "Bridge" },
+      ])
+        await ctx.command({ action: "row.create", pageId: db, cells });
+      await page.goto(`/#page=${db}`);
+      await page.locator(".database-subgroup-header .tag", { hasText: "Open" }).first().waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    // #2146: a link to a term's record explains it, not its database.
+    id: "vocabulary-record-link",
+    group: "Documents & editor",
+    title: "A link to a vocabulary's record, with the explanation",
+    covers: ["components/vocabulary-host.tsx", "components/link-preview.tsx"],
+    devices: ["desktop"],
+    steps: async (page, ctx) => {
+      const db = await glossary(ctx);
+      const { rows } = (await (await ctx.api.get(`/api/pages/${db}`)).json()) as { rows: { id: string; cells: Record<string, unknown> }[] };
+      const term = rows.find((r) => r.cells.title === "SLA")!;
+      await editorWith(page, ctx, `<p>Read this first: <a href="/#page=${db}&row=${term.id}">SLA</a></p><p>End</p>`);
+      // The terms are there once the plain word is marked.
+      await editor(page).locator(`a[href*="${term.id}"]`).hover();
+      await page.locator(".vocabulary-preview").getByText("What we promise customers").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
     // #1799: terms marked in the text, one with its explanation open.
     id: "vocabulary-marks",
     group: "Documents & editor",

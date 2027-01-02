@@ -1,0 +1,9 @@
+{
+  "section": "improvements",
+  "de": "Zeigst du auf den Link zu einem Eintrag, etwa in einer Verknüpfung, erscheint der Eintrag selbst mit dem Anfang seines Textes, bei Vokabeln die Erklärung, statt der ganzen Datenbank",
+  "en": "Pointing at a link to a record, in a relation for example, shows the record itself with the beginning of its text, and the explanation for vocabulary terms, instead of the whole database",
+  "issues": [
+    2146,
+    1799
+  ]
+}

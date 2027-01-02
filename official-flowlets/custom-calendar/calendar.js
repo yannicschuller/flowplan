@@ -7,8 +7,8 @@
 //     before, format: [{ p: piece, s: style, a: text after it }],
 //     years: [{ y: year, n: name, e: its era's k }],
 //     eras: [{ k, n: name, from: year, to: year }], zero: k,
-//     short: { before, format }, show: events per day, wrap: true }
-// short: the second way of writing a date (without one brief() makes it).
+//     short: { before, format }, third: { before, format }, show: events per day, wrap: true }
+// short, third: more ways of writing a date (without one brief() makes it).
 // start: the weekday of day 0 (index into week), first: the first year.
 // With eras (in the order of time) every one counts its own years, from
 // `from` to `to`, backwards when `from` is the higher one. The first may
@@ -42,7 +42,8 @@
     if (!whole(raw.first, -LIMITS.year, LIMITS.year)) return ["first"];
     if (!whole(raw.start, 0, raw.week.length - 1)) return ["start"];
     if (!whole(raw.format.length, 1, LIMITS.format) || raw.format.some((f) => !PIECES.includes(f?.p))) return ["format"];
-    if (raw.short !== undefined && (!Array.isArray(raw.short?.format) || !whole(raw.short.format.length, 1, LIMITS.format) || raw.short.format.some((f) => !PIECES.includes(f?.p)))) return ["format"];
+    for (const way of [raw.short, raw.third])
+      if (way !== undefined && (!Array.isArray(way?.format) || !whole(way.format.length, 1, LIMITS.format) || way.format.some((f) => !PIECES.includes(f?.p)))) return ["format"];
     // Names of years came later: a calendar may have none.
     const named = raw.years ?? [];
     if (!Array.isArray(named) || named.length > LIMITS.years) return ["broken"];
@@ -103,6 +104,7 @@
       era: text(raw.era, 60).trim(),
       ...way(raw),
       short: way(raw.short ?? brief(raw)),
+      third: way(raw.third ?? brief(raw)),
       lanes: SHOWN.includes(raw.show) ? raw.show : SHOWN[0],
       wrap: raw.wrap === true,
       eras: raw.eras ? line(raw) : null,
@@ -204,6 +206,7 @@
     return written(c, toDate(c, n), PIECES);
   }
   const short = (c, n) => written(c, toDate(c, n), PIECES, c.short);
+  const third = (c, n) => written(c, toDate(c, n), PIECES, c.third);
   // The pieces of a date that are wanted, with the texts between them.
   function written(c, d, wanted, as = c) {
     const y = shown(c, d.year);
@@ -301,5 +304,5 @@
       });
   }
 
-  globalThis.calendar = { LIMITS, PIECES, NUMBERS, STYLES, SHOWN, problem, make, read, weekday, toDate, toNumber, firstOf, addMonths, rows, byWeek, dayAt, numeral, shown, yearOf, anchor, brief, format, short, heading, period, parts, resolve, shifts, lanes };
+  globalThis.calendar = { LIMITS, PIECES, NUMBERS, STYLES, SHOWN, problem, make, read, weekday, toDate, toNumber, firstOf, addMonths, rows, byWeek, dayAt, numeral, shown, yearOf, anchor, brief, format, short, third, heading, period, parts, resolve, shifts, lanes };
 })();

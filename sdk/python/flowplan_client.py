@@ -5246,6 +5246,7 @@ NotebookRecordingsQuery = TypedDict("NotebookRecordingsQuery", {
 
 PagePreviewQuery = TypedDict("PagePreviewQuery", {
     "full": Literal["1"],  # 1: the whole document as HTML
+    "row": str,  # Since 0.18.0: a record of this database; answers with its title and the beginning of its text
 }, total=False)
 
 SnapshotChangesQuery = TypedDict("SnapshotChangesQuery", {

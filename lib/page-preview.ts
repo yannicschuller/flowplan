@@ -7,6 +7,12 @@ import { documentPreview } from "./document-preview";
 import { isEncryptedPage } from "./e2ee-server";
 import { labelsFor } from "./link-labels-server";
 import { withRecordValues } from "./record-values-server";
+import { recordTitle } from "./record-title";
+import { requireRow } from "./row-documents";
+import type { Field } from "./types";
+
+const PREVIEW_LENGTH = 240;
+const shortened = (text: string) => [...text].slice(0, PREVIEW_LENGTH).join("") + ([...text].length > PREVIEW_LENGTH ? "…" : "");
 
 // Small summary for hover cards; the full page is loaded only on click.
 // With `full` (#549, large page cards on whiteboards): a document's whole
@@ -53,12 +59,33 @@ export async function pagePreview(
     icon: page.icon,
     kind: page.kind,
     space: space?.name || "",
-    excerpt:
-      [...text].slice(0, 240).join("") + ([...text].length > 240 ? "…" : ""),
+    excerpt: shortened(text),
     rows,
     updatedAt: page.updated_at,
     ...(options.full && page.kind === "document"
       ? { html: html ? documentPreview(html).html : "", ...(encrypted ? { encrypted: true } : {}), ...(locked ? { locked: true } : {}) }
       : {}),
+  };
+}
+
+// The same for a link to a record (#2146): its title and the beginning of
+// its text, with its database in the place of the space. Refused like the
+// record itself; in an encrypted space, where the server knows neither, the
+// database as before.
+export async function recordPreview(user: Parameters<typeof requirePage>[0], pageId: string, rowId: string) {
+  const { page, row } = await requireRow(user, pageId, rowId);
+  if (await isEncryptedPage(page)) return await pagePreview(user, pageId);
+  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
+  const html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? ((row.content as string | null) || "");
+  return {
+    id: page.id,
+    rowId: row.id,
+    title: await recordTitle(fields, JSON.parse(row.cells as unknown as string) as Record<string, unknown>, undefined, { reader: user }),
+    icon: row.icon || "",
+    kind: "record",
+    space: page.title,
+    excerpt: shortened(excerptText(await withRecordValues(user, await labelsFor(user, html)))),
+    rows: 0,
+    updatedAt: row.updated_at,
   };
 }
