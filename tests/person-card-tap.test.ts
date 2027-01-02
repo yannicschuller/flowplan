@@ -15,9 +15,9 @@ Object.assign(globalThis, { innerWidth: 1024, innerHeight: 768 });
 const members = [{ id: "u1", name: "Anna", email: "anna@example.org" }];
 const mention = '<p>Frag <span data-mention="u1" class="mention">@Anna</span> dazu.</p>';
 const card = () => document.querySelector(".link-preview");
-async function tap(el: Element) {
+async function tap(el: Element, pointerType = "touch") {
   for (const type of ["pointerdown", "pointerup", "click"]) {
-    const event = new win.PointerEvent(type, { pointerId: 1, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true, clientX: 500, clientY: 300 });
+    const event = new win.PointerEvent(type, { pointerId: 1, pointerType, isPrimary: true, bubbles: true, cancelable: true, clientX: 500, clientY: 300 });
     await act(async () => void el.dispatchEvent(event as unknown as Event));
   }
   await pass();
@@ -61,4 +61,37 @@ test("a flashcard is not turned over", async (t) => {
   assert.ok(!host.querySelector(".study-card.revealed"));
   await tap(front);
   assert.ok(host.querySelector(".study-card.revealed"));
+});
+
+// The next slide takes the mention from under the mouse: no mouseout closes
+// its card, and every click went to a card that stayed.
+test("a card whose mention is gone closes, and the mouse goes on", async (t) => {
+  const { draw, end } = mount();
+  t.after(end);
+  await draw(h("div", null, h(LinkPreview, { members }), h(Presentation, { html: `<h1>A</h1>${mention}<h1>B</h1><h1>C</h1><h1>D</h1>`, title: "T", onClose: () => {} })));
+  await pass();
+  const counter = () => document.querySelector(".presentation-counter")!.textContent;
+  const body = document.querySelector(".presentation-body")!;
+  const over = (el: Element) => act(async () => void el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+  const key = async (key: string) => {
+    await act(async () => void document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    await pass();
+  };
+  const hover = async () => {
+    await over(body.querySelector("[data-mention]")!);
+    await until(() => assert.ok(card()));
+    await key("ArrowRight");
+    assert.equal(counter(), "Folie 2 von 4");
+  };
+  await hover();
+  await tap(body, "mouse");
+  assert.ok(!card());
+  await tap(body, "mouse");
+  assert.equal(counter(), "Folie 3 von 4");
+  await key("Home");
+  await hover();
+  await over(body);
+  assert.ok(!card());
+  await tap(body, "mouse");
+  assert.equal(counter(), "Folie 3 von 4");
 });
