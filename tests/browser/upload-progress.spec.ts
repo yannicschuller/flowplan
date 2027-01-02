@@ -173,9 +173,19 @@ test("many photos dropped at once take turns and land in their order", async ({ 
   await text.click();
   await page.keyboard.type("Fotos:");
   const uploads = await holdUploads(page);
+  // Each file is read before it gets its place; the first ones take longest.
+  await page.evaluate(() => {
+    const read = Blob.prototype.arrayBuffer;
+    let wait = 300;
+    Blob.prototype.arrayBuffer = async function () {
+      if (this.size === 1) await new Promise((done) => setTimeout(done, (wait = Math.max(0, wait - 50))));
+      return read.call(this);
+    };
+  });
   await drop(page, Array.from({ length: 6 }, (_, i) => ({ name: `foto-${i + 1}.png`, type: "image/png", data: PNG })));
   const placeholder = text.locator(".upload-placeholder");
   await expect(placeholder).toHaveCount(6);
+  await expect(placeholder.locator(".upload-placeholder-name")).toHaveText([1, 2, 3, 4, 5, 6].map((n) => `foto-${n}.png`));
   await expect.poll(() => uploads.waiting.length).toBe(2);
   // One that still waits can be taken out.
   await placeholder.getByRole("button", { name: "Hochladen von „foto-5.png“ abbrechen" }).click();

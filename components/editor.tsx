@@ -2397,9 +2397,12 @@ function DocumentEditor({
   }, [editor, !!draft]);
   uploadFile.current = (file: File, caption?: { text: string; href: string }) => upload(file, caption).then(() => {});
   uploadDropped.current = (dropped: Dropped) =>
-    void resolveDropped(dropped).then(({ files, errors }) => {
+    void resolveDropped(dropped).then(async ({ files, errors }) => {
       for (const error of errors) onError(error.message);
-      for (const file of files) void upload(file);
+      // Each has its place before the next one gets one: a file is read first,
+      // and the one read fastest came before the others. Without a connection
+      // there are no places: one after the other then.
+      for (const file of files) await new Promise<void>((placed) => void upload(file, undefined, undefined, placed).finally(placed));
     });
   async function importDrawing(file: File) {
     const host = homeRef.current;
@@ -2482,7 +2485,8 @@ function DocumentEditor({
   const beginWork = useEditorWork(() => (editor && !editor.isDestroyed ? editor.view.dom : null));
   // `as`: "clip" – a recorded video clip becomes a clip block (lib/clips.ts).
   // Answers the stored file's address (undefined: not uploaded, null: cancelled).
-  async function upload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | null | undefined> {
+  // `placed`: called once the file has its placeholder.
+  async function upload(original: File, caption?: { text: string; href: string }, as?: "clip", placed?: () => void): Promise<string | null | undefined> {
     // A file that cannot be read (#799): its own message, not "No connection".
     try {
       await ensureReadable(original);
@@ -2533,6 +2537,7 @@ function DocumentEditor({
             cancel,
           )
         : null;
+    if (slot) placed?.();
     try {
       // A file in a draft day creates the day first.
       if (!queue)
