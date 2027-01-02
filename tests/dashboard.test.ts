@@ -319,6 +319,14 @@ test("a chart tile carries only what the chart draws, with the names of its grou
   // The rollup's numbers are written in the currency of what it sums up.
   for (const key of ["lists", "money"]) assert.equal(answer[key].schemas[customers].find((f: Field) => f.id === "fee").format, "euro", key);
   assert.deepEqual(answer.money.related, {}, "no record of the customers for a sum");
+  // Groups by records named after a person read that person's name.
+  const staff = await create("Staff", [{ id: "title", name: "Name", type: "person" }]);
+  const mara = await row(staff, { title: [owner.id] });
+  const shifts = await create("Shifts", [{ id: "title", name: "Name", type: "text" }, { id: "who", name: "Who", type: "relation", relationPage: staff }]);
+  await row(shifts, { title: "Early", who: [mara] });
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [{ id: "people", type: "chart", source: shifts, view: "all", aggregate: "count", xField: "who" }] });
+  const { people } = ((await pageData(owner, dashboard)) as any).dashboard.data;
+  assert.deepEqual(chartPoints(people.rows, people.fields, people.view.chart, people.related, [{ id: owner.id, name: "Mara Plan" }] as any, undefined, { schemas: people.schemas }).map((p) => p.label), ["Mara Plan"]);
   await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
 });
 

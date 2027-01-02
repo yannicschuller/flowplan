@@ -76,6 +76,7 @@ test("what closes on a press elsewhere and on Escape closes on back too", () => 
     "components/document-outline.tsx": "the outline beside the text",
     "components/frame-tabs.tsx": "drags and the field of a new name",
     "components/ink/draw-block-editor.tsx": "drawing inside the page ends",
+    "components/layer-host.ts": "where layers stand and their Escape; only asks whether a press closed a card",
     "components/menu-sheet-chrome.tsx": "the drag of a Radix menu's sheet",
     "components/notebook/notebook-audio.tsx": "a long press on a stroke and the mode to seek by strokes (its menu: ink/ink-menu.tsx)",
     "components/office/sheet/typing.ts": "typing in a cell",

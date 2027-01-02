@@ -25,7 +25,7 @@ Every heading can be **collapsed**: the small arrow to the left of a heading (it
 
 The book icon in the top bar (on a phone **Reading mode** in the `⋯` menu, or ++⌘ ⌥ E++, quick search → `> reading`) opens a document **for reading only**: nothing changes by accident, handles and the block menu disappear – handy on the phone and when reading aloud or presenting. The pencil switches back to editing. Tasks cannot be ticked off in reading mode – hovering the box shows "Cannot be changed in reading mode". {since=0.9.6} The device remembers the mode per page; permissions stay the same, and others keep their own mode. Database records have the same book icon at the top of the record (see [Databases](/databases)).
 
-Reading mode also leaves out changing the icon and cover and **Move to trash**, for pages and for opened records. Switch back to **Edit** when you need them. Status, date and other properties of a record can still be changed. {since=0.17.0}
+Reading mode also leaves out changing the icon and cover and **Move to trash**, for pages and for opened records. Switch back to **Edit** when you need them. Status, date and other properties of a record can still be changed. {since=0.17.0} A mentioned person shows their name and e-mail address on a click, a tap or with <kbd>Tab</kbd> and <kbd>Enter</kbd>, in comments and chat as well. {since=0.18.0}
 
 Reading mode also covers everything embedded in the page. In **linked databases** the views stay as saved: filters, sorting, groups, columns, widths and view settings can't be changed, and records can't be reordered. The records themselves stay editable as far as your permissions allow: rename them, tick off tasks and checkboxes, change fields and drag board cards to another column. {since=0.16.0} A record opened from there follows its own mode. Other people's changes keep showing up live. Synced blocks, drawings, metrics, function graphs and extension blocks are locked in reading mode.
 
@@ -82,7 +82,7 @@ You can show documents and whiteboards on a TV instead of in your own full scree
 
 On your device the **remote** opens, with the current and the next slide, the speaker notes and the time:
 
-- **Next** and **Back**, also with the arrow keys or the TV's own remote control.
+- **Next** and **Back**, also with the arrow keys or the TV's own remote control. {since=0.18.0} After <kbd>Tab</kbd> into the remote's bar, <kbd>←</kbd> and <kbd>→</kbd> move between its buttons; <kbd>↑</kbd> and <kbd>↓</kbd> still turn the slides.
 - **Pointer:** move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.
 - **Zoom in** enlarges the place you point at.
 - **Control with a phone** shows a QR code that opens the same remote on your phone. It obeys only you.
@@ -90,7 +90,7 @@ On your device the **remote** opens, with the current and the next slide, the sp
 
 The display shows the page with your read rights, and **never the speaker notes**. Formulas appear there as text, Mermaid diagrams and videos only by name. Pages of encrypted spaces, behind a journal PIN or with page protection can't be shown.
 
-The presentation ends with **Stop**, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes.
+The presentation ends with **Stop**, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes. {since=0.18.0} A remote that is open elsewhere then says what happened: you ended it on another device or in another window, you started a new presentation, or somebody else is presenting there now.
 
 ### Slides as PDF
 

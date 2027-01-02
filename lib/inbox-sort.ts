@@ -27,7 +27,7 @@ import { pageTargets } from "./record-to-page";
 import { hiddenRowIds } from "./row-access";
 import { snapshotRow, replaceRowDocument } from "./row-documents";
 import { htmlText } from "./search-index";
-import { cellText } from "./cell-text";
+import { recordTitle } from "./record-title";
 import { titleMode } from "./title-input";
 import { markdownToHtml } from "./markdown-import";
 import { moveTargets, type MoveTarget } from "./move-targets";
@@ -223,10 +223,11 @@ export type SortItem = {
 
 type StoredRow = { id: string; cells: string; version: number; created_at: string; content: string | null };
 
-// Title, text and attached files of a record of the inbox.
-export async function itemOf(inbox: Page, fields: Field[], row: StoredRow) {
+// Title, text and attached files of a record of the inbox. `reader`: whose
+// rights name a linked record in the title, null for none.
+export async function itemOf(reader: Identity | null, inbox: Page, fields: Field[], row: StoredRow) {
   const cells = JSON.parse(row.cells || "{}") as Record<string, unknown>;
-  const title = cellText(cells[fields[0]?.id || "title"]).trim();
+  const title = (await recordTitle(fields, cells, undefined, { reader })).trim();
   const html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? row.content ?? "";
   const text = htmlText(await withLinkLabels(html, commonLabels({ pageId: inbox.id, rowId: row.id }, { quick: true })));
   const fileIds = [...new Set([...JSON.stringify(cells).matchAll(FILE_URL), ...html.matchAll(FILE_URL)].map((m) => m[1].toLowerCase()))].slice(0, 20);
@@ -254,7 +255,7 @@ export async function sortQueue(user: Identity, pageId: string) {
   const history = await sortHistory(user.id, inbox.workspace_id);
   const items: SortItem[] = [];
   for (const row of rows) {
-    const item = await itemOf(inbox, fields, row);
+    const item = await itemOf(user, inbox, fields, row);
     items.push({
       rowId: row.id,
       version: Number(row.version),
@@ -320,7 +321,7 @@ export async function applySort(user: Identity, raw: unknown, command: Command) 
     throw new HttpError(409, ct("Der Eintrag wurde inzwischen geändert. Bitte neu laden.", "The record was changed in the meantime. Please reload."));
   const target = await checkTarget(user, inbox, input.target);
   const fields = await fieldsOf(inbox.id);
-  const before = await itemOf(inbox, fields, row);
+  const before = await itemOf(user, inbox, fields, row);
   // The AI's new title, where the title is text.
   const title = input.title?.replace(/\s+/g, " ").trim();
   if (title && title !== before.title && fields[0] && titleMode(fields[0]) === "text")

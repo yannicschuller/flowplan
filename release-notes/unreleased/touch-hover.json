@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Handy und Tablet: Zeilen in Menüs und Listen bleiben nach dem Scrollen nicht mehr grau hinterlegt",
-  "en": "Phones and tablets: rows in menus and lists no longer stay grey after scrolling",
-  "fr": "Téléphone et tablette : les lignes des menus et des listes ne restent plus grisées après le défilement",
-  "zh": "手机和平板：滚动后，菜单和列表中的行不再保持灰色背景",
-  "issues": [2077]
-}

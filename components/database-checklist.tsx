@@ -10,7 +10,7 @@
 // tall enough to hit with a thumb. Ticking, adding and deleting go through
 // the database view's record changes, so they wait in the offline queue
 // without a connection (#370). Loaded only when a database shows this view.
-import { useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { ArrowCounterClockwise, CaretDown, CaretRight, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { showNotice } from "./ui";
@@ -32,7 +32,7 @@ import {
 import { fieldWritable } from "@/lib/record-rights";
 import type { FeedFolds } from "@/lib/feed-folds";
 import type { Field, Row, User, View } from "@/lib/types";
-import { focusSoon } from "./focus-after";
+import { focusOpener, focusSoon } from "./focus-after";
 
 // The lines a paste into "+ Hinzufügen" turns into records, at most this many.
 const PASTE_MAX = 50;
@@ -88,6 +88,7 @@ export default function DatabaseChecklist({
 }) {
   const t = useT();
   const root = useRef<HTMLElement>(null);
+  const ids = useId();
   const fold = usePhoneGroupFolds(databaseId, view.id, folds, checklistFoldedByDefault);
   if (!rule)
     return (
@@ -136,6 +137,7 @@ export default function DatabaseChecklist({
     const tickable = canTick(row, who, rule);
     const shown = meta.filter((f) => !empty(row.cells[f.id]));
     const events = rowEvents(row, groupKey);
+    const about = `${ids}${row.id}-${encodeURIComponent(groupKey ?? "")}`;
     return (
       <li
         key={row.id}
@@ -153,10 +155,19 @@ export default function DatabaseChecklist({
             onChange={(e) => void tick(row, e.target.checked, e.currentTarget)}
           />
         </label>
-        <button type="button" className="checklist-title" onClick={() => onOpen(row.id)}>
-          <span className="checklist-title-text">{title}</span>
+        {/* As on a card (#2081): the title is the button. */}
+        <div
+          className="checklist-title opener-area"
+          onClick={(e) => {
+            focusOpener(e);
+            onOpen(row.id);
+          }}
+        >
+          <button type="button" className="checklist-title-text card-opener" aria-describedby={shown.length > 0 ? about : undefined}>
+            {title}
+          </button>
           {shown.length > 0 && (
-            <span className="checklist-meta">
+            <span className="checklist-meta" id={about}>
               {shown.map((f) => (
                 <span key={f.id} className="checklist-meta-value" title={f.name}>
                   {display(row, f)}
@@ -164,7 +175,7 @@ export default function DatabaseChecklist({
               ))}
             </span>
           )}
-        </button>
+        </div>
         {!ticked && tickable && orderHandle(row, groupKey)}
       </li>
     );

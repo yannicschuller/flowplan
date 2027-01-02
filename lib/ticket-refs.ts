@@ -7,6 +7,7 @@ import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
 import { hiddenRowIds } from "./row-access";
 import { journalLocked } from "./journal-extras";
+import { recordTitle } from "./record-title";
 import { cellText } from "./cell-text";
 import { ticketId } from "./ticket-ids";
 import type { Field, Identity, Page } from "./types";
@@ -104,7 +105,7 @@ export async function resolveTicket(user: Identity | null, workspaceId: string, 
     pageId: page.id,
     rowId: row.id,
     database: page.title,
-    title: cellText(cells[title?.id || "title"]).slice(0, 300),
+    title: (await recordTitle(title ? [title, ...fields] : [], cells, undefined, { reader: user })).slice(0, 300),
     status: status ? cellText(cells[status.id]) : "",
   };
 }

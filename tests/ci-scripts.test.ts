@@ -9,7 +9,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { FALLBACK, MAX, SCENE_FILES, SCENES_FILE, changedScenes, isUiFile, parseScenesSource, scenesFor } from "../scripts/gallery/pr-scenes";
+import { FALLBACK, MAX, SCENE_FILES, SCENES_FILE, changedScenes, isUiFile, parseScenesSource, scenesFor, withoutPicture } from "../scripts/gallery/pr-scenes";
 import { SCENES } from "../scripts/gallery/scenes";
 import { SETTINGS_SECTIONS } from "../lib/settings-sections";
 // @ts-ignore – plain JavaScript module
@@ -22,7 +22,7 @@ test("PR screenshots: only interface files, covered scenes first, a fallback, a 
   assert.ok(!isUiFile("app/api/[...path]/route.ts"));
   assert.ok(!isUiFile("lib/db.ts"));
   assert.ok(!isUiFile("tests/browser/chat.spec.ts"));
-  assert.deepEqual(scenesFor(["lib/db.ts", "README.md"]), { scenes: [], files: {}, dropped: [] }, "no interface file: nothing to render");
+  assert.deepEqual(scenesFor(["lib/db.ts", "README.md"]), { scenes: [], files: {}, dropped: [], without: {} }, "no interface file: nothing to render");
 
   const covered = SCENES.find((s) => s.covers?.length)!;
   const file = covered.covers![0];
@@ -92,7 +92,7 @@ test("PR screenshots: scenes whose own definition in scenes.ts changed", () => {
   assert.equal(result.scenes[0], "inbox");
   assert.deepEqual(result.files[SCENES_FILE], ["inbox"]);
   assert.ok(FALLBACK.every((id) => result.scenes.includes(id)));
-  assert.deepEqual(scenesFor([SCENES_FILE]), { scenes: [], files: {}, dropped: [] }, "without both versions: nothing from scenes.ts");
+  assert.deepEqual(scenesFor([SCENES_FILE]), { scenes: [], files: {}, dropped: [], without: {} }, "without both versions: nothing from scenes.ts");
   assert.deepEqual(scenesFor(["app/globals.css"], { before, after }).files[SCENES_FILE], undefined, "scenes.ts not in the diff");
 });
 
@@ -166,6 +166,40 @@ test("infrastructure retry: only GitHub's failures, only the first attempt", asy
   assert.equal(decide({ ...run, conclusion: "success" }, [never]).retry, false);
   assert.equal(decide({ ...run, conclusion: "cancelled" }, [ours, cancelled]).retry, false, "siblings cancelled by a real failure (fail-fast)");
   assert.equal(decide(run, [ours, lost], { 2: ["The runner has received a shutdown signal."] }).retry, true, "a lost runner next to a real failure: retried");
+});
+
+// The step that writes the comment, its script run as it is on a folder of
+// pictures (#2081).
+test("PR screenshots: a picture a scene does not have is not called failed", () => {
+  assert.deepEqual(withoutPicture("database-group-totals"), ["phone-light", "phone-dark"], "a scene only for the desktop");
+  assert.deepEqual(withoutPicture("home"), []);
+  assert.deepEqual(withoutPicture("a", [{ id: "a", themes: ["dark"] }]), ["desktop-light", "phone-light"]);
+  const only = SCENES.find((s) => s.devices?.length === 1 && s.devices[0] === "desktop" && s.covers?.length)!;
+  const chosen = scenesFor(SCENES.filter((s) => s.id === only.id).flatMap((s) => s.covers!));
+  for (const id of chosen.scenes) assert.deepEqual(chosen.without[id] ?? [], withoutPicture(id));
+
+  const source = readFileSync(".github/workflows/pr-screenshots.yml", "utf8");
+  const script = source.slice(source.indexOf("<<'JS'\n") + 7, source.indexOf("\n          JS\n")).replace(/^ {10}/gm, "");
+  const dir = mkdtempSync(join(tmpdir(), "flowplan-pr-comment-"));
+  const comment = (meta: object, files: string[]) => {
+    const shots = mkdtempSync(join(dir, "shots-"));
+    for (const f of files) writeFileSync(join(shots, f), "");
+    writeFileSync(join(shots, "screenshots.json"), JSON.stringify(meta));
+    return execFileSync(process.execPath, ["-", shots], { input: script, encoding: "utf8", env: { ...process.env, PR: "1", SHA: "abcdef0123", RUN_URL: "https://example.org/run", GITHUB_REPOSITORY: "o/r" } });
+  };
+  // The cells of a scene's row: a picture, or what is written instead.
+  const cells = (text: string, scene: string) => {
+    const lines = text.slice(text.indexOf(`<code>${scene}</code>`)).split("\n");
+    return lines[4].split("|").slice(1, -1).map((c) => (c.includes("<img") ? "picture" : c.trim()));
+  };
+  const meta = { scenes: ["totals", "home", "night"], files: {}, dropped: [], without: { totals: ["phone-light", "phone-dark"], night: ["desktop-light", "phone-light"] } };
+  const text = comment(meta, ["totals--desktop-light.png", "home--desktop-light.png", "home--desktop-dark.png", "home--phone-dark.png", "night--desktop-dark.png", "night--phone-dark.png"]);
+  assert.deepEqual(cells(text, "totals"), ["picture", "failed", "no phone picture of this scene", "no phone picture of this scene"]);
+  assert.deepEqual(cells(text, "home"), ["picture", "picture", "failed", "picture"]);
+  assert.deepEqual(cells(text, "night"), ["no light picture of this scene", "picture", "no light picture of this scene", "picture"]);
+  // A run from before the list existed, or one that is not what it should be.
+  assert.deepEqual(cells(comment({}, ["home--desktop-light.png"]), "home"), ["picture", "failed", "failed", "failed"]);
+  assert.deepEqual(cells(comment({ without: { home: "phone-light" } }, ["home--desktop-light.png"]), "home"), ["picture", "failed", "failed", "failed"]);
 });
 
 // The step of pr-screenshots.yml that puts the pictures on their branch, run

@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Anrufe: Lädst du die Seite neu, während sie noch beitritt, bist du sofort wieder drin, ohne Frage nach einem anderen Gerät. Startet Mikrofon oder Kamera nicht, sagt es der Screenreader nur einmal. In den Leisten von Anrufen, Mails und Präsentationen bewegst du dich mit den Pfeiltasten.",
+  "en": "Calls: if you reload the page while it is still joining, you are back in at once, without a question about another device. A microphone or camera that does not start is read out only once. In the bars of calls, mails and presentations on a display, the arrow keys move between the buttons.",
+  "fr": "Appels : si vous rechargez la page pendant qu’elle rejoint l’appel, vous y revenez aussitôt, sans question sur un autre appareil. Un micro ou une caméra qui ne démarre pas n’est annoncé qu’une fois. Dans les barres des appels, des mails et des présentations, les flèches vont d’un bouton à l’autre.",
+  "zh": "通话：页面在加入通话时被重新加载，会立即回到通话中，不再询问是否在另一台设备上。麦克风或摄像头无法启动时，屏幕阅读器只播报一次。在通话、邮件和显示屏演示的工具栏中，可用方向键在按钮之间移动。",
+  "issues": [
+    2081
+  ]
+}

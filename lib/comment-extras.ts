@@ -19,13 +19,13 @@
 // - Link previews are what GET /api/embed found for a link of the comment
 //   (lib/oembed.ts, SSRF-safe) while it was written; only links the comment
 //   contains keep theirs.
+import { recordTitle as titleText } from "./record-title";
 import { HttpError } from "./auth";
 import { all, audit, nowText, one, run } from "./db";
 import { pageRole } from "./permissions";
 import { journalLocked } from "./journal-extras";
 import { rowRoleResolver } from "./row-access";
 import { publicHiddenFieldIds } from "./field-access";
-import { cellText } from "./cell-text";
 import { usedFileIds } from "./file-usage";
 import {
   attachmentFileId,
@@ -77,7 +77,7 @@ export function mentionReader(user: Identity, workspaceId: string) {
       );
       if (row) {
         if (!resolvers.has(pageId)) resolvers.set(pageId, await rowRoleResolver(user, found));
-        if (resolvers.get(pageId)!(row as never)) target = { title: await recordTitle(pageId, row.cells) };
+        if (resolvers.get(pageId)!(row as never)) target = { title: await recordTitle(user, pageId, row.cells) };
       }
     }
     targets.set(key, target);
@@ -85,14 +85,14 @@ export function mentionReader(user: Identity, workspaceId: string) {
   };
 }
 // A record's title: its first property everybody may read (as the search).
-async function recordTitle(pageId: string, cells: string) {
+async function recordTitle(reader: Identity, pageId: string, cells: string) {
   const stored = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId);
   const fields = (stored ? JSON.parse(stored.fields) : []) as Field[];
   const hidden = publicHiddenFieldIds(fields);
   const first = fields.find((f) => !hidden.has(f.id));
   if (!first) return "";
   try {
-    return cellText((JSON.parse(cells) as Record<string, unknown>)[first.id]).slice(0, 200);
+    return (await titleText([first], JSON.parse(cells), undefined, { reader })).slice(0, 200);
   } catch {
     return "";
   }

@@ -889,6 +889,11 @@ p.wb-frame-notes {
 .wb-menu-sheet .wb-arrange-menu > button {
   font-size: var(--text-base);
 }
+/* Over fields and swatches, which start at the sheet's edge; over entries
+   the text stays in line with theirs. */
+.wb-menu-sheet :is(.wb-table-colors, .wb-own-color-menu) > small {
+  padding-inline: 0;
+}
 .wb-menu-sheet .wb-arrange-row {
   flex-wrap: wrap;
 }
@@ -1321,6 +1326,7 @@ p.wb-frame-notes {
    the parts inside read the same as in dark mode. */
 :root:not([data-theme="dark"]) :is(.whiteboard.wb-dark-canvas, .wb-static.wb-dark-canvas, .whiteboard-embed:has(.wb-static.wb-dark-canvas)) {
   --bg: #16151b;
+  --raised: color-mix(in srgb, var(--text) 9%, var(--hover));
   --surface: #1d1c23;
   --hover: #29272f;
   --border: #2e2c35;
@@ -1358,12 +1364,12 @@ p.wb-frame-notes {
   background: var(--hover);
   color: var(--secondary);
 }
+/* The lines keep the colour worked out for the dark board (--wb-cell-line). */
 .wb-dark-canvas .wb-cell {
-  border-color: var(--border);
   color: var(--text);
 }
 .wb-dark-canvas .wb-cell.head {
-  background: var(--hover);
+  background: color-mix(in srgb, var(--text) 10%, var(--wb-cell-head));
 }
 .wb-dark-canvas .wb-cell-editor {
   background: var(--surface);
@@ -1544,6 +1550,7 @@ p.wb-frame-notes {
 .wb-video-player {
   aspect-ratio: 16 / 9;
   width: 100%;
+  margin-bottom: var(--space-2);
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--black);

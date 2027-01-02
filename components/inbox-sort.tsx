@@ -38,6 +38,7 @@ import { Modal, api, reportError } from "./ui";
 import { Select } from "./select";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
 import { singleKeyOff } from "@/lib/keymap";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { rememberMoveTarget, type MoveTarget } from "@/lib/move-targets";
 import { RULES_MAX, RULE_TEXT_MAX, type RuleField, type SortRule, type SortTier } from "@/lib/inbox-sort-match";
 import type { UndoState } from "@/lib/undo";
@@ -75,6 +76,7 @@ const typing = (target: EventTarget | null) =>
 
 export default function InboxSort({ pageId, onClose, onChanged }: { pageId: string; onClose: () => void; onChanged: () => unknown }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const [queue, setQueue] = useState<Queue | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
   // The items left in this round, and where the person is among them.
@@ -514,7 +516,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
                 <ArrowRight size={16} aria-hidden="true" />
                 {t("Überspringen", "Skip")}
               </button>
-              <button type="button" className="button" onClick={openPicker} disabled={busy} aria-keyshortcuts="E">
+              <button type="button" className="button" onClick={openPicker} disabled={busy} aria-keyshortcuts={keyHints.aria("E")}>
                 <PencilSimple size={16} aria-hidden="true" />
                 {t("Ziel ändern", "Change destination")}
               </button>

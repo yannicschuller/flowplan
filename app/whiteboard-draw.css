@@ -52,10 +52,18 @@
   width: min(232px, calc(100vw - 48px));
   padding: 6px 2px 2px;
 }
+/* In the pen's menu as wide as the row of colours above it, whatever makes
+   the menu wide; it does not widen the menu itself. */
+.wb-pen-menu .wb-own-color-panel {
+  width: 0;
+  min-width: 100%;
+}
 /* The colour wheel's hex row outside the ink menus. */
 :is(.wb-own-color-menu, .wb-own-color-panel) .color-picker-hex {
   flex: 1;
   display: flex;
+  flex-direction: row;
+  margin: 0;
   align-items: center;
   gap: 8px;
   color: var(--secondary);

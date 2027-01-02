@@ -19,6 +19,8 @@ for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "El
   if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
 }
 if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
+// The reader's language, before the app's code.
+win.document.documentElement.lang = "en";
 after(async () => {
   await win.happyDOM.close();
 });
@@ -136,4 +138,17 @@ test("a cursor ahead of the text that arrived is not drawn until its text is the
   assert.equal(around(viewer.editor).before, "Flachs-Produ");
   viewer.editor.destroy();
   writer.editor.destroy();
+});
+
+test("a guest's caret has its name in the reader's language", async () => {
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, htmlState("<h1>Flachs</h1><p>Text</p>"));
+  const { editor, show } = await editorOf(doc);
+  editor.commands.setTextSelection(3);
+  // As the server names them (lib/share-presence.ts).
+  show([{ ...peerOf(cursorOf(editor)), userId: "guest:x", name: "Gast · Kunde" }]);
+  const caret = editor.view.dom.querySelector(".collaborator-cursor")!;
+  assert.equal(caret.textContent, "Guest · Kunde");
+  assert.equal(caret.getAttribute("aria-label"), "Guest · Kunde: Cursor");
+  editor.destroy();
 });

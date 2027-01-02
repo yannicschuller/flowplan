@@ -1,7 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Das Postfach für eingehende E-Mails und ein verschlüsseltes Redis lassen sich wieder über eine IP-Adresse einrichten.",
-  "en": "The mailbox for incoming email and an encrypted Redis can be set up with an IP address again.",
-  "fr": "La boîte des e-mails entrants et un Redis chiffré peuvent de nouveau être configurés avec une adresse IP.",
-  "zh": "接收邮件的邮箱和加密的 Redis 又可以用 IP 地址来设置。"
-}

@@ -66,7 +66,7 @@
   color: var(--secondary);
 }
 .inbox-filter button[aria-checked="true"] {
-  background: var(--bg);
+  background: var(--raised);
   color: var(--text);
   box-shadow: 0 1px 2px var(--shade-10);
   font-weight: 500;
@@ -430,6 +430,16 @@
       }
       time {
         grid-area: 1 / 4;
+      }
+    }
+    /* "Warning" is twice as long in Russian: the whole line for it, the time
+       below. */
+    .inbox .notification-row:has(.inbox-severity) {
+      .inbox-detail {
+        grid-area: 2 / 3 / 3 / 5;
+      }
+      time {
+        grid-area: 3 / 3 / 4 / 5;
       }
     }
     .inbox .notification-row > .inbox-caret {

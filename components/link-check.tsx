@@ -8,7 +8,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CheckCircle, LinkBreak, MagnifyingGlass, Question, Shuffle, Stop, type Icon } from "@phosphor-icons/react";
 import { LINK_CHECK_BATCH, LINK_CHECK_MAX, LINK_STATES, LINK_STATE_NAMES, LINK_WRITE_BATCH, type LinkCheckAnswer, type LinkResult, type LinkState } from "@/lib/link-check-states";
-import { cellText } from "@/lib/cell-text";
 import type { Field, Row } from "@/lib/types";
 import { useT } from "./i18n";
 import { LinkValue } from "./link-cell";
@@ -64,6 +63,7 @@ const byName = (fields: Field[], names: string[]) => fields.find((f) => names.so
 
 export default function LinkCheckDialog({
   pageId,
+  titleText,
   view,
   query,
   searchIn,
@@ -75,6 +75,8 @@ export default function LinkCheckDialog({
   onClose,
 }: {
   pageId: string;
+  // A record's title as the view shows it.
+  titleText: (row: Row) => string;
   view: { id: string; name: string };
   query: string;
   searchIn: string;
@@ -112,7 +114,7 @@ export default function LinkCheckDialog({
     const take = (list: readonly Pick<Row, "id" | "cells">[]) => {
       for (const row of list) {
         const value = row.cells[url.id];
-        if (typeof value === "string" && value.trim()) links.push({ id: row.id, title: cellText(row.cells[fields[0].id]).trim(), value: value.trim() });
+        if (typeof value === "string" && value.trim()) links.push({ id: row.id, title: titleText(row as Row).trim(), value: value.trim() });
       }
     };
     if (rows) take(rows);

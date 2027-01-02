@@ -37,6 +37,7 @@ import {
   withMentionTitles,
 } from "@/lib/whiteboard-comments";
 import type { WhiteboardItem, WhiteboardMessage } from "@/lib/whiteboard-model";
+import { messageAuthor } from "@/lib/whiteboard-reader";
 import { useBackLayer } from "../use-back-layer";
 import { BoardSheet, useBoardSheet } from "./board-sheet";
 
@@ -291,7 +292,7 @@ export function BoardCommentPopover({
           return (
             <div key={m.id} className={`wb-comment-message${m.deleted ? " deleted" : ""}`}>
               <span>
-                <strong>{m.name}</strong>
+                <strong>{messageAuthor(t, m.name)}</strong>
                 <small>
                   {new Date(m.at).toLocaleString(LOCALE_TAG, clockOptions({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}
                   {m.edited && !m.deleted ? t(" · bearbeitet", " · edited") : ""}
@@ -500,6 +501,7 @@ function Preview({
   const root = useRef<HTMLButtonElement>(null);
   const messages = item.messages || [];
   const first = messages[0];
+  const author = messageAuthor(t, first?.name);
   const keys = useMemo(() => (first ? boardMentionKeys([boardMessageContent(first)]) : []), [first]);
   const known = useMentionTitles(pageId, keys, !guest);
   useLayoutEffect(() => {
@@ -526,7 +528,7 @@ function Preview({
       className="comment-preview wb-comment-preview"
       data-comment-color={boardCommentColor(item.commentColor)}
       tabIndex={-1}
-      aria-label={t(`Kommentar von ${first?.name || "?"} öffnen`, `Open comment by ${first?.name || "?"}`)}
+      aria-label={t(`Kommentar von ${author} öffnen`, `Open comment by ${author}`)}
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
       onPointerDown={(e) => e.stopPropagation()}
@@ -534,8 +536,8 @@ function Preview({
       onClick={onOpen}
     >
       <span className="comment-preview-author">
-        <Avatar name={first?.name || "?"} small />
-        <strong>{first?.name || t("Unbekannt", "Unknown")}</strong>
+        <Avatar name={author} small />
+        <strong>{author}</strong>
         {!!item.resolved && (
           <span className="comment-preview-resolved">
             <Check size={12} /> {t("Erledigt", "Resolved")}

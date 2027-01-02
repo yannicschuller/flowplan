@@ -1042,6 +1042,10 @@
 .wf-run-graph .wf-list-view {
   padding: 0;
 }
+/* On phones, below "Edit on a tablet or computer". */
+.wf-note + .wf-list-view {
+  margin-top: var(--space-3);
+}
 .wf-list-branch {
   display: flex;
   align-items: center;

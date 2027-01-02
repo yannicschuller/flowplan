@@ -75,6 +75,7 @@ import { SideTools, speak, stopSpeaking } from "./speak";
 import { speaksAuto, speechLang, speechText } from "@/lib/study-speech";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useDialogFocus } from "../dialog-focus";
+import { forCard, PRESSABLE, useCardPress } from "../layer-host";
 import { useRatingQueue } from "./rating-queue";
 
 // The scratchpad brings the ink engine: loaded when it is first opened.
@@ -277,10 +278,13 @@ export function FocusSession({
     // The scratchpad (#812): open until closed, blank with every card.
     [scratch, setScratch] = useState(false),
     [undoTurn, setUndoTurn] = useState(0);
-  const busy = useRef<false | "save" | "undo" | "close">(false),
-    // Undo asked for while a rating or an action is still being saved: done
-    // as soon as it is (`undoTurn`), not dropped.
+  const busy = useRef<false | "save" | "flag" | "undo" | "close">(false),
+    // Undo asked for while a rating, an action or another undo is still being
+    // saved: done as soon as it is (`undoTurn`), not dropped.
     undoSoon = useRef(false),
+    // So is a rating while the card's flag is being saved, which waits for
+    // the ratings before it: the card stays, and may be rated at once.
+    rateSoon = useRef<{ reviewId: string; rating: StudyRating } | null>(null),
     root = useRef<HTMLDivElement>(null),
     cardRef = useRef<HTMLDivElement>(null),
     backRef = useRef<HTMLDivElement>(null),
@@ -314,12 +318,6 @@ export function FocusSession({
     open.current = true;
     return () => void (open.current = false);
   }, []);
-  const close = useCallback(() => {
-    if (!ratings.waiting().length) return closeRef.current();
-    busy.current = "close";
-    setClosing(true);
-    void Promise.race([ratings.settled(), new Promise((done) => setTimeout(done, CLOSE_WAIT))]).then(() => open.current && closeRef.current());
-  }, [ratings]);
   // The deck's new state; its counts only when they know every rating.
   const adopt = useCallback(
     (answer: Ready) => {
@@ -511,10 +509,15 @@ export function FocusSession({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [deck?.params, deck?.zone, deck?.dayStart, shown?.reviewId, shown?.revealed],
   );
+  // `waited`: it was given while the card's flag was being saved.
   const rate = useCallback(
-    async (rating: StudyRating) => {
+    async (rating: StudyRating, waited = false) => {
       // A second press in the same moment is no answer to the next card.
-      if (!shown?.revealed || busy.current || !deck || shownNow.current?.reviewId !== shown.reviewId) return;
+      if (!shown?.revealed || !deck || shownNow.current?.reviewId !== shown.reviewId) return;
+      if (busy.current) {
+        if (busy.current === "flag") rateSoon.current = { reviewId: shown.reviewId, rating };
+        return;
+      }
       setNote("");
       const { card, reviewId } = shown;
       const state = timer.current;
@@ -524,7 +527,8 @@ export function FocusSession({
         putHistory((h) => [...h, { reviewId, card, rating, wasNew, durationMs }].slice(-UNDO_DEPTH));
         setRated((r) => [...r, { id: reviewId, key: keyOf(card), rating, wasNew }]);
         setPosition((p) => p + 1);
-        setError("");
+        // That the flag failed stays said.
+        if (!waited) setError("");
       };
       const send = (refusal: (e: Error & { status?: number }) => void) =>
         ratings.send(
@@ -588,6 +592,19 @@ export function FocusSession({
     },
     [shown, deck, outcomes, ratings, adopt, putHistory, forward, patiently, t],
   );
+  const close = useCallback(() => {
+    // A rating that waits for the flag goes into the line behind it.
+    const soon = rateSoon.current;
+    if (soon) {
+      rateSoon.current = null;
+      busy.current = false;
+      void rate(soon.rating, true);
+    }
+    if (!ratings.waiting().length) return closeRef.current();
+    busy.current = "close";
+    setClosing(true);
+    void Promise.race([ratings.settled(), new Promise((done) => setTimeout(done, CLOSE_WAIT))]).then(() => open.current && closeRef.current());
+  }, [ratings, rate]);
   // A card action (#811) on the card shown: logged for undo like a rating;
   // a card that leaves the session makes way for the next one.
   const actOnCard = useCallback(
@@ -598,10 +615,9 @@ export function FocusSession({
         setError(t("Kartenaktionen brauchen eine Verbindung.", "Card actions need a connection."));
         return;
       }
-      busy.current = "save";
+      busy.current = request.op === "flag" ? "flag" : "save";
       try {
-        await ratings.settled();
-        const answer = await actions.run(shown.card, request);
+        const answer = await ratings.inOrder(() => actions.run(shown.card, request));
         if (answer.deck) adopt(answer.deck);
         setError("");
         const flagName = (n: number) => t(FLAG_NAMES[n as 1].de, FLAG_NAMES[n as 1].en);
@@ -630,28 +646,36 @@ export function FocusSession({
         setError((e as Error).message);
       } finally {
         busy.current = false;
-        if (undoSoon.current) setUndoTurn((n) => n + 1);
+        if (undoSoon.current || rateSoon.current) setUndoTurn((n) => n + 1);
       }
     },
     [shown, forward, patiently, adopt, putHistory, ratings, t],
   );
   const undo = useCallback(async () => {
+    // A rating that still waits was last: it is not given. Unless this is the
+    // undo that waited before it.
+    if (rateSoon.current && (busy.current || !undoSoon.current)) {
+      rateSoon.current = null;
+      return;
+    }
     if (busy.current) {
-      if (busy.current === "save") undoSoon.current = true;
+      if (busy.current !== "close") undoSoon.current = true;
       return;
     }
     undoSoon.current = false;
     const wanted = historyNow.current.at(-1);
     if (!wanted) return;
-    busy.current = "undo";
+    // Taking a flag back leaves the card too: a rating waits for it.
+    busy.current = wanted.action?.op === "flag" ? "flag" : "undo";
     await ratings.settled();
     // As it is now: kept on the device meanwhile, or refused – then its card
     // is back already.
     const last = historyNow.current.find((done) => done.reviewId === wanted.reviewId);
-    if (!last) {
+    const ended = () => {
       busy.current = false;
-      return;
-    }
+      if (undoSoon.current || rateSoon.current) setUndoTurn((n) => n + 1);
+    };
+    if (!last) return ended();
     // The card again; the one shown waits behind it (unless it is that card
     // itself, back in the session – #814).
     const back = (card: StudyCard, said: string) => {
@@ -671,9 +695,10 @@ export function FocusSession({
           setAnnounce(undone);
         } else back(last.card, undone);
       } catch (e) {
+        undoSoon.current = false;
         setError((e as Error).message);
       } finally {
-        busy.current = false;
+        ended();
       }
       return;
     }
@@ -686,14 +711,21 @@ export function FocusSession({
       // Unrated.
       back(answer.card ?? last.card, t("Letzte Wertung rückgängig gemacht.", "Last rating undone."));
     } catch (e) {
+      undoSoon.current = false;
       setError((e as Error).message);
     } finally {
-      busy.current = false;
+      ended();
     }
   }, [phase, show, adopt, putHistory, ratings, t]);
   useEffect(() => {
     if (undoSoon.current && !busy.current) void undo();
   }, [undoTurn, undo]);
+  useEffect(() => {
+    const soon = rateSoon.current;
+    if (!soon || busy.current) return;
+    rateSoon.current = null;
+    if (soon.reviewId === shown?.reviewId) void rate(soon.rating, true);
+  }, [undoTurn, rate, shown?.reviewId]);
   // Keys win over the app's shortcuts while the session is open. Renewed with
   // the card shown, not a moment later: a quick Z takes back what is seen.
   const actions = backend.actions;
@@ -701,7 +733,7 @@ export function FocusSession({
     const key = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       // Dialogs and menus above the session and form fields keep their keys.
-      if (dialog || menuOpen) return;
+      if (dialog || menuOpen || forCard(root.current, e)) return;
       if (target?.closest?.("input, textarea, select, [contenteditable='true'], .find-bar")) return;
       if (e.key === "Escape") {
         e.preventDefault();
@@ -720,7 +752,7 @@ export function FocusSession({
         setScratch((open) => !open);
         return;
       }
-      if (phase === "wait" && (e.key === " " || e.key === "Enter") && !target?.closest?.("button, a")) {
+      if (phase === "wait" && (e.key === " " || e.key === "Enter") && !target?.closest?.(PRESSABLE)) {
         e.preventDefault();
         void load(true).catch((error) => setError((error as Error).message));
         return;
@@ -753,7 +785,7 @@ export function FocusSession({
       if (phase !== "card" || !shown) return;
       if (e.key === " " || e.key === "Enter") {
         // Buttons keep Enter and Space.
-        if (target?.closest?.("button, a")) return;
+        if (target?.closest?.(PRESSABLE)) return;
         e.preventDefault();
         e.stopPropagation();
         // A key held down is no answer to the cards after it.
@@ -807,6 +839,7 @@ export function FocusSession({
   // Swiping a revealed card (pointer events; the transform is set through
   // the element's style object, which the CSP allows).
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const cardOpen = useCardPress(root);
   // Gestures the zoom of an occlusion picture took (pinch, pan, double tap).
   const zoomGate = useRef({ claimed: false }).current;
   const directionOf = (dx: number, dy: number, el: HTMLElement): StudyRating | null => {
@@ -826,7 +859,7 @@ export function FocusSession({
       drag.current = null;
       return;
     }
-    if (e.button !== 0 || (e.target as HTMLElement).closest("a, button, input, video, audio, .study-choices")) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest(`${PRESSABLE}, input, video, audio, .study-choices`)) return;
     // The edges belong to the system and the app (back, sidebar).
     if (e.clientX < EDGE || e.clientX > innerWidth - EDGE || e.clientY < EDGE || e.clientY > innerHeight - EDGE) return;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -858,8 +891,9 @@ export function FocusSession({
       return;
     }
     if (!d.moved) {
-      // A choice card is answered by its options; a tap elsewhere reveals.
-      if (!shown?.revealed && !(shown?.card.choice && (e.target as HTMLElement).closest(".study-choices"))) reveal();
+      // A choice card is answered by its options; a tap elsewhere reveals,
+      // unless it closed a mentioned person's card.
+      if (!cardOpen.current && !shown?.revealed && !(shown?.card.choice && (e.target as HTMLElement).closest(".study-choices"))) reveal();
       return;
     }
     const rating = directionOf(e.clientX - d.x, e.clientY - d.y, el);
@@ -881,9 +915,11 @@ export function FocusSession({
       )
     : undefined;
   // "1 / 2": the card shown of the session's cards (ratings, as a card in
-  // its learning phase comes again); at the end all of them.
-  const step = phase === "card" ? position : reviewed;
-  const steps = phase === "card" ? Math.max(position, position - 1 + left) : reviewed + left;
+  // its learning phase comes again), also while its rating is on its way; at
+  // the end all of them.
+  const atCard = !!shown && rated.at(-1)?.id !== shown.reviewId;
+  const step = atCard ? position : reviewed;
+  const steps = atCard ? Math.max(position, position - 1 + left) : reviewed + left;
   // The summary: cards (each once), new ones, the share known and the
   // ratings by button.
   const cardsSeen = new Set(rated.map((r) => r.key)).size;
@@ -957,7 +993,7 @@ export function FocusSession({
           onClick={() => setScratch((open) => !open)}
           disabled={phase !== "card"}
           aria-pressed={scratch}
-          aria-keyshortcuts="S"
+          aria-keyshortcuts={keyHints.aria("S")}
           title={t("Notizzettel", "Scratchpad") + keyHints.suffix("S")}
           aria-label={t("Notizzettel", "Scratchpad")}
         >
@@ -1001,7 +1037,8 @@ export function FocusSession({
           {note}
         </p>
       )}
-      {phase === "loading" && <p className="study-focus-loading muted">{t("Karten werden geladen …", "Loading cards …")}</p>}
+      {/* After a card: its rating or action is on its way, too. */}
+      {phase === "loading" && <p className="study-focus-loading muted">{shown ? t("Einen Moment …", "One moment …") : t("Karten werden geladen …", "Loading cards …")}</p>}
       {phase === "card" && shown && deck && (
         <section className="study-focus-main">
           <div
@@ -1169,10 +1206,10 @@ export function FocusSession({
                         key={r}
                         className={`button study-rate rating-${r}${shown.suggested === r ? " suggested" : ""}`}
                         onClick={() => void rate(r)}
-                        aria-keyshortcuts={String(r)}
+                        aria-keyshortcuts={keyHints.aria(String(r))}
                       >
                         <span className="study-rate-label">
-                          <kbd aria-hidden>{r}</kbd> {labels[r]}
+                          {keyHints.keys(String(r)) && <kbd aria-hidden>{r}</kbd>} {labels[r]}
                           <span className="sr-only">
                             {interval && (practice ? `, ${interval.long}` : t(`, nächste Wiederholung ${interval.long}`, `, next review ${interval.long}`))}
                             {shown.suggested === r && t(" (Vorschlag)", " (suggested)")}

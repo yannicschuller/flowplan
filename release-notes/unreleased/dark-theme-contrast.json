@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Dunkles Design: Tabellen auf Whiteboards zeigen ihre Linien wieder, schwarze Stifte und Linienfarben sind in den Leisten zu sehen, und gewählte Umschalter heben sich ab. Der Zähler am Mail-Symbol verdeckt es nicht mehr, und Dialoge über dem Mail-Editor dunkeln ihn ab.",
+  "en": "Dark theme: tables on whiteboards show their lines again, black pens and line colours can be seen in the toolbars, and chosen switches stand out. The count on the mail symbol no longer covers it, and dialogs over the mail editor dim it.",
+  "fr": "Thème sombre : sur les tableaux blancs, les lignes des tableaux, les stylos et les traits noirs sont à nouveau bien visibles, et les options choisies ressortent. Le compteur ne cache plus l’icône de l’e-mail et les dialogues assombrissent l’éditeur de message derrière eux.",
+  "zh": "深色主题：白板上的表格重新显示网格线，工具栏中可以看到黑色的笔和线条颜色，已选中的切换项也更醒目。邮件图标上的计数不再遮挡图标，在邮件编辑器上方打开对话框时，编辑器会变暗。",
+  "issues": [
+    2081
+  ]
+}

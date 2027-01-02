@@ -61,7 +61,7 @@ async function answer(page: Page, empty = false) {
   await page.route("**/api/scheduling/meetings?*", (route) => route.fulfill({ json: { meetings } }));
 }
 
-async function openTab(page: Page, empty = false) {
+async function openTab(page: Page, empty = false, phone = false) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
@@ -72,6 +72,10 @@ async function openTab(page: Page, empty = false) {
   await page.goto("/#home");
   await page.evaluate(() => localStorage.removeItem("flowplan.sidebar-calendar-month"));
   const sidebar = page.locator("aside.sidebar");
+  if (phone) {
+    await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
+    await expect(page.locator(".nav-open .sidebar")).toBeVisible();
+  }
   await sidebar.getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Kalender/ }).click();
   return sidebar.locator("#sidebar-panel-calendar");
 }
@@ -205,4 +209,51 @@ test("week numbers: switched on in the settings, in the strip and the month (#19
   await month.locator('[data-date="2031-03-10"]').focus();
   await page.keyboard.press("ArrowLeft");
   await expect(month.locator('[data-date="2031-03-09"]')).toBeFocused();
+});
+
+// #2081: how far up and down from its middle a day is hit, in px.
+const heights = (buttons: Element[]) =>
+  buttons.map((el) => {
+    el.scrollIntoView({ block: "center" });
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2,
+      y = r.top + r.height / 2;
+    const hits = (at: number) => el.contains(document.elementFromPoint(x, at));
+    let up = 0,
+      down = 0;
+    while (up < 40 && hits(y - up - 1)) up++;
+    while (down < 40 && hits(y + down + 1)) down++;
+    return up + down + 1;
+  });
+// Slid in and opened; a running meeting's dot goes on.
+const settled = (page: Page) =>
+  page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
+// A day's dot and the circle around its number: how much of the dot lies
+// outside the circle, in px, and whether both have one colour.
+const dotOf = (day: Element) => {
+  const circle = [...day.querySelectorAll(".sidebar-month-day > span")].find((el) => getComputedStyle(el).borderRadius === "50%")!;
+  const dot = getComputedStyle(day, "::after"),
+    box = day.getBoundingClientRect(),
+    bottom = box.bottom - parseFloat(dot.bottom) - parseFloat(getComputedStyle(day).borderBottomWidth);
+  return { clear: bottom - parseFloat(dot.height) - circle.getBoundingClientRect().bottom, same: dot.backgroundColor === getComputedStyle(circle).backgroundColor };
+};
+test("a finger hits 44 px of a day in the strip and the month, a mouse at least 24 px", async ({ page }, info) => {
+  const phone = info.project.name === "mobile";
+  const panel = await openTab(page, false, phone);
+  const least = phone ? 43 : 23;
+  const week = panel.getByRole("group", { name: "Woche" }).getByRole("button");
+  await expect(week).toHaveCount(7);
+  // The dots of the days with entries are drawn.
+  await expect(panel.locator(".sidebar-week-day.marked").first()).toBeVisible();
+  await settled(page);
+  expect(Math.min(...(await week.evaluateAll(heights)))).toBeGreaterThanOrEqual(least);
+  // Today's dot is seen: below the filled circle, not in its colour inside it.
+  expect((await panel.locator(".sidebar-week-day.today.marked").evaluate(dotOf)).clear).toBeGreaterThanOrEqual(0);
+  await panel.getByRole("button", { name: /März 2031/ }).click();
+  const month = panel.getByRole("table").getByRole("button");
+  await expect(month).toHaveCount(31);
+  await settled(page);
+  expect(Math.min(...(await month.evaluateAll(heights)))).toBeGreaterThanOrEqual(least);
+  const today = await panel.locator(".sidebar-month-grid td.today.marked").evaluate(dotOf);
+  expect(today.clear >= 0 || !today.same).toBe(true);
 });

@@ -109,7 +109,10 @@ SQLite. `pg` is a plain dependency (added by the spike, no ORM); it is in
   transactions should await database calls only, which resolve in
   microtasks. A statement outside a transaction runs at once (not after an
   await), so on SQLite a chain of `await one(…)` without other I/O still
-  runs within one turn of the event loop, as the synchronous code did.
+  runs within one turn of the event loop, as the synchronous code did. The
+  one exception on purpose: the copy of a publication waits 5 ms before its
+  commit, to hear of a cancelled request (`unlessLeft` in
+  `lib/publication-copy.ts`).
 - **Opening.** The first call waits for the opening steps
   (`dbContext.hooks.open`): on Postgres a staged restore and the object
   storage queue (what opening the SQLite file does), on both the data steps

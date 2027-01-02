@@ -91,7 +91,13 @@ async function setUpMail(page: Page, host: string, caPem: string) {
     await expect(page.getByRole("heading", { name: "Mail einrichten" })).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 40_000 });
   await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
-  await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
+  // A different one: the field is marked and has the focus (#2081).
+  const repeat = page.getByLabel("Passphrase wiederholen");
+  await repeat.fill(`${PASSPHRASE}?`);
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await expect(repeat).toBeFocused();
+  await expect(repeat).toHaveAccessibleDescription("Die Passphrasen stimmen nicht überein.");
+  await repeat.fill(PASSPHRASE);
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByTestId("mail-recovery-key")).toHaveText(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/, { timeout: 20_000 });
   const finish = page.getByRole("button", { name: "Einrichtung abschließen" });
@@ -137,6 +143,8 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await expect(page.frameLocator("iframe.mail-frame").getByRole("heading", { name: "Mail ist da" })).toBeVisible();
     expect(await frame.getAttribute("srcdoc")).not.toContain("<script");
     expect(await frame.getAttribute("srcdoc")).toContain("default-src 'none'; img-src data: blob:;");
+    // The newsletter's line comes a moment later and moves the buttons down.
+    await expect(page.getByText("Newsletter „Flowplan News“")).toBeVisible();
     await expect(page.getByText("Externe Bilder wurden blockiert")).toBeVisible();
     await page.getByRole("button", { name: "Einmal laden" }).click();
     await expect(page.getByText("Externe Bilder wurden blockiert")).toBeHidden();
@@ -149,6 +157,14 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
     // Plain text with its links; R once the mail is loaded.
     await expect(page.locator(".mail-text")).toContainText("Notizen der letzten Retro");
+    // The actions are one Tab stop, the arrow keys move between them.
+    const actions = page.getByRole("toolbar", { name: "Aktionen für diese Mail" });
+    await expect(actions.locator("button[tabindex='0']")).toHaveCount(1);
+    await actions.getByRole("button", { name: /^Antworten/ }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(actions.getByRole("button", { name: /^Allen antworten/ })).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(actions.getByRole("button", { name: "Weitere Aktionen" })).toBeFocused();
     await page.locator("#mail-reader-subject").focus();
     await page.keyboard.press("r");
     const compose = page.getByTestId("mail-compose");
@@ -185,8 +201,9 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
       await single.click();
       await expect(single).toHaveAttribute("aria-checked", String(on));
       const keys = shortcuts.getByRole("region", { name: "Mail", exact: true });
-      await expect(keys).toContainText("Mails auswählen / einen Bereich auswählen");
+      // X chooses only while single keys are on.
       await expect(keys).toContainText("Offenen Entwurf bearbeiten");
+      await expect(keys.getByText("Mails auswählen / einen Bereich auswählen")).toHaveCount(on ? 1 : 0);
       await page.keyboard.press("Escape");
       await expect(shortcuts).toBeHidden();
       if (on) break;
@@ -232,6 +249,9 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await page.getByLabel("Mail-Passphrase").fill("falsche Passphrase");
     await page.getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(page.getByText("Passphrase oder Schlüssel stimmt nicht.")).toBeVisible({ timeout: 20_000 });
+    // Marked, described by the message, and the caret is back in it.
+    await expect(page.getByLabel("Mail-Passphrase")).toBeFocused();
+    await expect(page.getByLabel("Mail-Passphrase")).toHaveAccessibleDescription("Passphrase oder Schlüssel stimmt nicht.");
     await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(list.locator(".mail-row", { hasText: "Kurze Frage" })).toBeVisible({ timeout: 30_000 });
@@ -909,6 +929,23 @@ test("mail: what could not be stored or sent is offered again; an open mail is n
     refuse();
     await expect.poll(() => stored("Noch ein Text"), { timeout: 20_000 }).toBe(true);
 
+    // Sending taken back while a copy of it still goes up: the next one replaces that.
+    let arrive = () => {};
+    const sending = appends();
+    fake.hold = (command) => (/^APPEND /.test(command) ? new Promise<void>((done) => (arrive = done)) : undefined);
+    await write("Halber Text");
+    await expect.poll(appends, { timeout: 20_000 }).toBeGreaterThan(sending);
+    await text.press("Control+Enter");
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    await expect(text).toHaveValue("Halber Text");
+    await text.fill("Halber Text und der Rest");
+    fake.hold = null;
+    arrive();
+    await text.press("Escape");
+    await expect.poll(() => stored("Halber Text und der Rest"), { timeout: 20_000 }).toBe(true);
+    const halves = () => fake.mailboxes.get("Drafts")!.messages.filter((m) => !m.flags.includes("\\Deleted") && m.raw.toString().includes("Halber Text"));
+    await expect.poll(() => halves().length, { timeout: 20_000 }).toBe(1);
+
     // Sending taken back while the next mail is open: that one is stored first.
     await write("Zweiter Text");
     await text.press("Control+Enter");
@@ -1156,6 +1193,11 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
     await expect(bar).toContainText("2 ausgewählt");
     expect(page.context().pages()).toHaveLength(1);
+    // The bar is one Tab stop, the arrow keys move between its buttons.
+    await expect(bar.locator("button[tabindex='0']")).toHaveCount(1);
+    await bar.getByRole("button", { name: "Auswahl aufheben" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(bar.getByRole("button", { name: "In den Papierkorb" })).toBeFocused();
     // Typing in the search does not delete, Escape clears the choice.
     await page.getByRole("searchbox").focus();
     await page.keyboard.press("Delete");
@@ -1309,6 +1351,10 @@ test("mail on a phone: a long press selects, taps add, the bar moves and deletes
     const rows = page.locator(".mail-list .mail-row");
     const links = rows.locator("> a");
     await expect(rows).toHaveCount(3, { timeout: 60_000 });
+    // The folder's name in full, the tools beside or below it (#2081).
+    const folder = page.getByRole("heading", { name: "Posteingang" });
+    expect(await folder.evaluate((h) => h.scrollWidth - h.clientWidth)).toBeLessThanOrEqual(0);
+    await expect(page.locator(".mail-list-head").getByRole("button", { name: "Verfassen" })).toBeInViewport({ ratio: 1 });
     const bar = page.getByRole("toolbar", { name: "Ausgewählte Mails" });
     const count = (path: string) => fake.mailboxes.get(path)!.messages.length;
     const cdp = await page.context().newCDPSession(page);
@@ -1350,6 +1396,10 @@ test("mail on a phone: a long press selects, taps add, the bar moves and deletes
       expect(b.right).toBeLessThanOrEqual(320);
       expect(b.bottom).toBeLessThanOrEqual(tabs.y + 1);
     }
+    // With a hardware keyboard: the arrow keys move between the buttons.
+    await bar.getByRole("button", { name: "Auswahl aufheben" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(bar.getByRole("button", { name: "Verschieben" })).toBeFocused();
 
     // One row: "Mehr" has its whole menu. Back closes the sheet, then the
     // selection, and the list is still there.

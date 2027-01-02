@@ -9,10 +9,11 @@
 // Where boxes differ, a control shows "—" (mixed) and applies to all of
 // them. Every control is one undo step; a slider or number run is one too
 // (the `merge` key of `onChange`).
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, Minus, Plus, TextAlignCenter, TextAlignLeft, TextAlignRight, TextB, TextItalic, TextUnderline } from "@phosphor-icons/react";
 import { focusKeys, tabStop } from "../choice-keys";
 import { useLocale, useT } from "../i18n";
+import { useToolbarKeys } from "../toolbar-keys";
 import { INK_FONTS, INK_FONT_NAMES, inkFontFamily, type InkFont } from "@/lib/ink/fonts";
 import { colorName } from "@/lib/color-names";
 import { PEN_COLORS, TEXT_SIZES, WIDTH_RANGES, clampWidth } from "@/lib/ink/presets";
@@ -352,6 +353,8 @@ export function FloatingTextBar({
   barRef: React.RefObject<HTMLDivElement | null>;
   children: React.ReactNode;
 }) {
+  const toolbarKeys = useToolbarKeys();
+  useEffect(() => toolbarKeys(barRef.current), [toolbarKeys, barRef]);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const frame = useRef(0);
   // Its menus (size, face, …) open where they leave the text in view.

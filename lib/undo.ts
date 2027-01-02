@@ -7,7 +7,7 @@
 // that moment (after the reload that followed the change): records carry
 // their new version then. A change someone else made to the same values in
 // between makes the server refuse the undo instead of overwriting it.
-import { cellText } from "./cell-text";
+import { namedTitle, type CellLabelContext } from "./cell-label";
 import { emptyLike, isEmptyValue } from "./empty-value";
 import { LOCALE_TAG, tr } from "./locale-tag";
 import { subtree, type Command, type PageLike } from "./optimistic-commands";
@@ -65,10 +65,9 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
   const pageId = str(b.pageId);
   const pages = before.boot.pages;
   const data = before.data && before.data.page.id === pageId ? before.data : null;
-  const rowTitle = (rowId: string) => {
-    const field = data?.database?.fields[0]?.id || "title";
-    return cellText(data?.rows?.find((r) => r.id === rowId)?.cells[field]).trim();
-  };
+  // People and linked records by name, not the ids a title stores.
+  const names: CellLabelContext = { members: before.boot.members, related: data?.related, schemas: data?.relatedSchemas, t: tr };
+  const rowTitle = (rowId: string) => namedTitle(data?.rows?.find((r) => r.id === rowId)?.cells ?? {}, data?.database?.fields, names).trim();
   switch (b.action) {
     case "page.delete": {
       if (!pageId) return null;
@@ -353,7 +352,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
       };
     }
     case "row.schedule":
-      if ((b.change as { operation?: unknown } | undefined)?.operation === "clear") return unschedulePlan(b, data);
+      if ((b.change as { operation?: unknown } | undefined)?.operation === "clear") return unschedulePlan(b, data, names);
     // falls through
     case "timeline.cascade": {
       // Records moved along in a timeline (#395): one undo puts every
@@ -429,7 +428,7 @@ function versionAfter(now: UndoState, pageId: string, rowId: string, after: numb
 
 // A record unscheduled in a timeline or calendar (#970): its start and end
 // back exactly as they were – times and an empty end included.
-function unschedulePlan(b: Command, data: PageLike | null): UndoPlan | null {
+function unschedulePlan(b: Command, data: PageLike | null, names: CellLabelContext): UndoPlan | null {
   const pageId = str(b.pageId),
     viewId = str(b.viewId),
     rowId = str(b.rowId);
@@ -445,7 +444,7 @@ function unschedulePlan(b: Command, data: PageLike | null): UndoPlan | null {
   const was = { start: value(start.id), end: end ? value(end.id) : null };
   // Nothing was scheduled: nothing to take back.
   if (!was.start && !was.end) return null;
-  const name = cellText(row.cells[data.database.fields[0]?.id || "title"]).trim() || tr("Ohne Titel", "Untitled");
+  const name = namedTitle(row.cells, data.database.fields, names).trim() || tr("Ohne Titel", "Untitled");
   const cleared = { [start.id]: "", ...(end ? { [end.id]: "" } : {}) };
   return {
     message: tr(`Termin von „${name}“ entfernt`, `“${name}” unscheduled`),

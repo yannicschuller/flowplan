@@ -7,14 +7,16 @@ import { useT } from "./i18n";
 import { useSheetDrag } from "./sheet-drag";
 import { SheetHeader } from "./ui-kit/panels";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
-import { menuSheetTitle } from "@/lib/menu-sheet";
+import { menuSheetTitle, wholeMenu } from "@/lib/menu-sheet";
 
 // Closes the open menu the way Escape does: Radix listens on the document
 // and only its topmost layer (this menu) takes it; the focus returns to the
 // menu's button.
 function dismissMenu(menu: Element | null) {
   if (!menu?.isConnected) return;
-  menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+  const event = new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true });
+  wholeMenu.add(event);
+  menu.dispatchEvent(event);
 }
 
 // The words of a button without a label of its own, apart from each other

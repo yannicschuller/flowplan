@@ -3,6 +3,7 @@
 // exactly their rights: reads go through requirePage, the journal lock and
 // record access; writes go through command() like an edit in the browser
 // (versions, notifications, webhooks). Read tokens only get read tools.
+import { recordTitle } from "./record-title";
 import { rowActivity } from "./row-activity";
 import { workspaceNavigation } from "./workspace-navigation-server";
 import { isMultiPerson } from "./person-values";
@@ -464,10 +465,10 @@ export async function queryDatabase(
     views: schema.views.map((v) => viewInfo(v, schema.fields)),
     total: found.total,
     offset,
-    records: found.rows.map((r) => ({
+    records: await mapAsync(found.rows, async (r) => ({
       id: r.id,
       version: r.version,
-      title: cellText(r.cells[schema.fields[0]?.id]) || "",
+      title: await recordTitle(schema.fields, r.cells, undefined, { reader: user }),
       properties: recordProperties(r.cells, schema.fields, people),
       updatedAt: r.updated_at,
     })),
@@ -490,7 +491,7 @@ async function getRecord(user: Identity, args: { databaseId: string; recordId: s
     id: row.id,
     databaseId: page.id,
     version: row.version,
-    title: cellText(cells[schema.fields[0]?.id]) || "",
+    title: await recordTitle(schema.fields, cells, undefined, { reader: user }),
     fields: schema.fields.map(fieldInfo),
     properties: recordProperties(cells, schema.fields, people),
     document: html ? await directiveMarkdown(user, html, plainLinks) : "",

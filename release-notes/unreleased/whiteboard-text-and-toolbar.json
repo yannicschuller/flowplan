@@ -1,0 +1,11 @@
+{
+  "section": "fixes",
+  "de": "Whiteboards: Das Menü für Textformate zeigt, welche Größe der Text hat. Bisher sah „Klein“ beim Öffnen wie gewählt aus. In kleinen Fenstern verdeckt die Werkzeugleiste ein ausgewähltes Element am Rand nicht mehr, solange daneben Platz ist.",
+  "en": "Whiteboards: the text format menu shows which size the text has. Before, “Small” looked chosen whenever it opened. In small windows, the toolbar no longer covers a selected element near the edge as long as there is room next to it.",
+  "fr": "Tableaux blancs : le menu de mise en forme indique la taille du texte. Auparavant, « Petite » semblait choisi à l’ouverture. Dans les petites fenêtres, la barre d’outils ne recouvre plus un élément sélectionné près du bord tant qu’il y a de la place à côté.",
+  "zh": "白板：文字格式菜单会显示文字的当前大小。此前打开菜单时，“小”看起来像是已选中。在小窗口中，只要旁边有空间，工具栏就不再遮挡边缘处的选中元素。",
+  "issues": [
+    1958,
+    2081
+  ]
+}

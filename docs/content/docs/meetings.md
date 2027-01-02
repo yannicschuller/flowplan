@@ -57,7 +57,7 @@ Die Apps für iPhone, iPad und Android nehmen nur das Mikrofon auf.
 
 **In einer Datenbank**: Liegt der Block im Dokument eines Eintrags (z. B. einer Datenbank „Besprechungen“), füllt Flowplan nach der Verarbeitung vorhandene Eigenschaften: Datum, Teilnehmende (Person), Dauer (Zahl, in Minuten) und Status (eine Auswahl wie „Erledigt“).
 
-**Aus dem Journal**: Die Besprechungsnotiz zu einem Termin eines Journaltags enthält am Ende einen Besprechungsblock mit Titel, Datum und Teilnehmenden des Termins.
+**Aus dem Journal**: Die Besprechungsnotiz zu einem Termin eines Journaltags enthält am Ende einen Besprechungsblock mit Titel, Datum und Teilnehmenden des Termins. Ist der Termin ein Eintrag, der nach einem verknüpften Eintrag heißt, steht dessen Name nur da, wenn alle mit dem Journal ihn lesen dürfen; sonst heißt die Notiz „Besprechung“. {since=0.18.0}
 
 **Einstellungen → Arbeitsbereich → Besprechungen** (Eigentümer):
 

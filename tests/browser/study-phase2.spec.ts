@@ -117,6 +117,34 @@ test("a card import that fails half way goes on with the rest, no card twice", a
   expect(csv.match(/Wort \d+/g)?.length).toBe(1003);
 });
 
+test("a card import waits while the server is away, can be cancelled and goes on by itself", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const { boot, command } = await signedIn(page);
+  const pageId = await deck(command, boot, page, `Ohne Netz ${info.project.name} ${Date.now()}`);
+  await page.goto(`/#page=${pageId}`);
+  let away = true;
+  await page.route("**/api/command", async (route) => {
+    if (away && route.request().postData()?.includes('"rows.import"')) await route.abort("connectionreset");
+    else await route.continue();
+  });
+  const wizard = page.getByRole("dialog", { name: "Karten importieren" });
+  const start = async () => {
+    await page.getByRole("button", { name: "Karten importieren" }).first().click();
+    await wizard.getByLabel("Text", { exact: true }).fill("hola\thallo\nperro\tHund");
+    await wizard.getByRole("button", { name: "2 Karten importieren" }).click();
+    await expect(wizard.getByText("Keine Verbindung zum Server.")).toBeVisible({ timeout: 20_000 });
+  };
+  await start();
+  await wizard.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(wizard).toBeHidden({ timeout: 10_000 });
+  await start();
+  away = false;
+  await expect(wizard).toBeHidden({ timeout: 30_000 });
+  await expect(page.locator(".study-notice")).toHaveText("2 Einträge importiert.");
+  const csv = await (await page.request.get(`/api/pages/${pageId}/study/export?zone=UTC`)).text();
+  expect(csv.match(/hola|perro/g)?.length).toBe(2);
+});
+
 test("cloze, typed and multiple choice cards in the focus mode", async ({ page }, info) => {
   test.setTimeout(150_000);
   const errors: string[] = [];

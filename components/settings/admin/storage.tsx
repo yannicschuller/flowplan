@@ -15,7 +15,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ConfirmButton } from "../../confirm-button";
 import { FileButton } from "../../file-button";
 import { useT } from "../../i18n";
-import { api } from "../../ui";
+import { api, ApiError } from "../../ui";
 import { DangerZone, SaveState, SettingGroup, SettingRow, StatusBadge, confirmOf, useSaveButton } from "../../settings-ui";
 import { StorageCounts, StorageUsage, bytes, useStorageOverview } from "../../admin-storage";
 import { useAdminData, type AdminData } from "../admin-context";
@@ -147,6 +147,8 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
   const t = useT();
   const [status, run] = useSaveButton();
   const [note, setNote] = useState("");
+  // Refused because one runs already: said as long as that one does.
+  const [taken, setTaken] = useState(false);
   const backup = data.backup;
   const s3 = storage.data?.objectStorage;
   const enc = data.encryption;
@@ -164,9 +166,13 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
           onClick={() =>
             void run(async () => {
               setNote("");
+              setTaken(false);
               try {
                 await backupNow(t);
                 setNote(t("Sicherung erstellt.", "Backup created."));
+              } catch (e) {
+                setTaken(e instanceof ApiError && e.status === 409);
+                throw e;
               } finally {
                 // A failed run changes the state above as well.
                 await onChange();
@@ -181,7 +187,7 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
       {(status.state === "saving" || backup.run) && (
         <BackupRunning found={backup.run ?? null} bucket={backup.target === "s3"} onEnd={status.state === "saving" ? undefined : () => void onChange()} />
       )}
-      {(note || status.state === "error") && (
+      {(note || (status.state === "error" && (!taken || backup.run))) && (
         <p className="setting-row admin-note" role="status">
           {note} <SaveState status={status} errorOnly />
         </p>

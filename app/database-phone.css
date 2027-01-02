@@ -339,11 +339,6 @@
   justify-content: flex-start;
   gap: 10px;
   padding: 12px 4px 12px 14px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  font: inherit;
 }
 .phone-card-body {
   flex: 1;
@@ -361,6 +356,9 @@
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+.phone-card-title > .card-opener {
+  width: auto;
 }
 .phone-card-chips {
   display: flex;
@@ -1089,6 +1087,27 @@ html.keyboard-docked .record-dialog-phone > .modal-heading {
   justify-content: flex-start;
   color: var(--blue);
 }
+/* A section's heading and its note, and below the rows "+ Eigenschaft" and
+   "+ Abschnitt" or the field for a name: in from the group's edge as its
+   rows. */
+.record-dialog-phone .record-section-heading {
+  padding-left: 14px;
+}
+.record-dialog-phone .record-section-heading > .record-section-input {
+  margin-right: 14px;
+}
+.record-dialog-phone .record-section-empty {
+  margin-inline: 14px;
+}
+.record-dialog-phone .record-section-add {
+  padding: 0 14px;
+}
+.record-dialog-phone .record-layout-add {
+  margin: 0;
+}
+.record-dialog-phone .record-layout-add > .text-button {
+  min-height: 48px;
+}
 /* "Verwandte Seiten", "Verknüpft von": quiet disclosures below. */
 .record-dialog-phone .row-properties > :is(section, div):not(.record-properties) {
   margin-top: 16px;
@@ -1100,6 +1119,7 @@ html.keyboard-docked .record-dialog-phone > .modal-heading {
   margin-left: 0;
   min-height: 48px;
   padding: 0 14px;
+  justify-content: flex-start;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);

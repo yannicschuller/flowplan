@@ -34,6 +34,7 @@ import { IMPORT_BATCH_ROWS, type ImportProgress } from "@/lib/import-batches";
 import {
   applyMapping,
   chooseTarget,
+  importIdentity,
   importTargets,
   mappingNeeded,
   NEW_FIELD_TYPES,
@@ -47,12 +48,14 @@ import {
 import { fileKeys, importPreview, isKeyField, type FileKeys, type MatchAnswer, type RelationMatchAnswer } from "@/lib/import-keys";
 import { unreadValues, type UnreadValues } from "@/lib/import-unread";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { importBegun, rowsImport } from "@/lib/unfinished-imports";
 import type { Field } from "@/lib/types";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { skippedReasons, summaryLine } from "./import-summary";
 import { confirmDanger } from "./confirm-dialog";
+import { importAgain } from "./import-again";
 import { Modal } from "./ui";
 
 // `match`: update records by a key column (#1175) instead of only adding.
@@ -111,7 +114,8 @@ export default function ImportMapping({
   // Whether new properties may be made (the person may change them).
   canCreate: boolean;
   // `progress` reports each batch; `signal` asks to stop before the next.
-  onImport: (mapped: MappedImport, progress: (p: ImportProgress) => void, signal: AbortSignal, askUnread: AskUnread) => Promise<void>;
+  // `identity`: the same for the same import started once more.
+  onImport: (mapped: MappedImport, progress: (p: ImportProgress) => void, signal: AbortSignal, askUnread: AskUnread, identity: string) => Promise<void>;
   onClose: () => void;
   onError: (message: string) => void;
   // Set when the database has records and the person may change them: the
@@ -210,6 +214,13 @@ export default function ImportMapping({
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [stopping, setStopping] = useState(false);
   const stop = useRef<AbortController | null>(null);
+  // Closed while it imports: what is under way ends, nothing more is sent.
+  const left = useRef(false);
+  const leave = () => {
+    left.current = true;
+    stop.current?.abort();
+    onClose();
+  };
   // Values that cannot be read, while the person is asked about them.
   const [question, setQuestion] = useState<(UnreadValues & { answer: (skip: true | null) => void }) | null>(null);
   const askUnread: AskUnread = async (all, records, row) => {
@@ -223,12 +234,24 @@ export default function ImportMapping({
     const controller = new AbortController();
     stop.current = controller;
     const large = mapped.rows.length > IMPORT_BATCH_ROWS;
-    if (large) setProgress({ done: 0, total: mapped.rows.length });
+    const begin = () => setProgress(large ? { done: 0, total: mapped.rows.length } : null);
+    begin();
     try {
-      await onImport(mapped, large ? setProgress : () => {}, controller.signal, askUnread);
-      onClose();
+      const identity = await importIdentity(mappings, named, fields, [mapped.match, mapped.relationMatch], ticketOptions());
+      const scope = rowsImport(pageId, identity);
+      if (!controller.signal.aborted && importBegun(scope)) {
+        // It does not run while the person is asked.
+        setProgress(null);
+        if (!(await importAgain(scope))) return needed ? setBusy(false) : onClose();
+        begin();
+      }
+      // A small file shows how far it is only while it waits for the server.
+      await onImport(mapped, (p) => setProgress((shown) => (large || p.waiting || shown ? p : null)), controller.signal, askUnread, identity);
+      if (!left.current) onClose();
     } catch (e) {
       onError((e as Error).message);
+      // Without the step nothing stays open, and the file can be chosen again.
+      if (!needed) return onClose();
       setBusy(false);
       setProgress(null);
       setStopping(false);
@@ -261,14 +284,18 @@ export default function ImportMapping({
         <div className="import-progress">
           <progress max={progress.total || 1} value={progress.done} aria-label={t("Fortschritt des Imports", "Import progress")} />
           <p role="status">
-            {t(`${count(progress.done)} von ${count(progress.total)} Einträgen`, `${count(progress.done)} of ${count(progress.total)} records`)}
+            {progress.waiting
+              ? t("Keine Verbindung zum Server. Der Import versucht es weiter.", "No connection to the server. The import keeps trying.")
+              : t(`${count(progress.done)} von ${count(progress.total)} Einträgen`, `${count(progress.done)} of ${count(progress.total)} records`)}
           </p>
-          <p className="muted small">
-            {t(
-              "Der Import geht in Schritten zu je 5.000 Einträgen. „Rückgängig“ gibt es dafür nicht: Den Stand vor dem Import findest du im Versionsverlauf der Datenbank.",
-              "The import goes in steps of 5,000 records. It cannot be undone with “Undo”: the state before the import is in the database's version history.",
-            )}
-          </p>
+          {progress.total > IMPORT_BATCH_ROWS && (
+            <p className="muted small">
+              {t(
+                "Der Import geht in Schritten zu je 5.000 Einträgen. „Rückgängig“ gibt es dafür nicht: Den Stand vor dem Import findest du im Versionsverlauf der Datenbank.",
+                "The import goes in steps of 5,000 records. It cannot be undone with “Undo”: the state before the import is in the database's version history.",
+              )}
+            </p>
+          )}
           <div className="modal-actions">
             <button type="button" className="button" onClick={cancel} disabled={stopping}>
               {stopping ? t("Wird abgebrochen …", "Cancelling …") : t("Abbrechen", "Cancel")}
@@ -292,7 +319,7 @@ export default function ImportMapping({
   const contentMapping = mappings.find((m) => m.target.kind === "content");
   const records = data.rows.length;
   return (
-    <Modal sheet open onClose={onClose} title={t("Spalten zuordnen", "Match the columns")}>
+    <Modal sheet open onClose={leave} title={t("Spalten zuordnen", "Match the columns")}>
       <form
         className="import-mapping"
         onSubmit={(e) => {
@@ -492,7 +519,7 @@ export default function ImportMapping({
           {added > 0 && (added === 1 ? t(" · 1 neue Eigenschaft", " · 1 new property") : t(` · ${added} neue Eigenschaften`, ` · ${added} new properties`))}
         </p>
         <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className="button" onClick={leave}>
             {t("Abbrechen", "Cancel")}
           </button>
           <button className="button primary" disabled={busy || !used || (mode === "update" && (!key || !!ticketMapping))}>

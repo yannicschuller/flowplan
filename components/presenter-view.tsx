@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Timer } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { ReadOnlyDocument } from "./read-only-document";
+import { scrollsTable } from "@/lib/wide-tables";
 import { FittedSlide, presenterChannel, type Deck, type PresenterMessage } from "./presentation";
 
 export function PresenterView({ deckId }: { deckId: string }) {
@@ -71,7 +72,7 @@ export function PresenterView({ deckId }: { deckId: string }) {
         Home: 0,
         End: countRef.current - 1,
       };
-      if (!(e.key in step) || (e.key === " " && (e.target as HTMLElement | null)?.closest?.("button"))) return;
+      if (!(e.key in step) || scrollsTable(e) || (e.key === " " && (e.target as HTMLElement | null)?.closest?.("button"))) return;
       e.preventDefault();
       goRef.current(step[e.key]);
     };
@@ -104,11 +105,12 @@ export function PresenterView({ deckId }: { deckId: string }) {
           {t(`Folie ${index + 1} von ${deck.slides.length}`, `Slide ${index + 1} of ${deck.slides.length}`)}
         </span>
         <span className="presenter-nav">
-          <button type="button" className="button compact" onClick={() => go(index - 1)} disabled={index === 0}>
+          {/* Not disabled at the ends: the focus would be lost, and the next Space turn the slide. */}
+          <button type="button" className="button compact" onClick={() => go(index - 1)} aria-disabled={index === 0 || undefined}>
             <ArrowLeft size={16} />
             {t("Zurück", "Back")}
           </button>
-          <button type="button" className="button primary compact" onClick={() => go(index + 1)} disabled={index >= deck.slides.length - 1}>
+          <button type="button" className="button primary compact" onClick={() => go(index + 1)} aria-disabled={index >= deck.slides.length - 1 || undefined}>
             {t("Weiter", "Next")}
             <ArrowRight size={16} />
           </button>

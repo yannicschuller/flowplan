@@ -67,6 +67,8 @@ test("contacts: matched by any e-mail property, case-insensitive; unknown people
   const textOnly = [fields[0], fields[3]];
   assert.deepEqual(addressFields(textOnly).map((f) => f.id), ["note"]);
   assert.equal(matchPeople(textOnly, rows, people)[1].contact?.id, "r4");
+  // A person or a linked record as the title holds an ID: the address instead.
+  assert.equal(matchPeople([{ ...fields[0], type: "person" }, ...fields.slice(1)], rows, people)[0].contact?.title, "lena@partner.test");
 });
 
 test("contacts: the relation to link, a new contact's cells and a new relation property", () => {

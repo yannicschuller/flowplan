@@ -367,11 +367,14 @@
   min-height: 0;
   border-right: 1px solid var(--border);
 }
+/* Where the name of the folder and the tools do not fit side by side, the
+   tools go below it. */
 .mail-list-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 0 var(--space-1);
   padding: var(--space-3) var(--space-3) var(--space-2);
 }
 .mail-list-title {
@@ -386,12 +389,18 @@
 }
 .mail-list-title .muted {
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 .mail-list-tools {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   flex: none;
+  margin-inline-start: auto;
+}
+/* The focus ring around the gear beside it (5 px) stays clear of it. */
+.mail-list-tools > .ui-button-primary {
+  margin-inline-start: var(--space-1);
 }
 .mail-search {
   display: flex;
@@ -901,7 +910,8 @@
   position: fixed;
   right: var(--space-4);
   bottom: var(--space-4);
-  z-index: var(--z-modal);
+  /* Over the page, under the dialogs and sheets it opens. */
+  z-index: calc(var(--z-modal-overlay) - 1);
   display: flex;
   flex-direction: column;
   width: min(600px, calc(100vw - 2 * var(--space-4)));
@@ -1398,6 +1408,16 @@ html.keyboard-docked .mail-compose-foot {
   .mail-list-tools .ui-icon-button {
     min-width: var(--control-touch);
     min-height: var(--control-touch);
+  }
+  /* The 44 px targets bring their own air. */
+  .mail-list-head {
+    column-gap: 0;
+  }
+  .mail-list-tools {
+    gap: 0;
+  }
+  .mail-list-tools > .ui-button-primary {
+    margin-inline-start: var(--space-2);
   }
   .mail-reader-bar {
     flex-wrap: nowrap;

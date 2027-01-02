@@ -159,6 +159,18 @@ test("page tree: rename, favourite, trash with sub-pages, move like the server",
   assert.equal(commandOverlay({ action: "pages.bulk", operation: "lock", pageIds: ["b"] }, ctx), null);
 });
 
+test("a record titled by a linked record becomes a favourite by that title (#2081)", () => {
+  const data = {
+    page: page("db", null, 0, { kind: "database" }),
+    database: { page_id: "db", version: 1, fields: [{ id: "order", name: "Auftrag", type: "relation", relationPage: "orders" }], views: [] },
+    rows: [{ id: "r", page_id: "db", cells: { order: ["o"] }, position: 0 }],
+    related: { orders: [{ id: "o", page_id: "orders", cells: { name: "Umbau" }, position: 0 }] },
+    relatedSchemas: { orders: [{ id: "name", name: "Name", type: "text" }] },
+  } as unknown as NonNullable<Parameters<typeof commandOverlay>[1]["data"]>;
+  const fav = commandOverlay({ action: "favorite.row", pageId: "db", rowId: "r", value: true }, { ...ctx, data })!.boot!(boot([]));
+  assert.deepEqual(fav.favoriteRows!.map((f) => f.title), ["Umbau"]);
+});
+
 test("inbox: mark one, all, remove", () => {
   const b = boot([]);
   const one = commandOverlay({ action: "notification.mark", notificationId: "n1", read: true }, ctx)!.boot!(b);

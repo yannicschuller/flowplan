@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { menuLevel, openPageMenu } from "./page-top-bar";
 
 // What sits at the bottom edge of a phone and what keeps it from scrolling
 // sideways (app/globals.css, app/mobile-ux.css, app/new-page-dialog.css):
@@ -84,6 +85,53 @@ test("toast, save pill and focus bar keep above the tab bar and the home indicat
   expect((await edges(page, ".offline-refresh-status")).bottom).toBeGreaterThanOrEqual(SAFE_BOTTOM + 12 - 1);
   await focusBar.getByRole("button", { name: "Fokusmodus beenden" }).click();
   await expect(focusBar).toHaveCount(0);
+});
+
+// The message lay on the last entries of a menu or dialog, which stands at
+// the same edge (#2081).
+// As the toast finds it (components/toast.tsx).
+const SHEET = ".modal-sheet, .menu-sheet";
+test("a toast covers no entry of an open sheet: it stands above it, over a tall one at the top of the screen", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "mobile", "Sheets are a phone matter.");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openDocument(page);
+  const toast = page.locator(".toast", { hasText: "Link kopiert" });
+  const copyLink = async () => {
+    await openPageMenu(page);
+    await menuLevel(page);
+    await page.getByRole("menuitem", { name: "Link kopieren", exact: true }).click();
+    await expect(toast).toBeVisible();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  };
+  // Without a sheet: at the bottom, above the tab bar.
+  await copyLink();
+  await expect.poll(async () => (await edges(page, ".toast")).bottom).toBeLessThan(100);
+  await openPageMenu(page);
+  await expect(page.locator(SHEET)).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [message, sheet] = [await edges(page, ".toast"), await edges(page, SHEET)];
+      return Math.round(message.bottom - sheet.height);
+    })
+    .toBe(8);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect.poll(async () => (await edges(page, ".toast")).bottom).toBeLessThan(100);
+  await toast.getByRole("button", { name: "Meldung schließen" }).click();
+  await expect(toast).toHaveCount(0);
+
+  // A sheet that fills the screen: the keyboard is open.
+  await page.setViewportSize({ width: 390, height: 400 });
+  await copyLink();
+  await openPageMenu(page);
+  await expect(page.locator(SHEET)).toBeVisible();
+  await expect.poll(async () => Math.round((await edges(page, ".toast")).top)).toBe(8);
+  const last = page.getByRole("menuitem").last();
+  await last.scrollIntoViewIfNeeded();
+  expect(await last.evaluate((entry) => {
+    const box = entry.getBoundingClientRect();
+    return entry.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+  })).toBe(true);
 });
 
 test("the comments panel pads the home indicator once", async ({ page }, info) => {

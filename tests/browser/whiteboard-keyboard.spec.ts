@@ -3,10 +3,11 @@
 // placed by keyboard and read out by name.
 import { test, expect, type Page } from "@playwright/test";
 import * as Y from "yjs";
+import { walksBar } from "./toolbar-keys";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-async function open(page: Page, title: string, items: Record<string, Record<string, unknown>>) {
+async function open(page: Page, title: string, items: Record<string, Record<string, unknown>>, meta: Record<string, unknown> = {}) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async (data: Record<string, unknown>) => {
@@ -21,6 +22,7 @@ async function open(page: Page, title: string, items: Record<string, Record<stri
   Y.applyUpdate(doc, Buffer.from(whiteboard.state, "base64"));
   const before = Y.encodeStateVector(doc);
   Object.entries(items).forEach(([id, item], z) => doc.getMap("items").set(id, new Y.Map<unknown>(Object.entries({ z, w: 200, h: 200, ...item }))));
+  for (const [key, value] of Object.entries(meta)) doc.getMap("meta").set(key, value);
   await command({ action: "whiteboard.sync", pageId: board.id, generation: whiteboard.generation, update: Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64") });
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
@@ -106,6 +108,110 @@ test("a focused control keeps its keys; search and embeds work without a pointer
   await page.keyboard.press("Enter");
   await expect(wb.locator('[data-item="video"] iframe')).toHaveCount(0);
   await expect(wb.locator("[data-item]")).toHaveCount(2);
+});
+
+test("the board's bars are one Tab stop each, the arrow keys go along them", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Needs a hardware keyboard.");
+  const wb = await open(page, `Leisten ${Date.now()}`, { a: sticky(0, 0, "Erster"), b: sticky(400, 0, "Zweiter") });
+  const note = wb.locator('[data-item="a"]');
+  const left = async () => (await note.boundingBox())!.x;
+  await wb.focus();
+  await page.keyboard.press("ControlOrMeta+ArrowRight");
+  await expect(note).toHaveClass(/selected/);
+  const before = await left();
+  await page.keyboard.press("Shift+F10");
+  const style = wb.getByRole("toolbar", { name: "Element gestalten" });
+  await expect(style.locator("button").first()).toBeFocused();
+  await walksBar(style);
+  // The tools stand in a column: Up and Down.
+  const tools = wb.getByRole("toolbar", { name: "Werkzeuge" });
+  await expect(tools).toHaveAttribute("aria-orientation", "vertical");
+  await walksBar(tools, "ArrowDown", "ArrowUp");
+  await walksBar(wb.getByRole("toolbar", { name: "Ansicht" }));
+  expect(Math.abs((await left()) - before)).toBeLessThan(1);
+  // A button clicked with the mouse leaves the arrow keys to the note.
+  await style.locator("button").nth(1).click();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await expect.poll(left).toBeGreaterThan(before + 1);
+});
+
+// Boards from before 0.18.0 hold "Unbekannt" and "Jemand" for a missing name,
+// every board "Gast" for a guest of an edit link.
+test("a missing name is said in the reader's language", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Needs a hardware keyboard.");
+  await page.context().addCookies([{ name: "flowplan-lang", value: "en", url: origin }]);
+  const message = (id: string, name: string) => ({ id, author: "x", name, text: "Hm", at: "2026-01-01T10:00:00.000Z" });
+  const wb = await open(
+    page,
+    `Namen ${Date.now()}`,
+    { pin: { type: "comment", x: 0, y: 0, w: 32, h: 32, messages: [message("m1", "Unbekannt"), message("m2", ""), message("m3", "Anna"), message("m4", "Gast · Kunde")] } },
+    { presenter: { userId: "x", name: "Jemand", since: 1 } },
+  );
+  await expect(wb.locator(".wb-presenting")).toContainText("You follow Someone");
+  await wb.getByRole("button", { name: "Unfollow" }).click();
+  await expect(wb.locator(".wb-presenting")).toContainText("Someone is presenting");
+  await expect(wb.locator('[data-item="pin"]')).toHaveAttribute("aria-label", "Comment by Unknown, 3 replies");
+  await wb.focus();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("Enter");
+  await expect(wb.locator(".wb-comment-message strong")).toHaveText(["Unknown", "Unknown", "Anna", "Guest · Kunde"]);
+});
+
+// The bar of a table started with a separator, a device's had two in a row.
+test("separators of the selection's bar stand only between two groups of a line", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Needs a hardware keyboard.");
+  const items = {
+    note: sticky(0, 0, "Zettel"),
+    table: { type: "table", x: 300, y: 0, cells: [["Was", "Wer"], ["Planen", "Anna"]] },
+    text: { type: "text", x: 600, y: 0, h: 32, text: "Text" },
+    shape: { type: "shape", x: 900, y: 0, text: "Form" },
+    line: { type: "connector", x: 0, y: 300, h: 0, from: { x: 0, y: 300 }, to: { x: 200, y: 300 } },
+    frame: { type: "frame", x: 300, y: 300, text: "Rahmen" },
+    device: { type: "device", x: 600, y: 300, text: "Server", device: { kind: "server", height: 1, ports: [] } },
+    rack: { type: "rack", x: 900, y: 300, h: 400, text: "Rack", rack: { u: 12, width: 19 } },
+  };
+  const wb = await open(page, `Trenner ${Date.now()}`, items);
+  const bar = wb.getByRole("toolbar", { name: "Element gestalten" });
+  // What the bar shows, line by line, separators as "|".
+  const lines = () =>
+    bar.evaluate((el) => {
+      const lines: { bottom: number; text: string }[] = [];
+      for (const part of el.querySelectorAll<HTMLElement>(":scope > .wb-style-scroll > *, :scope > .wb-style-delete")) {
+        const box = part.getBoundingClientRect();
+        if (!box.height || getComputedStyle(part).visibility === "hidden") continue;
+        let line = lines.at(-1);
+        if (!line || box.top >= line.bottom) lines.push((line = { bottom: box.bottom, text: "" }));
+        line.bottom = Math.max(line.bottom, box.bottom);
+        line.text += part.matches(".wb-sep") ? "|" : "x";
+      }
+      return lines.map((line) => line.text);
+    });
+  const wrong = async (what: string) => {
+    await expect(bar).toBeVisible();
+    // Past its scale-in the bar has its final size.
+    await bar.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))));
+    const shown = await lines();
+    return shown.some((line) => /^\||\|\||\|$/.test(line)) ? [`${what}: ${shown.join(" / ")}`] : [];
+  };
+  const found: string[] = [];
+  for (const width of [1280, 900]) {
+    await page.setViewportSize({ width, height: 900 });
+    await wb.focus();
+    await page.keyboard.press("ControlOrMeta+Home");
+    const seen = new Set<string>();
+    for (const _ of Object.keys(items)) {
+      const active = () => wb.evaluate((el) => document.getElementById(el.getAttribute("aria-activedescendant") || "")?.getAttribute("aria-label") || "");
+      await expect.poll(async () => !["", ...seen].includes(await active())).toBe(true);
+      const name = await active();
+      seen.add(name);
+      found.push(...(await wrong(`${name} at ${width} px`)));
+      await page.keyboard.press("ControlOrMeta+ArrowRight");
+    }
+    await wb.focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    found.push(...(await wrong(`all at ${width} px`)));
+  }
+  expect(found, found.join("\n")).toEqual([]);
 });
 
 test("size, rotation and the ends of a line are set from the ⋯ menu", async ({ page }, info) => {

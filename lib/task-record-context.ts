@@ -8,9 +8,9 @@
 // from a property hidden from them); otherwise the task keeps showing its
 // database alone. Records hidden from the person (private records) never
 // reach this: their tasks are left out before (lib/doc-tasks.ts taskRows).
+import { recordTitle } from "./record-title";
 import { all, one } from "./db";
 import { hiddenFieldsFor } from "./field-access";
-import { cellText } from "./cell-text";
 import type { Field, Identity, Page } from "./types";
 
 export type TaskRecordContext = { title: string; icon: string };
@@ -54,7 +54,7 @@ export async function taskRecordContexts(
         try {
           cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
         } catch {}
-        out.set(`${pageId}:${row.id}`, { title: cellText(cells[titleField.id]).replace(/\s+/g, " ").trim(), icon: row.icon || "" });
+        out.set(`${pageId}:${row.id}`, { title: (await recordTitle(fields, cells, undefined, { reader: user })).replace(/\s+/g, " ").trim(), icon: row.icon || "" });
       }
     }
   }

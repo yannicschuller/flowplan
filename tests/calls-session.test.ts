@@ -157,11 +157,14 @@ async function serve(input: string, init?: { body?: string }): Promise<Response>
 const page = new EventTarget();
 let beacons: string[] = [];
 const store = new Map<string, string>();
+// This tab's own storage: it is still there after a reload.
+const tabStore = new Map<string, string>();
 Object.defineProperty(globalThis, "navigator", { configurable: true, value: { mediaDevices, sendBeacon: (url: string) => !!beacons.push(url), userAgent: "test", language: "de" } });
 Object.assign(globalThis, {
   window: Object.assign(globalThis, {}),
   document: Object.assign(new EventTarget(), { visibilityState: "visible", querySelector: () => null, documentElement: { lang: "de" }, cookie: "" }),
   localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+  sessionStorage: { getItem: (k: string) => tabStore.get(k) ?? null, setItem: (k: string, v: string) => void tabStore.set(k, v), removeItem: (k: string) => void tabStore.delete(k) },
   location: new URL("https://flowplan.test/"),
   addEventListener: page.addEventListener.bind(page),
   removeEventListener: page.removeEventListener.bind(page),
@@ -173,6 +176,8 @@ Object.assign(globalThis, {
 });
 const { startCallSession } = await import("../components/calls/call-session");
 const { closeCall, joinCall, activeCall } = await import("../components/calls/call-store");
+// What the tab's next page starts with: the module loaded anew.
+const nextPage = new URL("../components/calls/call-place.ts?next", import.meta.url).href;
 const { Room } = (await import(fakeLiveKit)) as typeof import("./helpers/fake-livekit");
 
 // Everything that is ready runs (never the clock: `tick` moves it).
@@ -203,6 +208,7 @@ beforeEach(() => {
   requests = [];
   beacons = [];
   store.clear();
+  tabStore.clear();
   Source.all = [];
   Connection.all = [];
   Room.all = [];
@@ -406,6 +412,60 @@ test("a page put away takes itself out and switches everything off", async () =>
   void session;
 });
 
+test("reloaded while it still joins: the same tab joins again, once, and only for a while", async () => {
+  const start = () => startCallSession(context, { id: ME, name: "Mara" }, () => {});
+  const joins = () => sent("join").map((b) => b.client);
+  // `after`: what happens between the reload and joining again.
+  const reload = async (after = () => {}) => {
+    requests = [];
+    server.hold.set("join", () => {});
+    const gone = start();
+    await settle();
+    page.dispatchEvent(new Event("pagehide"));
+    assert.equal(tabStore.size, 1);
+    await gone.leave();
+    after();
+    server.hold.clear();
+    const back = start();
+    await settle();
+    const [first, second] = joins();
+    // Left again: another session is another tab.
+    await back.leave();
+    await (await inCall()).session.leave();
+    assert.notEqual(joins()[2], second);
+    return first === second;
+  };
+  assert.equal(await reload(), true);
+  assert.equal(await reload(() => mock.timers.tick(61_000)), false);
+  // The browser drops the request before the page goes.
+  requests = [];
+  server.answer.join = () => Promise.reject(new TypeError("Failed to fetch"));
+  const dropped = start();
+  await settle();
+  assert.equal(dropped.snapshot().status, "error");
+  // While the page is open, also one shown again, no tab duplicated from it
+  // copies its place.
+  assert.equal(tabStore.size, 0);
+  page.dispatchEvent(new Event("pagehide"));
+  page.dispatchEvent(new Event("pageshow"));
+  assert.equal(tabStore.size, 0);
+  page.dispatchEvent(new Event("pagehide"));
+  const next = (await import(nextPage)) as typeof import("../components/calls/call-place");
+  assert.equal(tabStore.size, 0);
+  assert.equal(next.takePlace(next.placeOf(context, ME)), joins()[0]);
+  // Tried again without a reload: the same tab as well.
+  delete server.answer.join;
+  const again = start();
+  await settle();
+  assert.equal(joins()[0], joins()[1]);
+  await again.leave();
+  // Once it is in, the page that goes says so itself; nothing is kept.
+  requests = [];
+  await inCall();
+  page.dispatchEvent(new Event("pagehide"));
+  assert.equal(tabStore.size, 0);
+});
+
 test("an unplugged microphone: the default one takes over, said once, and never goes round in circles", async () => {
   store.set("flowplan-call-devices", JSON.stringify({ audioinput: "headset" }));
   const { session, view } = await inCall({ mic: true, cam: false });
@@ -437,6 +497,38 @@ test("an unplugged microphone: the default one takes over, said once, and never 
   await settle();
   assert.equal(view().mic, false);
   assert.equal(session.notice()?.text, "device:mic-gone");
+  await session.leave();
+});
+
+test("a microphone that does not start is said at once, without waiting for another change", async () => {
+  const { session, view } = await inCall();
+  const before = view();
+  const shown: unknown[] = [];
+  const off = session.subscribe(() => view() !== before && shown.push(session.notice()?.text));
+  missing = new Set(["audio"]);
+  await session.toggleMic();
+  assert.equal(shown.at(-1), "media:microphone:missing", "the screen draws only what is a new view");
+  off();
+  await session.leave();
+});
+
+test("so is a picture that cannot be used, who muted everyone and a recording that does not come", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const { session, view } = await inCall();
+  let last = view();
+  const shown: unknown[] = [];
+  const off = session.subscribe(() => {
+    if (view() !== last) shown.push(session.notice()?.text);
+    last = view();
+  });
+  // Without createImageBitmap (here): as with a damaged file.
+  await session.setOwnBackground(new File(["x"], "bild.avif"));
+  assert.equal(shown.at(-1), "effect:picture");
+  Source.last.say({ type: "mute", by: "Eva" });
+  assert.equal(shown.at(-1), "mute:Eva");
+  Source.last.say({ type: "recording", outcome: "declined" });
+  assert.equal(shown.at(-1), "recording:declined");
+  off();
   await session.leave();
 });
 

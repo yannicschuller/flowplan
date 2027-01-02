@@ -15,7 +15,6 @@ import { Modal } from "./ui";
 import { Select } from "./select";
 import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
 import { printPage } from "./print-page";
-import { cellText } from "@/lib/cell-text";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { clipboardCell, type ClipboardContext } from "@/lib/database-clipboard";
 import { isFormattedText } from "@/lib/inline-markdown";
@@ -86,6 +85,7 @@ type Label = { id: string; url: string; title: string; details: string[] };
 
 export default function QrLabelsDialog({
   pageId,
+  titleText,
   rows,
   fields,
   context,
@@ -94,6 +94,8 @@ export default function QrLabelsDialog({
   onClose,
 }: {
   pageId: string;
+  // A record's title as the view shows it.
+  titleText: (row: Row) => string;
   // The records in the order of the view (only those the person sees).
   rows: Row[];
   fields: Field[];
@@ -127,7 +129,7 @@ export default function QrLabelsDialog({
   const labels: Label[] = rows.slice(0, MAX_LABELS).map((row, i) => ({
     id: row.id,
     url: urls[i],
-    title: (titleField && cellText(row.cells[titleField.id]).trim()) || context.untitled,
+    title: titleText(row).trim() || context.untitled,
     details: chosen.map((f) => {
       const value = clipboardCell(f, row.cells[f.id], context, isFormattedText(f, fields)).replace(/\s+/g, " ").trim();
       return value && settings.names ? `${f.name}: ${value}` : value;

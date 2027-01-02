@@ -5094,7 +5094,7 @@
     "– Oben stehen die Ansichten als Chips, die sich seitlich wischen lassen. Darunter Suchen, Filter, Sortieren und Gruppieren – jedes öffnet einen Bereich vom unteren Rand. Weiter rechts in derselben Zeile: Export, Import und die Werkzeuge der Datenbank.",
     "– Der Chip der offenen Ansicht trägt ein ⋯: Tippen darauf öffnet das Menü der Ansicht von unten – Umbenennen, Duplizieren, Einstellungen …, Als Standardansicht festlegen, Nach links, Nach rechts und Ansicht löschen (mit Rückfrage), wie das Menü eines Tabs am Computer. Langes Drücken auf einen Chip öffnet das Menü jeder Ansicht. Wer die Datenbank nur lesen darf, bekommt kein Menü. {since=0.14.1}",
     "– Board, Kalender, Liste und alle anderen Ansichten haben dieselben Chips und dieselbe Werkzeugzeile wie die Tabelle. Gruppieren steht nur dort, wo die Ansicht es kann. {since=0.16.1}",
-    "– Im Filterbereich steht jede Bedingung als Satz über ihren Feldern, etwa „Status ist nicht Erledigt“. Bedingung hinzufügen fügt eine weitere hinzu, Zurücksetzen entfernt alle, Fertig schließt den Bereich; daneben steht, wie viele Einträge übrig bleiben. Eine Bedingung ohne Wert verschwindet beim Schließen. {since=0.17.0} Sortieren und Gruppieren haben unten dieselben Knöpfe.",
+    "– Im Filterbereich steht jede Bedingung als Satz über ihren Feldern, etwa „Status ist nicht Erledigt“. Bedingung hinzufügen fügt eine weitere hinzu, Alle entfernen leert den Filter, Fertig schließt den Bereich; daneben steht, wie viele Einträge übrig bleiben. Eine Bedingung ohne Wert verschwindet beim Schließen. {since=0.17.0} Sortieren hat unten dieselben Knöpfe, Gruppieren Zurücksetzen und Fertig.",
     "– Aktive Filter stehen als Chips unter der Leiste; das ✕ eines Chips entfernt den Filter.",
     "– Beim Scrollen nach unten klappt die Leiste weg, beim Scrollen nach oben kommt sie zurück.",
     "– Eine Datenbank in einer Seite oder einem Eintrag hat eine einzige Zeile: links die Tabs der Ansichten, daneben Suchen, Ansicht, Neu und ⋯. Ansicht enthält Sortieren, Filtern, Gruppieren und Eigenschaften; Importieren und Exportieren stehen unter ⋯. {since=0.18.0}"
@@ -8916,7 +8916,7 @@
     "– GitLab: Projekt- oder persönliches Zugangstoken mit dem Scope api (Rolle mindestens Reporter).",
     "– Gitea / Forgejo: Token mit write:issue (bei privaten Repositorys zusätzlich read:repository).",
     "Nennt ein Pull/Merge Request Ticketnummern dieser Datenbank, schreibt Flowplan einen Kommentar, z. B. Linked in Flowplan: WEB-123 Login-Formular – eine Zeile je Eintrag, mit Link zum Eintrag. Spätere Ereignisse (geänderter Titel, zusammengeführt, geschlossen) aktualisieren denselben Kommentar, statt neue zu schreiben; fallen alle Nummern weg, steht dort „No longer linked in Flowplan.“",
-    "– Der Kommentar zeigt Ticketnummer und Titel. Bei privaten Einträgen und Datenbanken hinter einer Journal-PIN steht nur die Ticketnummer; für Datenbanken im Papierkorb oder in verschlüsselten Bereichen wird nichts geschrieben.",
+    "– Der Kommentar zeigt Ticketnummer und Titel. Bei privaten Einträgen, Datenbanken hinter einer Journal-PIN und Einträgen, deren Titel eine Person oder Relation ist, steht nur die Ticketnummer {since=0.18.0}; für Datenbanken im Papierkorb oder in verschlüsselten Bereichen wird nichts geschrieben.",
     "– Das Token wird verschlüsselt gespeichert, nie wieder angezeigt und nur an den Server geschickt, für den es eingetragen wurde. Ein Webhook von einem anderen Anbieter oder Server bekommt es nicht. Eigene Server gibt die Administration wie bei der Issue-Synchronisierung mit ISSUE_SYNC_ALLOWED_HOSTS frei; interne Adressen sind gesperrt.",
     "– Der Kommentar entsteht im Hintergrund – der Webhook antwortet sofort, auch wenn der Git-Server langsam ist. Fehler (z. B. 403 bei fehlender Berechtigung) stehen im Dialog unter Letzter Rückverweis fehlgeschlagen. Je Anbindung schreibt Flowplan höchstens 30 Kommentare pro Minute.",
     "– Ohne Token bleibt alles wie bisher: Flowplan schreibt nichts in das Repository. Token entfernen schaltet den Rückverweis ab."
@@ -9472,9 +9472,9 @@
     "– Werte lesen: Leere Zahlenzellen bleiben leer (nicht 0). Zahlen dürfen ein Dezimalkomma und Tausenderpunkte haben („1,5“, „1.234,56“), Checkboxen stehen auch als Ja/Nein, x oder ✓ da, Datumswerte auch als 05.11.2026. {since=0.17.1} „1,234“ und „03/04/2026“ liest Flowplan nach der ganzen Spalte; ein unklares Datum bleibt Text. Einspaltige Dateien, kurze Zeilen und Kommas am Zeilenende gehen; nur ein kaputtes Anführungszeichen macht eine Datei unlesbar.",
     "– Passt ein Wert nicht zu einer Zahl-, Datums- oder Checkbox-Eigenschaft (etwa „2026-02-30“), nennt Flowplan vor dem Import Zeile (Kopfzeile = 1), Eigenschaft und Wert: Ohne diese Werte importieren lässt sie weg, Abbrechen ändert nichts. {since=0.17.1}",
     "– Neue Optionen: Werte, die eine Auswahl oder Mehrfachauswahl noch nicht als Option hat, legt der Import als neue Optionen an; bei anderer Groß- und Kleinschreibung nimmt er die vorhandene Option. Höchstens 100 neue Optionen je Import. Ein Hinweis nennt sie.",
-    "– {since=0.14.1} Große Dateien: CSV-, Excel- und Numbers-Dateien mit bis zu 100.000 Zeilen (CSV bis 50 MB, auch im ZIP) gehen in Schritten zu je 5.000, mit Fortschritt und Abbrechen. Scheitert ein Schritt, nennt die Meldung, was übernommen ist und welche Zeilen fehlen. Kein Rückgängig: Den Stand davor findest du im Versionsverlauf.",
-    "– Markdown mit Frontmatter in eine Datenbank (etwa Notizen aus Obsidian): in der Datenbank Importieren → CSV, Excel, Numbers oder Markdown wählen und eine oder mehrere .md-Dateien oder ein ZIP nehmen – siehe unten.",
-    "– {since=0.13.3} Dateien als Einträge: in einer Datenbank macht Importieren → Dateien (je ein Eintrag) aus jeder gewählten Datei (PDF, Bild …) einen Eintrag – siehe Dateien auf eine Datenbank ziehen.",
+    "– {since=0.14.1} Große Dateien: CSV-, Excel- und Numbers-Dateien bis 100.000 Zeilen (CSV bis 50 MB, auch im ZIP) gehen in Schritten zu je 5.000, mit Fortschritt und Abbrechen. Scheitert ein Schritt, nennt die Meldung die fehlenden Zeilen. Kein Rückgängig: Der Stand davor steht im Versionsverlauf. {since=0.18.0} Nach einem Abbruch fragt Flowplan bei gleicher Datei und Zuordnung im selben Tab: Nur den Rest oder Alles noch einmal.",
+    "– Markdown mit Frontmatter in eine Datenbank (etwa Notizen aus Obsidian): in der Datenbank Importieren → CSV, Excel, Numbers oder Markdown mit .md-Dateien oder einem ZIP – siehe unten.",
+    "– {since=0.13.3} Dateien als Einträge: in einer Datenbank Importieren → Dateien (je ein Eintrag) – siehe Dateien auf eine Datenbank ziehen.",
     "– Inhaltsarchiv (siehe unten).",
     "{since=0.17.1} Fotos und Videos verlieren ihren Aufnahmeort, wie beim Hochladen.",
     "Je Konto laufen oder warten höchstens zwei Exporte und Importe gleichzeitig – auch über API-Tokens. Ein weiterer wird mit „Bei dir laufen schon mehrere Exporte oder Importe …“ abgelehnt (HTTP 429); starte ihn wieder, sobald einer fertig ist. {since=0.11.5}"
@@ -10296,7 +10296,7 @@
     "⌘ ] oder ⌥ → Vorwärts zur nächsten Seite",
     "⌘ ⌥ ⇧ A / D Eingehenden Anruf annehmen / ablehnen, auch beim Schreiben {since=0.18.0}",
     "– Helles oder dunkles Design (nur mit eigenem Kürzel)",
-    "Esc Dialog, Menü oder Suche schließen",
+    "Esc Dialog, Menü oder Suche schließen; Untermenüs zuerst {since=0.18.0}",
     "⌘ Z Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit Rückgängig sichtbar ist (außerhalb von Textfeldern; im Editor: die letzte Eingabe)",
     "Alle Kürzel dieser Tabelle außer Esc und ⌘ Z lassen sich ändern, siehe Eigene Tastenkürzel.",
     "Reiter, Farben, Filter und Skalen sind je ein Halt für Tab; darin wählen die Pfeiltasten, Pos1 und Ende. Wo eine Wahl sofort speichert, bestätigst du sie mit Enter. {since=0.18.0}",
@@ -10442,8 +10442,11 @@
     "Leertaste / Enter Antwort zeigen; aufgedeckt: Gut oder der Vorschlag (Eintippen, Multiple Choice)",
     "1 2 3 4 Nochmal / Schwer / Gut / Leicht",
     "A … E Multiple Choice: Antwort wählen",
-    "H Hinweis zeigen",
-    "Z / ⌘ Z Letzte Wertung rückgängig",
+    "H / S Hinweis / Notizzettel",
+    "Z / ⌘ Z Wertung oder Kartenaktion rückgängig",
+    "- / @ Karte zurückstellen / aussetzen",
+    "⌘ 1 … ⌘ 4 Karte markieren",
+    "I / E Karteninfo / Eintrag bearbeiten",
     "Esc Sitzung beenden"
    ]
   },
@@ -13089,7 +13092,7 @@
     "Zusammenfassung: entsteht nach dem Beenden in der Sprache der Besprechung, mit dem KI-Anbieter deiner Instanz. Sie braucht mindestens eine Minute Aufnahme und liest Transkript und Notizen – auch Notizen, die du nach der Besprechung ergänzt: Zusammenfassung neu erstellen nimmt immer den aktuellen Stand. Anweisungen: Automatisch, Statusmeeting, 1:1-Gespräch, Workshop, Kundengespräch oder eine eigene Anweisung. Zusammenfassung neu erstellen nutzt andere Anweisungen, ohne erneut zu transkribieren. Frag diese Besprechung beantwortet Fragen nur aus Transkript und Notizen dieses Blocks, mit Quellen-Chips.",
     "Sprachen der Zusammenfassung: Deutsch, Englisch, Französisch, Polnisch, Portugiesisch, Chinesisch, Russisch und neu Spanisch, Italienisch, Niederländisch, Tschechisch, Türkisch und Japanisch. {since=0.12.4} Dazu Hindi {since=0.15.0} und Koreanisch. {since=0.17.1} Flowplan erkennt die Sprache am Transkript, und die Überschriften (Aufgaben, Entscheidungen, Offene Fragen, Zusammenfassung) stehen in derselben Sprache. Ist sie nicht eindeutig, gilt die Sprache des Blocks. Mit den Sprachen der Besprechungen des Arbeitsbereichs (unten) wählt Flowplan nur unter diesen.",
     "In einer Datenbank: Liegt der Block im Dokument eines Eintrags (z. B. einer Datenbank „Besprechungen“), füllt Flowplan nach der Verarbeitung vorhandene Eigenschaften: Datum, Teilnehmende (Person), Dauer (Zahl, in Minuten) und Status (eine Auswahl wie „Erledigt“).",
-    "Aus dem Journal: Die Besprechungsnotiz zu einem Termin eines Journaltags enthält am Ende einen Besprechungsblock mit Titel, Datum und Teilnehmenden des Termins.",
+    "Aus dem Journal: Die Besprechungsnotiz zu einem Termin eines Journaltags enthält am Ende einen Besprechungsblock mit Titel, Datum und Teilnehmenden des Termins. Ist der Termin ein Eintrag, der nach einem verknüpften Eintrag heißt, steht dessen Name nur da, wenn alle mit dem Journal ihn lesen dürfen; sonst heißt die Notiz „Besprechung“. {since=0.18.0}",
     "Einstellungen → Arbeitsbereich → Besprechungen (Eigentümer):",
     "– Anweisungen: Standard für neue Blöcke.",
     "– Sprachen der Besprechungen {since=0.12.4}: die Sprachen, in denen eure Besprechungen stattfinden. Keine Auswahl: Die Sprache wird unter allen erkannt (wie bisher). Eine: Die Zusammenfassung ist immer in dieser Sprache, ohne Erkennung, und auch die Spracherkennung bekommt sie vorgegeben – außer die Instanz legt WHISPER_LANGUAGE fest, das hat Vorrang. Mehrere: Erkannt wird nur unter diesen. Das Sprachmenü des Blocks bietet dann nur diese Sprachen an.",
@@ -15019,6 +15022,7 @@
     "⌘ S Sofort speichern",
     "Enter (Blatt fokussiert) Text: ein Textfeld öffnen; Lasso: das nächste Element auswählen, mit ⇧ das vorige; Klebeband: einen Streifen aufkleben {since=0.18.0}",
     "Pfeiltasten (Link oder Klebeband fokussiert) Verschieben, gehalten schneller; mit ⇧ die Größe ändern {since=0.18.0}",
+    "← / → (Leiste fokussiert) Zum vorigen / nächsten Knopf; ↑ und ↓ wählen Werkzeug, Farbe und Breite {since=0.18.0}",
     "Unter Windows und Linux Strg statt ⌘ und Alt statt ⌥. Auf dem iPad mit Tastatur gelten dieselben Kürzel."
    ]
   },
@@ -18009,7 +18013,7 @@
    "anchor": "lesemodus",
    "paragraphs": [
     "Das Buch-Symbol oben in der Leiste (auf dem Telefon Lesemodus im Menü ⋯, oder ⌘ ⌥ E, Schnellsuche → > lesemodus) öffnet ein Dokument nur zum Lesen: Nichts lässt sich versehentlich ändern, Griffe und Blockmenü verschwinden – praktisch auf dem Handy und beim Vorlesen oder Präsentieren. Der Stift wechselt zurück zum Bearbeiten. Aufgaben lassen sich im Lesemodus nicht abhaken – das Kästchen zeigt beim Darüberfahren „Im Lesemodus nicht änderbar“. {since=0.9.6} Das Gerät merkt sich den Modus pro Seite; die Rechte ändern sich dadurch nicht, und andere sehen weiter ihren eigenen Modus. Datenbank-Einträge haben dasselbe Buch-Symbol oben im Eintrag (siehe Datenbanken).",
-    "Im Lesemodus fehlen außerdem Symbol und Cover zum Ändern und In den Papierkorb, bei Seiten wie bei geöffneten Einträgen. Schalte zurück auf Bearbeiten, wenn du sie brauchst. Status, Datum und andere Eigenschaften eines Eintrags bleiben änderbar. {since=0.17.0}",
+    "Im Lesemodus fehlen außerdem Symbol und Cover zum Ändern und In den Papierkorb, bei Seiten wie bei geöffneten Einträgen. Schalte zurück auf Bearbeiten, wenn du sie brauchst. Status, Datum und andere Eigenschaften eines Eintrags bleiben änderbar. {since=0.17.0} Eine erwähnte Person zeigt auf Klick, Antippen oder mit Tab und Enter Name und E-Mail-Adresse, ebenso in Kommentaren und im Chat. {since=0.18.0}",
     "Der Lesemodus gilt auch für alles, was in der Seite eingebettet ist. In verknüpften Datenbanken bleiben die Ansichten, wie sie gespeichert sind: Filter, Sortierung, Gruppen, Spalten, Breiten und Ansichtseinstellungen lassen sich nicht ändern, Einträge nicht umsortieren. Die Einträge selbst bearbeitest du weiter, soweit deine Rechte es erlauben: umbenennen, Aufgaben und Kästchen abhaken, Felder ändern und Karten im Board in eine andere Spalte ziehen. {since=0.16.0} Ein von dort geöffneter Eintrag folgt seinem eigenen Modus. Änderungen anderer erscheinen weiter live. Synchronisierte Blöcke, Zeichnungen, Kennzahlen, Funktionsgraphen und Erweiterungsblöcke sind im Lesemodus gesperrt."
    ]
   },
@@ -18083,13 +18087,13 @@
    "paragraphs": [
     "Dokumente und Whiteboards zeigst du statt im eigenen Vollbild auch auf einem Fernseher: auf jedem Display, das du selbst gekoppelt hast, und auf Displays im Büro, die die Administration zum Präsentieren freigegeben hat. Wähle Auf Bildschirm zeigen … im Menü … oder das Bildschirm-Symbol in der Leiste der Präsentation. Zur Wahl stehen die Displays des Arbeitsbereichs, die gerade an sind. Präsentiert dort schon jemand, fragt Flowplan, ob du übernehmen möchtest. {since=0.18.0} Läuft schon eine Präsentation von dir, auch auf einem anderen Display oder von einem anderen Gerät aus, fragt Flowplan ebenfalls; nach Beenden und hier zeigen endet sie sofort.",
     "Auf deinem Gerät öffnet sich die Fernbedienung mit der aktuellen und der nächsten Folie, den Sprechernotizen und der Zeit:",
-    "– Weiter und Zurück, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers.",
+    "– Weiter und Zurück, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers. {since=0.18.0} Nach Tab in die Leiste der Fernbedienung gehen ← und → zwischen ihren Knöpfen hin und her; ↑ und ↓ blättern weiterhin.",
     "– Zeiger: Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.",
     "– Vergrößern zoomt an die Stelle, auf die du zeigst.",
     "– Mit dem Handy steuern zeigt einen QR-Code, der dieselbe Fernbedienung auf deinem Handy öffnet. Sie gehorcht nur dir.",
     "– {since=0.18.0} Zurück zu Flowplan verlässt die Fernbedienung, die Präsentation läuft weiter. Unten steht dann Du präsentierst gerade.; Weiter steuern öffnet die Fernbedienung wieder.",
     "Der Bildschirm zeigt die Seite mit deinen Leserechten, Sprechernotizen nie. Formeln erscheinen dort als Text, Mermaid-Diagramme und Videos nur mit Namen. Seiten aus verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen.",
-    "Die Präsentation endet mit Beenden, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist."
+    "Die Präsentation endet mit Beenden, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist. {since=0.18.0} Eine Fernbedienung, die woanders offen ist, sagt dann, was geschehen ist: Du hast sie auf einem anderen Gerät oder in einem anderen Fenster beendet, du hast eine neue Präsentation gestartet, oder jemand anderes präsentiert dort jetzt."
    ]
   },
   {
@@ -22027,6 +22031,7 @@
     "Werkzeugtaste, dann Enter Das Element in der Mitte der Ansicht einfügen; Stempel und Kommentar auf dem Element, das du nach der Werkzeugtaste auswählst",
     "⇧ F10 Zur Leiste des ausgewählten Elements, Esc führt zurück",
     "Esc, dann Tab Auswahl aufheben und das Board verlassen",
+    "Jede Leiste ist ein Halt für Tab; darin gehen die Pfeiltasten von Knopf zu Knopf (in der senkrechten Werkzeugleiste ↑ und ↓), Pos1 und Ende zum ersten und letzten. Nach einem Klick auf einen Knopf verschieben die Pfeiltasten weiter das ausgewählte Element.",
     "Screenreader lesen Art, Text, Rahmen und Verbindungen des ausgewählten Elements vor. Gezeichnete Striche überspringt die Auswahl."
    ]
   },
@@ -28230,7 +28235,7 @@
     "– At the top the views are chips you swipe sideways. Below them Search, Filter, Sort and Group – each opens a sheet from the bottom of the screen. Further right in the same row: export, import and the database's tools.",
     "– The open view's chip shows a ⋯: tapping it opens the view's menu from the bottom – Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (it asks first), like a tab's menu on a computer. A long press on any chip opens that view's menu. People who may only read the database get no menu. {since=0.14.1}",
     "– Board, calendar, list and every other view have the same chips and the same tools row as the table. Group is there only where the view can group. {since=0.16.1}",
-    "– In the filter sheet each condition reads as a sentence above its fields, such as “Status is not Done”. Add condition adds another, Reset removes them all, Done closes the sheet; beside them you see how many records remain. A condition without a value goes when you close it. {since=0.17.0} Sort and Group have the same buttons at the bottom.",
+    "– In the filter sheet each condition reads as a sentence above its fields, such as “Status is not Done”. Add condition adds another, Remove all empties the filter, Done closes the sheet; beside them you see how many records remain. A condition without a value goes when you close it. {since=0.17.0} Sort has the same buttons at the bottom, Group has Reset and Done.",
     "– Active filters are chips below the bar; a chip's ✕ removes its filter.",
     "– Scrolling down folds the bar away, scrolling up brings it back.",
     "– A database inside a page or record has a single row: the views' tabs on the left, beside them Search, View, New and ⋯. View holds Sort, Filter, Group and Properties; import and export are under ⋯. {since=0.18.0}"
@@ -32052,7 +32057,7 @@
     "– GitLab: project or personal access token with the scope api (role at least Reporter).",
     "– Gitea / Forgejo: token with write:issue (plus read:repository for private repositories).",
     "When a pull/merge request names ticket numbers of this database, Flowplan writes one comment, e.g. Linked in Flowplan: WEB-123 Login form – one line per record, with a link to the record. Later events (edited title, merged, closed) update the same comment instead of writing new ones; if all numbers are gone, it says “No longer linked in Flowplan.”",
-    "– The comment shows the ticket number and title. For private records and databases behind a journal PIN, only the ticket number; nothing is written for databases in the trash or in encrypted spaces.",
+    "– The comment shows the ticket number and title. For private records, databases behind a journal PIN and records whose title is a person or relation, only the ticket number {since=0.18.0}; nothing is written for databases in the trash or in encrypted spaces.",
     "– The token is stored encrypted, never shown again and only sent to the server it was entered for. A webhook from another provider or server does not get it. Self-hosted servers are allowed by the administrators with ISSUE_SYNC_ALLOWED_HOSTS, as for the issue sync; internal addresses are blocked.",
     "– The comment is written in the background – the webhook answers at once, even when the Git server is slow. Errors (e.g. 403 for a missing permission) show in the dialog under Last back-link failed. Flowplan writes at most 30 comments per minute and connection.",
     "– Without a token nothing changes: Flowplan writes nothing to the repository. Remove token switches the back-link off."
@@ -32608,12 +32613,12 @@
     "– Reading values: empty number cells stay empty (not 0). Numbers may use a decimal comma and thousands separators (\"1,5\", \"1.234,56\"), checkboxes may read Yes/No, x or ✓, dates 05.11.2026. {since=0.17.1} Flowplan reads \"1,234\" and \"03/04/2026\" by the whole column; an unclear date stays text. Single-column files, short rows and trailing commas work; only a broken quote makes a file unreadable.",
     "– If a value does not fit a number, date or checkbox property (such as \"2026-02-30\"), Flowplan names its row (the header is 1), property and value before importing: Import without these values leaves them out, Cancel changes nothing. {since=0.17.1}",
     "– New options: values that a select or multi-select property does not have as options yet are added as new options; a different letter case uses the existing option. At most 100 new options per import. A notice names them.",
-    "– {since=0.14.1} Large files: CSV, Excel and Numbers files with up to 100,000 rows (CSV up to 50 MB, also in a ZIP) go in steps of 5,000, with progress and Cancel. If a step fails, the notice names what came in and which rows failed. No Undo: the state before is in the version history.",
-    "– Markdown with frontmatter into a database (such as notes from Obsidian): in the database, choose Import → CSV, Excel, Numbers or Markdown and pick one or more .md files or a ZIP – see below.",
-    "– {since=0.13.3} Files as records: in a database, Import → Files (one record each) turns each picked file (PDF, picture …) into a record – see Drop files onto a database.",
+    "– {since=0.14.1} Large files: CSV, Excel and Numbers files up to 100,000 rows (CSV up to 50 MB, also in a ZIP) go in steps of 5,000, with progress and Cancel. If a step fails, the notice names the missing rows. No Undo: the state before is in the version history. {since=0.18.0} If an import stopped, importing the file again (same tab, same matching) asks: Only the rest or Everything again.",
+    "– Markdown with frontmatter into a database (like Obsidian notes): in the database, Import → CSV, Excel, Numbers or Markdown with .md files or a ZIP – see below.",
+    "– {since=0.13.3} Files as records: in a database, Import → Files (one record each) – see Drop files onto a database.",
     "– Content archive (see below).",
     "{since=0.17.1} Photos and videos lose their location, as when uploading.",
-    "Each account runs or queues at most two exports and imports at a time (API tokens too); another one is refused with HTTP 429. {since=0.11.5}"
+    "Each account runs or queues at most two exports and imports at a time (API tokens too); others get HTTP 429. {since=0.11.5}"
    ]
   },
   {
@@ -33429,7 +33434,7 @@
     "⌘ ] or ⌥ → Forward to the next page",
     "⌘ ⌥ ⇧ A / D Accept / decline an incoming call, also while typing {since=0.18.0}",
     "– Light or dark theme (no default, you can set one)",
-    "Esc Close a dialog, menu or the search",
+    "Esc Close a dialog, menu or the search; submenus first {since=0.18.0}",
     "⌘ Z Undo a deletion, move or bulk edit while the Undo notice shows (outside text fields; in the editor: the last input)",
     "Every shortcut in this table except Esc and ⌘ Z can be changed, see Your own shortcuts.",
     "Tabs, colours, filters and scales are one stop each for Tab; inside, arrow keys, Home and End choose. Where a choice saves right away, confirm it with Enter. {since=0.18.0}",
@@ -33574,8 +33579,11 @@
     "Space / Enter Show the answer; revealed: Good or the suggestion (typed, multiple choice)",
     "1 2 3 4 Again / Hard / Good / Easy",
     "A … E Multiple choice: pick an answer",
-    "H Show hint",
-    "Z / ⌘ Z Undo last rating",
+    "H / S Hint / scratchpad",
+    "Z / ⌘ Z Undo rating or card action",
+    "- / @ Bury / suspend the card",
+    "⌘ 1 … ⌘ 4 Flag the card",
+    "I / E Card info / edit the record",
     "Esc End session"
    ]
   },
@@ -36221,7 +36229,7 @@
     "Summary: written after you stop, in the meeting's language, by your instance's AI provider. It needs at least one minute of recording and reads the transcript and the notes – including notes you add after the meeting: Re-generate summary always uses the current state. Instructions: Automatic, Status meeting, 1:1, Workshop, Customer call, or your own. Re-generate summary uses other instructions without transcribing again. Ask this meeting answers only from this block's transcript and notes, with source chips.",
     "Summary languages: German, English, French, Polish, Portuguese, Chinese, Russian and now Spanish, Italian, Dutch, Czech, Turkish and Japanese. {since=0.12.4} Hindi {since=0.15.0} and Korean as well. {since=0.17.1} Flowplan detects the language from the transcript, and the headings (Action items, Decisions, Open questions, Summary) are in the same language. When it is not clear, the block's language applies. With the workspace's Meeting languages (below), Flowplan only chooses among those.",
     "In a database: when the block is in a record's document (e.g. a \"Meetings\" database), Flowplan fills existing properties after processing: date, attendees (person), duration (number, minutes) and status (an option such as \"Done\").",
-    "From the journal: the meeting note of a journal day's event ends with a meeting block holding the event's title, date and attendees.",
+    "From the journal: the meeting note of a journal day's event ends with a meeting block holding the event's title, date and attendees. When the event is a record named after a linked record, that name is only used if everyone with the journal may read it; otherwise the note is called “Meeting”. {since=0.18.0}",
     "Settings → Workspace → Meetings (owners):",
     "– Instructions: the default for new blocks.",
     "– Meeting languages {since=0.12.4}: the languages your meetings are held in. None selected: the language is detected among all of them (as before). One: the summary is always in that language, without detection, and the speech recognition is told it as well – unless the instance sets WHISPER_LANGUAGE, which comes first. Several: only those are detected. The block's language menu then offers only those languages.",
@@ -38152,6 +38160,7 @@
     "⌘ S Save now",
     "Enter (sheet focused) Text: open a text box; lasso: select the next item, with ⇧ the one before; tape: stick a strip {since=0.18.0}",
     "Arrow keys (link or tape focused) Move it, faster while held; with ⇧ change its size {since=0.18.0}",
+    "← / → (bar focused) To the previous / next button; ↑ and ↓ choose the tool, colour and width {since=0.18.0}",
     "On Windows and Linux use Ctrl instead of ⌘ and Alt instead of ⌥. On an iPad with a keyboard the same shortcuts apply."
    ]
   },
@@ -41141,7 +41150,7 @@
    "anchor": "reading-mode",
    "paragraphs": [
     "The book icon in the top bar (on a phone Reading mode in the ⋯ menu, or ⌘ ⌥ E, quick search → > reading) opens a document for reading only: nothing changes by accident, handles and the block menu disappear – handy on the phone and when reading aloud or presenting. The pencil switches back to editing. Tasks cannot be ticked off in reading mode – hovering the box shows \"Cannot be changed in reading mode\". {since=0.9.6} The device remembers the mode per page; permissions stay the same, and others keep their own mode. Database records have the same book icon at the top of the record (see Databases).",
-    "Reading mode also leaves out changing the icon and cover and Move to trash, for pages and for opened records. Switch back to Edit when you need them. Status, date and other properties of a record can still be changed. {since=0.17.0}",
+    "Reading mode also leaves out changing the icon and cover and Move to trash, for pages and for opened records. Switch back to Edit when you need them. Status, date and other properties of a record can still be changed. {since=0.17.0} A mentioned person shows their name and e-mail address on a click, a tap or with Tab and Enter, in comments and chat as well. {since=0.18.0}",
     "Reading mode also covers everything embedded in the page. In linked databases the views stay as saved: filters, sorting, groups, columns, widths and view settings can't be changed, and records can't be reordered. The records themselves stay editable as far as your permissions allow: rename them, tick off tasks and checkboxes, change fields and drag board cards to another column. {since=0.16.0} A record opened from there follows its own mode. Other people's changes keep showing up live. Synced blocks, drawings, metrics, function graphs and extension blocks are locked in reading mode."
    ]
   },
@@ -41215,13 +41224,13 @@
    "paragraphs": [
     "You can show documents and whiteboards on a TV instead of in your own full screen: on every display you paired yourself, and on displays in the office that the administration has opened for presenting. Choose Show on a display … in the … menu, or the screen icon in the presentation's bar. You can choose among the workspace's displays that are on right now. If somebody presents there already, Flowplan asks whether you want to take over. {since=0.18.0} It also asks when a presentation of your own already runs, on another display or from another device too; after End it and show here that one ends at once.",
     "On your device the remote opens, with the current and the next slide, the speaker notes and the time:",
-    "– Next and Back, also with the arrow keys or the TV's own remote control.",
+    "– Next and Back, also with the arrow keys or the TV's own remote control. {since=0.18.0} After Tab into the remote's bar, ← and → move between its buttons; ↑ and ↓ still turn the slides.",
     "– Pointer: move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.",
     "– Zoom in enlarges the place you point at.",
     "– Control with a phone shows a QR code that opens the same remote on your phone. It obeys only you.",
     "– {since=0.18.0} Back to Flowplan leaves the remote, the presentation goes on. You are presenting. then stands at the bottom; Go on controlling opens the remote again.",
     "The display shows the page with your read rights, and never the speaker notes. Formulas appear there as text, Mermaid diagrams and videos only by name. Pages of encrypted spaces, behind a journal PIN or with page protection can't be shown.",
-    "The presentation ends with Stop, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes."
+    "The presentation ends with Stop, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes. {since=0.18.0} A remote that is open elsewhere then says what happened: you ended it on another device or in another window, you started a new presentation, or somebody else is presenting there now."
    ]
   },
   {
@@ -45157,6 +45166,7 @@
     "Tool key, then Enter Insert the element in the middle of the view; stamps and comments on the element you select after the tool key",
     "⇧ F10 To the bar of the selected element, Esc leads back",
     "Esc, then Tab Clear the selection and leave the board",
+    "Each bar is one stop for Tab; in it the arrow keys go from button to button (↑ and ↓ in the upright tool bar), Home and End to the first and last. After a click on a button the arrow keys go on moving the selected element.",
     "Screen readers read out the kind, text, frame and connections of the selected element. Drawn strokes are skipped."
    ]
   },

@@ -23,7 +23,12 @@ test("unlock loads the key pair itself", async () => {
     return Response.json({ identity: stored });
   };
   store.e2eeUser("anna");
-  await assert.rejects(store.unlock("falsch"), /Passphrase/);
+  // Only a wrong passphrase is the field's fault, not a request that fails.
+  const answer = g.fetch;
+  g.fetch = async () => Promise.reject(new TypeError("Failed to fetch"));
+  await assert.rejects(store.unlock("falsch"), (error) => error instanceof Error && !(error instanceof store.WrongPassphrase));
+  g.fetch = answer;
+  await assert.rejects(store.unlock("falsch"), store.WrongPassphrase);
   await store.unlock("ein sehr langer satz");
   assert.equal(asked, 1);
   // Another person on this device without keys: nothing of Anna's is used.

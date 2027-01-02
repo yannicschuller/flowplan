@@ -422,6 +422,7 @@ label.hit-check {
       .language-switch,
       .legal-footer a,
       .icon-color,
+      .wb-icon-colors button,
       .survey-accents button,
       .meeting-add-person,
       .upload-placeholder-cancel,
@@ -441,7 +442,7 @@ label.hit-check {
       .ai-results-remember,
       .pdf-template-check,
       .notebook-tabs button,
-      .notebook-overview-head > .notebook-chip,
+      :is(.notebook-overview-head, .notebook-outline-head) > .notebook-chip,
       .notebook-overview-close,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
@@ -457,6 +458,7 @@ label.hit-check {
       .language-switch,
       .legal-footer a,
       .icon-color,
+      .wb-icon-colors button,
       .survey-accents button,
       .meeting-add-person,
       .upload-placeholder-cancel,
@@ -476,7 +478,7 @@ label.hit-check {
       .ai-results-remember,
       .pdf-template-check,
       .notebook-tabs button,
-      .notebook-overview-head > .notebook-chip,
+      :is(.notebook-overview-head, .notebook-outline-head) > .notebook-chip,
       .notebook-overview-close,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
@@ -1639,6 +1641,11 @@ label.hit-check {
     height: 44px;
     padding: 0;
   }
+  /* One row, one height. */
+  .my-tasks-modes-row > .toolbar-chip,
+  .my-tasks-modes-row :is(.my-tasks-more, .my-tasks-props) .toolbar-chip {
+    height: 44px;
+  }
 }
 /* On phones the opened search field takes a row of its own. */
 @media (max-width: 600px) {
@@ -1661,7 +1668,7 @@ label.hit-check {
 
 /* My tasks on phones (design review, #612): "Filter (n)" next to "Liste /
    Board", its choices in a bottom sheet (components/my-tasks.tsx). */
-.toolbar-chip.my-tasks-more {
+.toolbar-chip:is(.my-tasks-more, .my-tasks-props) {
   display: inline-flex;
   align-items: center;
   padding: 0 12px;
@@ -2030,7 +2037,8 @@ label.hit-check {
 /* "Mehr" of that bar: headings, rows of icons for what is a choice (styles,
    lists, alignment), the rest in two columns. */
 .toolbar-more-label {
-  padding: var(--space-3) var(--space-2) var(--space-1);
+  /* In line with the labels of the colours (.color-menu-label). */
+  padding: var(--space-3) 2px var(--space-1);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--secondary);
@@ -2127,7 +2135,11 @@ label.hit-check {
     gap: var(--space-3);
     padding-block: 6px;
   }
-  .icon-color {
+  .wb-icon-colors {
+    gap: var(--space-3);
+  }
+  .icon-color,
+  .wb-icon-colors button {
     width: 32px;
     height: 32px;
   }

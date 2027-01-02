@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -91,6 +91,23 @@ test.afterEach(async ({ page }, info) => {
   expect(errors).toEqual([]);
 });
 const SLOW = { timeout: 30_000 };
+
+// The frame grows and shrinks with what is open and the page scrolls along.
+// Playwright only waits for a button to stand still inside its frame, and a
+// click while the frame moves goes to the page around it.
+async function pressInside(frame: Locator, name: string | RegExp) {
+  const button = frame.contentFrame().locator("#app").getByRole("button", { name });
+  await button.scrollIntoViewIfNeeded(SLOW);
+  await frame.evaluate(async (el) => {
+    for (let same = 0, last = ""; same < 10; ) {
+      await new Promise(requestAnimationFrame);
+      const { top, height } = el.getBoundingClientRect();
+      same = last === `${top} ${height}` ? same + 1 : 0;
+      last = `${top} ${height}`;
+    }
+  });
+  await button.click();
+}
 
 test("Eisenhower matrix: a task of high priority without a near due date is to be scheduled", async ({ page }) => {
   const { database, open } = await setup(page);
@@ -334,22 +351,7 @@ test("Custom calendar: a date changed in the record, and a second calendar with 
   const second = frames.nth(1).contentFrame().locator("#app");
   await expect(second.getByRole("button", { name: "Heute", exact: true })).toBeVisible(SLOW);
   const era = (app: typeof second) => app.getByRole("textbox", { name: "Zeitalter", exact: true });
-  // The frame grows and shrinks with what is open and the page scrolls along.
-  // Playwright only waits for a button to stand still inside its frame, and a
-  // click while the frame moves goes to the page around it.
-  const press = async (frame: number, name: string | RegExp) => {
-    const button = frames.nth(frame).contentFrame().locator("#app").getByRole("button", { name });
-    await button.scrollIntoViewIfNeeded();
-    await frames.nth(frame).evaluate(async (el) => {
-      for (let same = 0, last = ""; same < 10; ) {
-        await new Promise(requestAnimationFrame);
-        const { top, height } = el.getBoundingClientRect();
-        same = last === `${top} ${height}` ? same + 1 : 0;
-        last = `${top} ${height}`;
-      }
-    });
-    await button.click();
-  };
+  const press = (frame: number, name: string | RegExp) => pressInside(frames.nth(frame), name);
   await press(1, "Einrichten");
   await expect(era(second)).toHaveValue("n. R.");
   await era(second).fill("anders");
@@ -398,16 +400,17 @@ test("Custom calendar: the date picked in the record, with the settings of anoth
   await expect(calendar.getByRole("heading", { name: "Tethmarifrin, Jahr 1" })).toBeVisible();
   await expect.poll(async () => JSON.parse((await (await page.request.get(`/api/pages/${events}`)).json()).database.views.find((v: { id: string }) => v.id === "flow").flowlet.data)?.cal?.months.length, SLOW).toBe(15);
 
+  const frame = page.locator(".flowlet-host.is-record iframe.plugin-block-frame");
   const openRecord = async (title: string) => {
     await page.goto("about:blank");
     await page.goto(`/#page=${events}&row=${(await row(title)).id}`);
-    return page.frameLocator(".flowlet-host.is-record iframe.plugin-block-frame").locator("#app");
+    return frame.contentFrame().locator("#app");
   };
-  let record = await openRecord("Rat der Neun");
+  const record = await openRecord("Rat der Neun");
   await expect(record.getByText("3-ten of 2nd, Tethmarifrin, Jahr 1")).toBeVisible(SLOW);
-  await record.getByRole("button", { name: "Datum ändern" }).click();
+  await pressInside(frame, "Datum ändern");
   await record.getByRole("combobox", { name: "Monat", exact: true }).selectOption({ label: "Monat 2" });
-  await record.getByRole("button", { name: "Datum speichern" }).click();
+  await pressInside(frame, "Datum speichern");
   await expect.poll(async () => (await row("Rat der Neun")).cells, SLOW).toMatchObject({ day: 52, month: 2, text: "3-ten of 2nd, Monat 2, Jahr 1" });
   // A number typed into the record's own property counts at once.
   const { version } = (await row("Rat der Neun")) as unknown as { version: number };
@@ -415,8 +418,8 @@ test("Custom calendar: the date picked in the record, with the settings of anoth
   await expect(record.getByText("3-ten of 2nd, Monat 3, Jahr 1")).toBeVisible(SLOW);
   await expect.poll(async () => (await row("Rat der Neun")).cells.day, SLOW).toBe(92);
 
-  record = await openRecord("Ohne Tag");
-  await record.getByRole("button", { name: "Datum setzen" }).click(SLOW);
-  await record.getByRole("button", { name: "Datum speichern" }).click();
+  await openRecord("Ohne Tag");
+  await pressInside(frame, "Datum setzen");
+  await pressInside(frame, "Datum speichern");
   await expect.poll(async () => (await row("Ohne Tag")).cells.day, SLOW).toBe(0);
 });

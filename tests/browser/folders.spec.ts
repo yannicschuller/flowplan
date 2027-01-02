@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { menuLevel } from "./page-top-bar";
+import { movesWithArrows } from "./bar-keys";
 
 // Folders in the page tree (#1658): "New page" → "Ordner", files go up
 // through the button, are shown as a list and as tiles, renamed, selected
@@ -104,6 +105,7 @@ test("files are renamed, selected with the keyboard and moved; their address sta
   await page.keyboard.press("Shift+Space");
   const bar = page.getByRole("toolbar", { name: "Dateiauswahl" });
   await expect(bar).toContainText("3 ausgewählt");
+  await movesWithArrows(bar, "Verschieben …", "In Ordner kopieren …");
   // The bar and the menu of a selected file name the actions alike, and at
   // the window's lower edge the menu stands above its button.
   const more = page.getByRole("button", { name: "Aktionen für c.txt" });

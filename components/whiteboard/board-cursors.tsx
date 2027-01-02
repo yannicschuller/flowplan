@@ -3,6 +3,7 @@
 // many times a second, so they are drawn by themselves and the board's
 // elements stay as they are.
 import { useMemo, type RefObject } from "react";
+import { guestLabel } from "@/lib/guest-name";
 import type { Point } from "@/lib/whiteboard-model";
 import { useT } from "../i18n";
 import { useLive, type LiveValue } from "../live-value";
@@ -63,6 +64,7 @@ export function BoardCursors({
   const w = box?.width || 0,
     h = box?.height || 0;
   return shown.map((p) => {
+    const name = guestLabel(t, p.name);
     const s = { x: (p.x - view.x) * view.zoom, y: (p.y - view.y) * view.zoom };
     const inside = !box || (s.x >= 0 && s.y >= 0 && s.x <= w && s.y <= h);
     if (inside)
@@ -84,7 +86,7 @@ export function BoardCursors({
               strokeLinejoin="round"
             />
           </svg>
-          <span style={{ background: colorFor(p.user_id) }}>{p.name}</span>
+          <span style={{ background: colorFor(p.user_id) }}>{name}</span>
         </div>
       );
     // Someone working elsewhere on the board: a marker at the edge
@@ -97,8 +99,8 @@ export function BoardCursors({
         key={p.user_id}
         type="button"
         className="wb-cursor-edge"
-        title={t(`Zu ${p.name} springen`, `Jump to ${p.name}`)}
-        aria-label={t(`Zu ${p.name} springen`, `Jump to ${p.name}`)}
+        title={t(`Zu ${name} springen`, `Jump to ${name}`)}
+        aria-label={t(`Zu ${name} springen`, `Jump to ${name}`)}
         style={{
           left: cx,
           top: cy,
@@ -115,7 +117,7 @@ export function BoardCursors({
         <i style={{ transform: `rotate(${angle}deg)` }} aria-hidden="true">
           ➜
         </i>
-        {p.name}
+        {name}
       </button>
     );
   });

@@ -2,7 +2,8 @@
    sortable and paged table of the accounts that scrolls sideways with the
    person column held in place, a card list with a sort choice on phones,
    and one account in a side panel (a bottom sheet on phones). Prefix ux-.
-   Kept apart from globals.css (loaded after it, app/layout.tsx). */
+   Loaded with the components that use it (tests/lazy-parts.test.ts), not
+   on every page. */
 
 /* ===== The table takes the section's whole width. ===== */
 .settings-detail[data-detail="users"] .settings-detail-layout {

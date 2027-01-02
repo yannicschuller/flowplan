@@ -6,6 +6,7 @@ import { Node as PMNode } from "@tiptap/pm/model";
 import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from "y-prosemirror";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { recordTitle } from "./record-title";
 import { all, audit, id, lockFor, one, refuseKeeping, run, nowText, sql } from "./db";
 import { documentSchema } from "./document-schema";
 import { isContinuedTask, taskStatusOf } from "./task-status";
@@ -18,7 +19,6 @@ import { isGuest, memberRole, pageRole, requirePage } from "./permissions";
 import { encryptedPageIds } from "./e2ee-server";
 import { calendarRange } from "./database-calendar";
 import { visibleRows } from "./row-access";
-import { cellText } from "./cell-text";
 import {
   occurrenceDates,
   parseRecurrence,
@@ -1053,6 +1053,9 @@ export type DayEvent = {
   source: string;
   pageId?: string;
   rowId?: string;
+  // Titled by a linked record, named with the reader's rights: no title for a
+  // text that others read.
+  linked?: boolean;
   // Calendar events: their UID and attendees (meeting notes, lib/meeting-notes.ts).
   uid?: string;
   attendees?: { email: string; name: string }[];
@@ -1136,7 +1139,6 @@ export async function databaseEvents(user: Identity, workspaceId: string, date: 
       path(end?.id || start.id),
       shift(date, -1),
     )).map((r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) }) as Row & { recurrence: string | null });
-    const title = fields[0];
     for (const row of await visibleRows(user, page, candidates)) {
       const range = calendarRange(row, fields, view, zone);
       if (!range) continue;
@@ -1153,13 +1155,14 @@ export async function databaseEvents(user: Identity, workspaceId: string, date: 
       }
       if (!hit) continue;
       events.push({
-        title: cellText(row.cells[title?.id || ""]) || "Ohne Titel",
+        title: (await recordTitle(fields, row.cells, undefined, { reader: user })) || "Ohne Titel",
         start: range.start,
         end: range.end,
         timed: range.timed,
         source: page.title || "Datenbank",
         pageId: page.id,
         rowId: row.id,
+        ...(fields[0]?.type === "relation" ? { linked: true } : {}),
         calendar,
       });
       if (events.length >= 100) return events;

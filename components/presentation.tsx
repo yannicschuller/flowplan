@@ -11,13 +11,16 @@ import { prefersReducedMotion } from "@/lib/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CornersOut, Moon, Notepad, Printer, Screencast, Sun, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { ownToolbarKey, useToolbarKeys } from "./toolbar-keys";
 import { ReadOnlyDocument } from "./read-only-document";
 import { printPage } from "./print-page";
 import { planSlides } from "@/lib/slides";
 import { desktopApp } from "@/lib/native-app";
 import { applyTheme, syncThemeColor } from "@/lib/theme";
 import { useDialogFocus } from "./dialog-focus";
+import { forCard, PRESSABLE, useCardPress } from "./layer-host";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { scrollsTable } from "@/lib/wide-tables";
 
 export type Slide = { html: string; notes: string };
 export type Deck = { title: string; slides: Slide[] };
@@ -92,6 +95,7 @@ export function FittedSlide({ html, animate }: { html: string; animate: boolean 
 export function Presentation({ html, title, onClose, onShow }: { html: string; title: string; onClose: () => void; onShow?: (index: number) => void }) {
   const keyHints = useKeyboardHints();
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const deck = useMemo(() => buildDeck(html, title), [html, title]);
   const count = deck.slides.length;
   const [index, setIndex] = useState(0),
@@ -114,6 +118,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
     [count],
   );
   useDialogFocus(root);
+  const cardOpen = useCardPress(root);
   // Full screen while the browser allows it; leaving it ends the presentation.
   useEffect(() => {
     const el = root.current;
@@ -135,7 +140,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
   // Keys win over the app's own shortcuts while presenting.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || forCard(root.current, e)) return;
       const at = indexRef.current;
       const step: Record<string, number> = {
         ArrowRight: at + 1,
@@ -156,9 +161,11 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
         closeRef.current();
         return;
       }
-      if (!(e.key in step)) return;
-      // Buttons of the controls keep Enter and Space.
-      if ((e.key === "Enter" || e.key === " ") && (e.target as HTMLElement | null)?.closest?.("button, a")) return;
+      if (!(e.key in step) || scrollsTable(e)) return;
+      // Buttons of the controls and in the text keep Enter and Space, those of
+      // the controls the arrow keys as well once the keyboard is there.
+      if (ownToolbarKey(e)) return;
+      if ((e.key === "Enter" || e.key === " ") && (e.target as HTMLElement | null)?.closest?.(PRESSABLE)) return;
       e.preventDefault();
       e.stopPropagation();
       go(step[e.key]);
@@ -212,7 +219,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
   const reducedMotion = prefersReducedMotion();
   const slide = deck.slides[index];
   const interactive = (target: EventTarget | null) =>
-    !!(target as HTMLElement | null)?.closest?.("a, button, input, textarea, select, summary, video, audio, iframe, details, .presentation-controls");
+    !!(target as HTMLElement | null)?.closest?.(`${PRESSABLE}, input, textarea, select, summary, video, audio, iframe, details, .presentation-controls, .link-preview`);
   return (
     <div
       ref={root}
@@ -230,7 +237,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
       <div
         className="presentation-body"
         onClick={(e) => {
-          if (interactive(e.target) || window.getSelection()?.toString()) return;
+          if (cardOpen.current || interactive(e.target) || window.getSelection()?.toString()) return;
           const rect = e.currentTarget.getBoundingClientRect();
           go(e.clientX - rect.left < rect.width / 3 ? index - 1 : index + 1);
         }}
@@ -238,14 +245,15 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
       >
         <FittedSlide key={index} html={slide.html} animate={!reducedMotion} />
       </div>
-      <div className="presentation-controls" role="toolbar" aria-label={t("Präsentation steuern", "Control the presentation")}>
-        <button type="button" className="icon-button" onClick={() => go(index - 1)} disabled={index === 0} aria-label={t("Vorherige Folie", "Previous slide")}>
+      <div ref={toolbarKeys} className="presentation-controls" role="toolbar" aria-label={t("Präsentation steuern", "Control the presentation")}>
+        {/* Not disabled at the ends: the focus would go on to the next button, which opens a window. */}
+        <button type="button" className="icon-button" onClick={() => go(index - 1)} aria-disabled={index === 0 || undefined} aria-label={t("Vorherige Folie", "Previous slide")}>
           <ArrowLeft size={18} />
         </button>
         <span className="presentation-counter" aria-live="polite">
           {t(`Folie ${index + 1} von ${count}`, `Slide ${index + 1} of ${count}`)}
         </span>
-        <button type="button" className="icon-button" onClick={() => go(index + 1)} disabled={index === count - 1} aria-label={t("Nächste Folie", "Next slide")}>
+        <button type="button" className="icon-button" onClick={() => go(index + 1)} aria-disabled={index === count - 1 || undefined} aria-label={t("Nächste Folie", "Next slide")}>
           <ArrowRight size={18} />
         </button>
         <span className="presentation-separator" aria-hidden="true" />
@@ -260,7 +268,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
         <button type="button" className="icon-button" onClick={() => setDark((v) => !v)} aria-label={dark ? t("Helle Folien", "Light slides") : t("Dunkle Folien", "Dark slides")} title={dark ? t("Helle Folien", "Light slides") : t("Dunkle Folien", "Dark slides")}>
           {dark ? <Sun size={18} /> : <Moon size={18} />}
         </button>
-        <button type="button" className="icon-button" onClick={() => setPrinting(true)} disabled={printing} aria-label={t("Folien drucken oder als PDF sichern", "Print slides or save as PDF")} title={t("Folien drucken / PDF", "Print slides / PDF")}>
+        <button type="button" className="icon-button" onClick={() => setPrinting(true)} aria-disabled={printing || undefined} aria-label={t("Folien drucken oder als PDF sichern", "Print slides or save as PDF")} title={t("Folien drucken / PDF", "Print slides / PDF")}>
           <Printer size={18} />
         </button>
         <button type="button" className="icon-button" onClick={() => enterFullscreen(root.current)} aria-label={t("Vollbild", "Full screen")} title={t("Vollbild", "Full screen")}>

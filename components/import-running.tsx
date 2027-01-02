@@ -9,14 +9,18 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
 import { cancelImport, ImportCancelled, waitForJob, type JobState, type JobStep, type RunningJob } from "./import-client";
 
-export type Progress = { phase: "upload" | "work"; share: number | null; step?: JobStep; done?: number; total?: number };
+// `waiting`: no answer from the server, the next try follows. `stopping`:
+// cancelled, what is under way comes to its end.
+export type Progress = { phase: "upload" | "work"; share: number | null; step?: JobStep; done?: number; total?: number; waiting?: boolean; stopping?: boolean };
 
 export function ProgressLine({ progress }: { progress: Progress }) {
   const t = useT();
   const percent = Math.round((progress.share || 0) * 100);
   const step = progress.step;
+  const noConnection = progress.waiting && t("Keine Verbindung zum Server. Der Import versucht es weiter.", "No connection to the server. The import keeps trying.");
   const text =
-    progress.total !== undefined
+    noConnection ||
+    (progress.total !== undefined
       ? t(`Datei ${(progress.done || 0) + 1} von ${progress.total} …`, `File ${(progress.done || 0) + 1} of ${progress.total} …`)
       : progress.phase === "upload"
         ? progress.share === null
@@ -34,14 +38,14 @@ export function ProgressLine({ progress }: { progress: Progress }) {
                   : t(`Seite ${step.done} von ${step.total} wird gespeichert … ${percent} %`, `Saving page ${step.done} of ${step.total} … ${percent} %`)
           : progress.share
             ? t(`Wird verarbeitet … ${percent} %`, `Processing … ${percent} %`)
-            : t("Wird verarbeitet …", "Processing …");
+            : t("Wird verarbeitet …", "Processing …"));
   return (
     <div className="import-wizard-progress">
       <progress max={1} value={progress.share ?? undefined} aria-label={t("Fortschritt", "Progress")} />
       <span>{text}</span>
       {/* Only the phase is read out, not every page and percent. */}
       <span className="sr-only" role="status">
-        {progress.phase === "upload" ? t("Wird hochgeladen …", "Uploading …") : t("Wird verarbeitet …", "Processing …")}
+        {noConnection || (progress.phase === "upload" ? t("Wird hochgeladen …", "Uploading …") : t("Wird verarbeitet …", "Processing …"))}
       </span>
     </div>
   );

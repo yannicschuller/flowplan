@@ -188,38 +188,43 @@ export function DatabaseToolbarChips({
           )}
         </ChipPopover>
       )}
-      {propertiesShown && (
-        <ChipPopover
-          icon={<Columns size={15} />}
-          label={properties.label}
-          name={name(t("Eigenschaften", "Properties"), properties)}
-          active={properties.active}
-          panelLabel={t("Sichtbare Eigenschaften", "Visible properties")}
-        >
-          {(close) => (
-            <PropertiesChipBody
-              view={view}
-              fields={fields}
-              editable={editable}
-              updateView={updateView}
-              onConfigure={() => {
-                close();
-                onConfigure();
-              }}
-            />
+      {/* One piece of the row: the icon alone never goes to a line of its own (#2081). */}
+      {(propertiesShown || editable) && (
+        <div className="toolbar-chip-pair">
+          {propertiesShown && (
+            <ChipPopover
+              icon={<Columns size={15} />}
+              label={properties.label}
+              name={name(t("Eigenschaften", "Properties"), properties)}
+              active={properties.active}
+              panelLabel={t("Sichtbare Eigenschaften", "Visible properties")}
+            >
+              {(close) => (
+                <PropertiesChipBody
+                  view={view}
+                  fields={fields}
+                  editable={editable}
+                  updateView={updateView}
+                  onConfigure={() => {
+                    close();
+                    onConfigure();
+                  }}
+                />
+              )}
+            </ChipPopover>
           )}
-        </ChipPopover>
-      )}
-      {editable && (
-        <button
-          type="button"
-          className="toolbar-chip toolbar-chip-icon"
-          title={t("Ansicht und Eigenschaften", "View and properties")}
-          aria-label={t("Ansicht und Eigenschaften", "View and properties")}
-          onClick={onConfigure}
-        >
-          <SlidersHorizontal size={16} />
-        </button>
+          {editable && (
+            <button
+              type="button"
+              className="toolbar-chip toolbar-chip-icon"
+              title={t("Ansicht und Eigenschaften", "View and properties")}
+              aria-label={t("Ansicht und Eigenschaften", "View and properties")}
+              onClick={onConfigure}
+            >
+              <SlidersHorizontal size={16} />
+            </button>
+          )}
+        </div>
       )}
     </>
   );
@@ -252,7 +257,7 @@ export function FilterChipBody({
   save: (group: FilterGroup) => Promise<unknown>;
   onAdvanced: () => void;
   // The bottom sheet on phones (#992): each condition as a card headed by
-  // its sentence, "Zurücksetzen" and "Fertig" at the sheet's foot.
+  // its sentence, "Alle entfernen" and "Fertig" at the sheet's foot.
   phone?: { onDone: () => void };
   me?: string;
   // Opens with a new condition on this property (#1793).
@@ -349,7 +354,7 @@ export function FilterChipBody({
       </span>
       {editable && draft.rules.length > 0 && (
         <button type="button" className="button" onClick={clear}>
-          {t("Zurücksetzen", "Reset")}
+          {t("Alle entfernen", "Remove all")}
         </button>
       )}
       <button type="button" className="button primary" onClick={phone.onDone}>
@@ -425,7 +430,7 @@ export function FilterChipBody({
           return (
             <div key={index} role="group" aria-label={label} className="phone-condition">
               <div className="phone-condition-head">
-                <strong>{filterSentence({ index, field: node.field, condition: node }, fields, t, members, recordNames(node.field, { fields, related, schemas: relatedSchemas }, t))}</strong>
+                <strong>{filterSentence({ index, field: node.field, condition: node }, fields, t, members, recordNames(node.field, { fields, related, schemas: relatedSchemas, members }, t))}</strong>
                 {removeButton}
               </div>
               <div className="chip-condition">
@@ -548,7 +553,8 @@ export function SortChipBody({
   fields: Field[];
   editable: boolean;
   updateView: (patch: Partial<View>) => Promise<unknown>;
-  // In the phone's sheet: added like a filter's condition.
+  // In the phone's sheet: added like a filter's condition, and "Alle
+  // entfernen" stands at the sheet's foot (components/database-phone.tsx).
   phone?: boolean;
 }) {
   const t = useT();
@@ -638,7 +644,7 @@ export function SortChipBody({
           <Plus size={phone ? 16 : 14} />
           {t("Sortierung hinzufügen", "Add sorting")}
         </button>
-        {view.sorts.length > 0 && (
+        {!phone && view.sorts.length > 0 && (
           <button type="button" className="text-button danger" onClick={() => updateView({ sorts: [] })}>
             {t("Alle entfernen", "Remove all")}
           </button>

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { test, expect, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { zipEntries } from "../../lib/office-doc-losses";
+import { movesWithArrows } from "./bar-keys";
 
 // The text document editor: a document made in a folder opens in Flowplan's
 // own editor, takes text and a style, keeps both after a reload, and somebody
@@ -54,6 +55,15 @@ test("a text document: made in a folder, written by two people", async ({ page: 
   await expect(pages(tab)).toContainText("Unser Angebot");
   await tab.screenshot({ path: `test-results/office-document/editor-${info.project.name}.png` });
   expect(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (info.project.name === "mobile") {
+    // The zoom, its value included: a finger hits all three.
+    const zoom = tab.locator(".office-doc-zoom button");
+    await expect(zoom).toHaveCount(3);
+    for (const button of await zoom.all()) {
+      const box = (await button.boundingBox())!;
+      expect(Math.min(box.width, box.height), (await button.textContent()) || (await button.getAttribute("aria-label"))!).toBeGreaterThanOrEqual(43.5);
+    }
+  }
   await expect(tab.getByText("Gespeichert", { exact: true })).toBeAttached({ timeout: 30_000 });
 
   await tab.reload();
@@ -151,6 +161,44 @@ test("a text document: a menu stays open when somebody else begins to write", as
   await expect(menu).toBeVisible();
   await other.context().close();
   await doc.done();
+});
+
+test("a text document: the tools and their menus with the arrow keys", async ({ page: tab }, info) => {
+  test.skip(info.project.name !== "desktop", "a keyboard");
+  test.setTimeout(120_000);
+  const { done } = await fresh(tab, info, "Tasten");
+  await tab.keyboard.type("Wort");
+  const tools = tab.getByRole("toolbar", { name: "Formatierung" });
+  await movesWithArrows(tools, /^Fett/, /^Kursiv/);
+  // With the mouse a tool leaves the caret in the text.
+  await tools.getByRole("button", { name: /^Fett/ }).click();
+  await tab.keyboard.type("laut");
+  await expect(pages(tab)).toContainText("Wortlaut");
+
+  const insert = tools.getByRole("button", { name: "Einfügen", exact: true });
+  await insert.focus();
+  await tab.keyboard.press("Enter");
+  const item = (name: string) => tab.getByRole("menuitem", { name });
+  await expect(item("Seitenumbruch")).toBeFocused();
+  await tab.keyboard.press("ArrowDown");
+  await expect(item("Fußnote")).toBeFocused();
+  await tab.keyboard.press("End");
+  await expect(item("Inhaltsverzeichnis")).toBeFocused();
+  await tab.keyboard.press("Escape");
+  await expect(tab.getByRole("menu", { name: "Einfügen" })).toHaveCount(0);
+
+  // The size of a table: a step to the side is a column, one down a row.
+  await tools.getByRole("button", { name: "Tabelle einfügen" }).focus();
+  await tab.keyboard.press("Enter");
+  await expect(item("1 Zeilen, 1 Spalten")).toBeFocused();
+  await tab.keyboard.press("ArrowRight");
+  await tab.keyboard.press("ArrowDown");
+  await expect(item("2 Zeilen, 2 Spalten")).toBeFocused();
+  await tab.keyboard.press("ArrowLeft");
+  await expect(item("2 Zeilen, 1 Spalten")).toBeFocused();
+  await tab.keyboard.press("Enter");
+  await expect(tools.getByRole("button", { name: "Tabelle", exact: true })).toBeVisible();
+  await done();
 });
 
 test("a text document: table of contents", async ({ page: tab }, info) => {

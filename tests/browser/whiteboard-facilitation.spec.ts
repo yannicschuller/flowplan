@@ -175,6 +175,12 @@ test("phone: the private mode banner and the estimation panel fit the screen", a
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
   }
+  // Undo and redo stay in reach above the banner (#2081).
+  await expect(async () => {
+    const undo = (await wb.getByRole("toolbar", { name: "Rückgängig und Wiederholen", exact: true }).boundingBox())!,
+      banner = (await wb.locator(".wb-private-banner").boundingBox())!;
+    expect(banner.y).toBeGreaterThanOrEqual(undo.y + undo.height);
+  }).toPass({ timeout: 5000 });
   // The icon stands beside the text, not on a line of its own (#2069).
   const beside = await wb.locator(".wb-private-banner").evaluate((banner) => {
     const icon = banner.querySelector("svg")!.getBoundingClientRect(),

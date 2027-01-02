@@ -1,0 +1,11 @@
+{
+  "section": "fixes",
+  "de": "Handy: Ein Menü in der Navigation schließt sich nicht mehr von selbst, wenn man es sofort nach dem Öffnen der Navigation antippt. Bearbeiten → Wiederholen funktioniert in Chrome und der Desktop-App jetzt auch, wenn du mit ⌘Z oder Strg+Z rückgängig gemacht hast.",
+  "en": "Phone: a menu in the navigation no longer closes by itself when you tap it right after opening the navigation. Edit → Redo now also works in Chrome and the desktop app after undoing with ⌘Z or Ctrl+Z.",
+  "fr": "Téléphone : un menu de la navigation ne se referme plus tout seul si on le touche juste après avoir ouvert la navigation. Édition → Rétablir fonctionne maintenant aussi dans Chrome et l’application de bureau après une annulation avec ⌘Z ou Ctrl+Z.",
+  "zh": "手机：打开导航后立即点开其中的菜单，菜单不再自动关闭。在 Chrome 和桌面应用中，使用 ⌘Z 或 Ctrl+Z 撤销后，“编辑 → 重做”现在也有效。",
+  "issues": [
+    1987,
+    2081
+  ]
+}

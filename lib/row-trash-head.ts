@@ -14,6 +14,10 @@ export type TrashHead = {
   row: { id: string; access: string; created_by: string | null };
   grants: RowGrant[];
   subPages?: TrashedSubPages;
+  // Titled by linked records: which ones, for lib/row-trash.ts to name to
+  // each reader of the trash those they may read. Records trashed by an older
+  // version have none and keep the title stored with them.
+  linked?: { relationPage?: string; ids: unknown[] };
 };
 export const trashHead = (payload: { row: Record<string, unknown>; grants?: RowGrant[]; subPages?: TrashedSubPages }): TrashHead => ({
   row: {

@@ -8,6 +8,7 @@ import { Monitor } from "@phosphor-icons/react";
 import type { PresentTarget } from "@/lib/displays/present";
 import { confirmAsk } from "../confirm-dialog";
 import { useT } from "../i18n";
+import { LoadState } from "../load-state";
 import { api, ApiError, Modal, reportError } from "../ui";
 import type { ShowRequest } from "./show-on-display";
 import "@/app/present-remote.css";
@@ -15,15 +16,16 @@ import "@/app/present-remote.css";
 export function PresentDialog({ request, onStart, onClose }: { request: ShowRequest; onStart: (id: string) => void; onClose: () => void }) {
   const t = useT();
   const [displays, setDisplays] = useState<PresentTarget[] | null>(null),
+    [failed, setFailed] = useState<unknown>(null),
     [busy, setBusy] = useState("");
   const load = useCallback(async () => {
+    setFailed(null);
     try {
       setDisplays((await api<{ displays: PresentTarget[] }>(`/api/displays/present?page=${encodeURIComponent(request.pageId)}`)).displays);
     } catch (e) {
-      reportError(e);
-      onClose();
+      setFailed(e);
     }
-  }, [request.pageId, onClose]);
+  }, [request.pageId]);
   useEffect(() => void load(), [load]);
   const start = async (display: PresentTarget) => {
     setBusy(display.id);
@@ -62,8 +64,10 @@ export function PresentDialog({ request, onStart, onClose }: { request: ShowRequ
   };
   return (
     <Modal open onClose={onClose} title={t("Auf Bildschirm zeigen", "Show on a display")} className="present-dialog">
-      {!displays ? (
-        <p role="status">{t("Wird geladen …", "Loading …")}</p>
+      {!displays || failed !== null ? (
+        <LoadState size="sm" error={failed} onRetry={() => void load()}>
+          <p role="status">{t("Wird geladen …", "Loading …")}</p>
+        </LoadState>
       ) : !displays.length ? (
         <p>{t("Gerade ist kein Display an, auf dem du präsentieren darfst. Schalte deines ein und versuch es noch einmal.", "No display you may present on is on right now. Switch yours on and try again.")}</p>
       ) : (

@@ -25,7 +25,7 @@ Jede Überschrift lässt sich **einklappen**: Der kleine Pfeil links neben der �
 
 Das Buch-Symbol oben in der Leiste (auf dem Telefon **Lesemodus** im Menü `⋯`, oder ++⌘ ⌥ E++, Schnellsuche → `> lesemodus`) öffnet ein Dokument **nur zum Lesen**: Nichts lässt sich versehentlich ändern, Griffe und Blockmenü verschwinden – praktisch auf dem Handy und beim Vorlesen oder Präsentieren. Der Stift wechselt zurück zum Bearbeiten. Aufgaben lassen sich im Lesemodus nicht abhaken – das Kästchen zeigt beim Darüberfahren „Im Lesemodus nicht änderbar“. {since=0.9.6} Das Gerät merkt sich den Modus pro Seite; die Rechte ändern sich dadurch nicht, und andere sehen weiter ihren eigenen Modus. Datenbank-Einträge haben dasselbe Buch-Symbol oben im Eintrag (siehe [Datenbanken](/databases)).
 
-Im Lesemodus fehlen außerdem Symbol und Cover zum Ändern und **In den Papierkorb**, bei Seiten wie bei geöffneten Einträgen. Schalte zurück auf **Bearbeiten**, wenn du sie brauchst. Status, Datum und andere Eigenschaften eines Eintrags bleiben änderbar. {since=0.17.0}
+Im Lesemodus fehlen außerdem Symbol und Cover zum Ändern und **In den Papierkorb**, bei Seiten wie bei geöffneten Einträgen. Schalte zurück auf **Bearbeiten**, wenn du sie brauchst. Status, Datum und andere Eigenschaften eines Eintrags bleiben änderbar. {since=0.17.0} Eine erwähnte Person zeigt auf Klick, Antippen oder mit <kbd>Tab</kbd> und <kbd>Enter</kbd> Name und E-Mail-Adresse, ebenso in Kommentaren und im Chat. {since=0.18.0}
 
 Der Lesemodus gilt auch für alles, was in der Seite eingebettet ist. In **verknüpften Datenbanken** bleiben die Ansichten, wie sie gespeichert sind: Filter, Sortierung, Gruppen, Spalten, Breiten und Ansichtseinstellungen lassen sich nicht ändern, Einträge nicht umsortieren. Die Einträge selbst bearbeitest du weiter, soweit deine Rechte es erlauben: umbenennen, Aufgaben und Kästchen abhaken, Felder ändern und Karten im Board in eine andere Spalte ziehen. {since=0.16.0} Ein von dort geöffneter Eintrag folgt seinem eigenen Modus. Änderungen anderer erscheinen weiter live. Synchronisierte Blöcke, Zeichnungen, Kennzahlen, Funktionsgraphen und Erweiterungsblöcke sind im Lesemodus gesperrt.
 
@@ -82,7 +82,7 @@ Dokumente und Whiteboards zeigst du statt im eigenen Vollbild auch auf einem Fer
 
 Auf deinem Gerät öffnet sich die **Fernbedienung** mit der aktuellen und der nächsten Folie, den Sprechernotizen und der Zeit:
 
-- **Weiter** und **Zurück**, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers.
+- **Weiter** und **Zurück**, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers. {since=0.18.0} Nach <kbd>Tab</kbd> in die Leiste der Fernbedienung gehen <kbd>←</kbd> und <kbd>→</kbd> zwischen ihren Knöpfen hin und her; <kbd>↑</kbd> und <kbd>↓</kbd> blättern weiterhin.
 - **Zeiger:** Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.
 - **Vergrößern** zoomt an die Stelle, auf die du zeigst.
 - **Mit dem Handy steuern** zeigt einen QR-Code, der dieselbe Fernbedienung auf deinem Handy öffnet. Sie gehorcht nur dir.
@@ -90,7 +90,7 @@ Auf deinem Gerät öffnet sich die **Fernbedienung** mit der aktuellen und der n
 
 Der Bildschirm zeigt die Seite mit deinen Leserechten, **Sprechernotizen nie**. Formeln erscheinen dort als Text, Mermaid-Diagramme und Videos nur mit Namen. Seiten aus verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen.
 
-Die Präsentation endet mit **Beenden**, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist.
+Die Präsentation endet mit **Beenden**, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist. {since=0.18.0} Eine Fernbedienung, die woanders offen ist, sagt dann, was geschehen ist: Du hast sie auf einem anderen Gerät oder in einem anderen Fenster beendet, du hast eine neue Präsentation gestartet, oder jemand anderes präsentiert dort jetzt.
 
 ### Folien als PDF
 

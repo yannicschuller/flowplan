@@ -34,7 +34,7 @@ Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegun
 | <kbd>⌘</kbd> <kbd>]</kbd> oder <kbd>⌥</kbd> <kbd>→</kbd> | Vorwärts zur nächsten Seite |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>A</kbd> / <kbd>D</kbd> | Eingehenden [Anruf](/calls#anrufe-im-chat) annehmen / ablehnen, auch beim Schreiben {since=0.18.0} |
 | – | Helles oder dunkles Design (nur mit eigenem Kürzel) |
-| <kbd>Esc</kbd> | Dialog, Menü oder Suche schließen |
+| <kbd>Esc</kbd> | Dialog, Menü oder Suche schließen; Untermenüs zuerst {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>Z</kbd> | Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit **Rückgängig** sichtbar ist (außerhalb von Textfeldern; im Editor: die letzte Eingabe) |
 
 Alle Kürzel dieser Tabelle außer <kbd>Esc</kbd> und <kbd>⌘</kbd> <kbd>Z</kbd> lassen sich ändern, siehe [Eigene Tastenkürzel](#eigene-tastenkuerzel).
@@ -163,8 +163,11 @@ Im [Fokusmodus](/flashcards#lernen-im-fokusmodus) einer Lernsitzung. Ein Kürzel
 | <kbd>Leertaste</kbd> / <kbd>Enter</kbd> | Antwort zeigen; aufgedeckt: Gut oder der Vorschlag (Eintippen, Multiple Choice) |
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Nochmal / Schwer / Gut / Leicht |
 | <kbd>A</kbd> … <kbd>E</kbd> | Multiple Choice: Antwort wählen |
-| <kbd>H</kbd> | Hinweis zeigen |
-| <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>Z</kbd> | Letzte Wertung rückgängig |
+| <kbd>H</kbd> / <kbd>S</kbd> | Hinweis / Notizzettel |
+| <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>Z</kbd> | Wertung oder Kartenaktion rückgängig |
+| <kbd>-</kbd> / <kbd>@</kbd> | Karte zurückstellen / aussetzen |
+| ++⌘ 1++ … ++⌘ 4++ | Karte markieren |
+| <kbd>I</kbd> / <kbd>E</kbd> | Karteninfo / Eintrag bearbeiten |
 | <kbd>Esc</kbd> | Sitzung beenden |
 
 ## Tabs {since=0.9.6}

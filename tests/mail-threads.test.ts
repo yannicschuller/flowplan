@@ -200,6 +200,8 @@ test("contacts from a database: the title as name, e-mail properties, else text 
   const rows = [{ cells: { t: "Clara Kunde", m: "Clara@Kunde.de", n: "x@y.de" } }, { cells: { t: "Doppelt", m: "clara@kunde.de" } }, { cells: { t: "Ohne", m: "keine adresse" } }];
   assert.deepEqual(contactsFromRecords(fields, rows), [{ name: "Clara Kunde", address: "clara@kunde.de" }]);
   assert.deepEqual(contactsFromRecords([fields[0], fields[2]], [{ cells: { t: "Dora", n: "dora@x.de" } }]), [{ name: "Dora", address: "dora@x.de" }]);
+  // A person or a linked record as the title: its ID is no name.
+  assert.deepEqual(contactsFromRecords([{ ...fields[0], type: "person" }, fields[1]], [{ cells: { t: "0b9c2f6e-user", m: "eva@x.de" } }]), [{ name: "", address: "eva@x.de" }]);
   const suggestions = suggestAddresses("cla", { members: [], recents: [], contacts: [{ name: "Clara Kunde", address: "clara@kunde.de" }] });
   assert.deepEqual(suggestions, [{ name: "Clara Kunde", address: "clara@kunde.de", source: "contact" }]);
 });

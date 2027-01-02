@@ -36,7 +36,7 @@ Like Notion, Flowplan can link back to the record in the pull or merge request i
 
 When a pull/merge request names ticket numbers of this database, Flowplan writes **one** comment, e.g. `Linked in Flowplan: [WEB-123 Login form](…)` – one line per record, with a link to the record. Later events (edited title, merged, closed) **update the same comment** instead of writing new ones; if all numbers are gone, it says “No longer linked in Flowplan.”
 
-- The comment shows the ticket number and title. For **private records** and databases behind a journal PIN, only the ticket number; nothing is written for databases in the trash or in encrypted spaces.
+- The comment shows the ticket number and title. For **private records**, databases behind a journal PIN and records whose title is a person or relation, only the ticket number {since=0.18.0}; nothing is written for databases in the trash or in encrypted spaces.
 - The token is stored encrypted, never shown again and only sent to the server it was entered for. A webhook from another provider or server does not get it. Self-hosted servers are allowed by the administrators with [`ISSUE_SYNC_ALLOWED_HOSTS`](/configuration-integrations#integrations), as for the issue sync; internal addresses are blocked.
 - The comment is written in the background – the webhook answers at once, even when the Git server is slow. Errors (e.g. `403` for a missing permission) show in the dialog under **Last back-link failed**. Flowplan writes at most 30 comments per minute and connection.
 - Without a token nothing changes: Flowplan writes nothing to the repository. **Remove token** switches the back-link off.

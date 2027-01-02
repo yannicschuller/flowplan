@@ -95,6 +95,7 @@ test("required property: settings, missing marks, no empty choice, refused clear
   await note.press("Enter");
   await expect(fullRow.getByRole("alert")).toHaveText("„Notiz“ ist ein Pflichtfeld und kann nicht leer sein.");
   await expect(fullRow.getByRole("textbox", { name: "Notiz" })).toHaveText("Text");
+  await expect(fullRow.getByRole("textbox", { name: "Notiz" })).toBeFocused();
   await page.screenshot({ path: info.outputPath(`refused-${info.project.name}.png`) });
   expect((await read()).rows.find((r: { id: string }) => r.id === full.id).cells.note).toBe("Text");
   expect(errors).toEqual([]);

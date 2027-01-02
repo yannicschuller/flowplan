@@ -139,21 +139,22 @@ export default function SlidesPresenter({ id }: { id: string }) {
             {t("Beenden", "End||stop showing")}
           </button>
         </header>
-        {!shown.full && <p className="osp-hint">{t("Zieh das Fenster mit den Folien auf den Bildschirm für dein Publikum und drück dort F für Vollbild.", "Drag the window with the slides to your audience's screen and press F there for full screen.")}</p>}
+        {!shown.full && <p className="osp-hint">{t("Zieh das Fenster mit den Folien auf den Bildschirm für dein Publikum und schalte es dort auf Vollbild.", "Drag the window with the slides to your audience's screen and switch it to full screen there.")}</p>}
         <section className="osp-now" aria-label={t("Aktuelle Folie", "Current slide")}>
           <Fit shown={shown} page={ended ? null : shown.now}>
             <p>{t("Ende der Präsentation", "End of the presentation")}</p>
           </Fit>
         </section>
         <nav className="osp-steps" aria-label={t("Folien", "Slides")}>
-          <button type="button" className="button" onClick={() => ask("back")} disabled={!at && !ended}>
+          {/* Not disabled at the ends: the focus would be lost, and the next press go on. */}
+          <button type="button" className="button" onClick={() => ask("back")} aria-disabled={(!at && !ended) || undefined}>
             <CaretLeft size={16} aria-hidden />
             {t("Zurück", "Back")}
           </button>
           <span className="osp-count" aria-live="polite">
             {t(`Folie ${at + 1} von ${count}`, `Slide ${at + 1} of ${count}`)}
           </span>
-          <button type="button" className="button primary" onClick={() => ask("next")} disabled={ended}>
+          <button type="button" className="button primary" onClick={() => !ended && ask("next")} aria-disabled={ended || undefined}>
             {t("Weiter", "Next")}
             <CaretRight size={16} aria-hidden />
           </button>

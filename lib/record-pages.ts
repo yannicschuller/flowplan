@@ -17,11 +17,11 @@
 //
 // Duplicating a record copies the record alone (as before): its sub-pages
 // can be big trees of their own and are duplicated as pages when wanted.
+import { recordTitle } from "./record-title";
 import { all, one, run } from "./db";
 import { HttpError } from "./auth";
 import { requireRow } from "./row-documents";
 import { rowRole } from "./row-access";
-import { cellText } from "./cell-text";
 import { trashPageTree } from "./page-trash";
 import { purgePages } from "./workspace-lifecycle";
 import { claimTicketPrefix } from "./ticket-refs";
@@ -147,7 +147,7 @@ export async function recordParents(user: Identity, pages: Page[]): Promise<Reco
     if (!row || !(await rowRole(user, database, row))) continue;
     if (!fieldsOf.has(pageId))
       fieldsOf.set(pageId, JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]"));
-    const title = cellText((JSON.parse(row.cells) as Record<string, unknown>)[fieldsOf.get(pageId)![0]?.id || "title"]);
+    const title = await recordTitle(fieldsOf.get(pageId)!, JSON.parse(row.cells), undefined, { reader: user });
     out.push({ pageId, rowId, title: title || "", icon: row.icon || "" });
   }
   return out;

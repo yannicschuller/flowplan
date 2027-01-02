@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { toggleReadingMode } from "./page-top-bar";
 
 // #256: a document table wider than the page showed a horizontal scrollbar
 // that could not be dragged or clicked (Edge on Windows, classic
@@ -176,6 +177,41 @@ test("a wide table scrolls sideways: scrollbar thumb and track, shift+wheel, whe
   await expect.poll(() => scrollLeft(wrapper)).toBeGreaterThan(500);
   expect(await caretInView()).toBe(true);
   expect(errors).toEqual([]);
+});
+
+// #2081: where a text is only read nothing in the table takes the keyboard.
+test("with the keyboard: a wide table that is read is a Tab stop, one that fits or is written in is none", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "a keyboard");
+  const { host, command } = await tablePage(page, `${wide("Eine breite Tabelle")}<table><tbody><tr><td><p>passt</p></td></tr></tbody></table>`);
+  await page.goto(`/#page=${host.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const boxes = editor.locator(".tableWrapper");
+  await expect(boxes).toHaveCount(2, { timeout: 30_000 });
+  await expect(boxes.first()).not.toHaveAttribute("tabindex");
+  const scrolls = async (box: Locator) => {
+    await box.focus();
+    await expect(box).toBeFocused();
+    for (let i = 0; i < 5; i++) await box.press("ArrowRight");
+    await expect.poll(() => scrollLeft(box)).toBeGreaterThan(50);
+  };
+  await toggleReadingMode(page);
+  const wideOne = editor.getByRole("group", { name: "Eine breite Tabelle" });
+  await expect(wideOne).toHaveAttribute("tabindex", "0");
+  await expect(boxes.nth(1)).not.toHaveAttribute("tabindex");
+  await scrolls(wideOne);
+  await toggleReadingMode(page, "Bearbeiten");
+  await expect(boxes.first()).not.toHaveAttribute("tabindex");
+
+  await command({ action: "page.publish", pageId: host.id, enabled: true });
+  const token = (await (await page.request.get(`/api/pages/${host.id}`)).json()).page.public_token;
+  await page.goto(`/share/${token}`);
+  const published = page.getByRole("group", { name: "Eine breite Tabelle" });
+  await scrolls(published);
+  await expect(page.locator(".document-editor .tableWrapper").nth(1)).not.toHaveAttribute("tabindex");
+  // Everything fits once the window is wide enough for it: no Tab stop.
+  await page.addStyleTag({ content: ".document-editor .tableWrapper td, .document-editor .tableWrapper th { display: none; }" });
+  await expect(page.locator(".document-editor .tableWrapper").first()).not.toHaveAttribute("tabindex");
+  await command({ action: "page.delete", pageId: host.id });
 });
 
 test("published: a wide table scrolls in its own box, not the whole page", async ({ page, browser }, info) => {

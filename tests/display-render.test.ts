@@ -22,7 +22,7 @@ const { checkContent, renderContent, renderMedia, mediaHosts, documentBlocks, Re
 const { readMediaId, mediaId } = await import("../lib/displays/render/media-id");
 const { rasterSvg } = await import("../lib/displays/render/svg");
 const { forgetMedia } = await import("../lib/displays/render/picture");
-const { board: renderBoard, chart, openDatabase } = await import("../lib/displays/render/records");
+const { announcements, board: renderBoard, calendar, chart, openDatabase, recordName } = await import("../lib/displays/render/records");
 const sharp = (await sharpModule())!;
 
 async function user(name: string): Promise<Identity> {
@@ -278,6 +278,53 @@ test("a chart has at most 40 points, the rest summed up as Other", async () => {
   assert.equal(data.points.length, 40);
   assert.equal(data.points.at(-1)!.label, "Other");
   assert.equal(data.points.reduce((sum, p) => sum + p.value, 0), position, "nothing is lost");
+});
+
+test("records linked to one titled by a person: a board's column and a chart's points have the name (#2081)", async () => {
+  const define = (pageId: string, fields: unknown[], views: unknown[] = []) => run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pageId);
+  const team = await page("database", "Team"),
+    jobs = await page("database", "Jobs");
+  await define(team, [{ id: "title", name: "Who", type: "person" }]);
+  await define(jobs, [{ id: "title", name: "Name", type: "text" }, { id: "with", name: "With", type: "relation", relationPage: team }], [{ id: "board", name: "Board", type: "board", groupBy: "with", filters: [], sorts: [] }]);
+  const people = [await user("Zoe Lang"), await user("Ben Ito"), await user("Mia Roth")];
+  for (const [i, person] of people.entries()) {
+    await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')", wid, person.id);
+    const one = (await act({ action: "row.create", pageId: team, cells: { title: person.id } })).id;
+    await act({ action: "row.create", pageId: jobs, cells: { title: `Job ${i}`, with: [one] } });
+  }
+  const reader = new Reader(ctx),
+    source = (await reader.source(jobs))!;
+  const board = (await renderBoard((await openDatabase(reader, source, "board"))!))!;
+  assert.deepEqual(board.columns.map((c) => c.name).sort(), ["Ben Ito", "Mia Roth", "Zoe Lang"]);
+  const body = (await chart((await openDatabase(reader, source))!, { kind: "bar", xField: "with", order: "label_asc" }))!;
+  assert.deepEqual(body.points.map((p) => p.label), ["Ben Ito", "Mia Roth", "Zoe Lang"]);
+});
+
+test("records titled by a linked record: its name on a board, in a calendar, a notice and a text, unless it is private (#2081)", async () => {
+  const define = (pageId: string, fields: unknown[], views: unknown[] = []) => run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pageId);
+  const clients = await page("database", "Clients"),
+    visits = await page("database", "Visits");
+  await define(clients, [{ id: "title", name: "Name", type: "text" }]);
+  const view = { filters: [], sorts: [] };
+  await define(
+    visits,
+    [{ id: "title", name: "Client", type: "relation", relationPage: clients }, fields[1], fields[2]],
+    [{ id: "board", name: "Board", type: "board", groupBy: "stage", ...view }, { id: "cal", name: "Dates", type: "calendar", dateField: "due", ...view }, { id: "news", name: "News", type: "list", ...view }],
+  );
+  const rows: string[] = [];
+  for (const title of ["Nordwind", "Secret client"]) {
+    const client = (await act({ action: "row.create", pageId: clients, cells: { title } })).id;
+    if (rows.length) await act({ action: "row.access", pageId: clients, rowId: client, access: "private", grants: [] });
+    rows.push((await act({ action: "row.create", pageId: visits, cells: { title: [client], stage: "Open", due: "2026-12-24" } })).id);
+  }
+  const reader = new Reader(ctx),
+    source = (await reader.source(visits))!;
+  const open = async (view: string) => (await openDatabase(reader, source, view))!;
+  const names = ["Nordwind", "Not available"];
+  assert.deepEqual((await renderBoard(await open("board")))!.columns[0].cards.map((c) => c.title).sort(), names);
+  assert.deepEqual((await calendar(await open("cal")))!.events.map((e) => e.title), names);
+  assert.deepEqual((await announcements(await open("news"))).items.map((i) => i.title).sort(), names);
+  assert.deepEqual([await recordName(reader, source, rows[0]), await recordName(reader, source, rows[1])], names);
 });
 
 // ---- Documents ----

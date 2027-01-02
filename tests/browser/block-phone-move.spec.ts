@@ -60,6 +60,10 @@ test("phone: “Move to …” lists every place of the page", async ({ page }, 
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Delta", exact: true }).tap();
   await blockMenuLevel(page, "Verschieben");
   await page.getByRole("menuitem", { name: "Verschieben nach …", exact: true }).tap();
+  await expect(page.getByRole("menuitem", { name: "An den Anfang", exact: true })).toBeVisible();
+  // Escape goes back one level, not out of the sheet.
+  await page.keyboard.press("Escape");
+  await page.getByRole("menuitem", { name: "Verschieben nach …", exact: true }).tap();
   // The top, below every other block (not below its neighbour above: that
   // is where it is), no "end" for the last block.
   await expect(page.getByRole("menuitem", { name: "An den Anfang", exact: true })).toBeVisible();

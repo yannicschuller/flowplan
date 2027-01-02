@@ -27,6 +27,7 @@ export default function FormulaEditor({
   rows,
   related,
   schemas,
+  titleText,
   disabled,
   onChange,
 }: {
@@ -35,6 +36,7 @@ export default function FormulaEditor({
   rows: Row[];
   related: Record<string, Row[]>;
   schemas: Record<string, Field[]>;
+  titleText: (row: Row) => string;
   disabled: boolean;
   onChange: (source: string) => void;
 }) {
@@ -286,8 +288,7 @@ export default function FormulaEditor({
             >
               {sampleRows.map((entry) => (
                 <option key={entry.id} value={entry.id}>
-                  {cellText(entry.cells[fields[0]?.id || "title"]) ||
-                    t("Ohne Titel", "Untitled")}
+                  {titleText(entry) || t("Ohne Titel", "Untitled")}
                 </option>
               ))}
             </Select>

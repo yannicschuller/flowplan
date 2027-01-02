@@ -1013,7 +1013,7 @@ function ImportDialog({
   // The node's kind in the reader's language (the server sends both).
   const nodeName = (n: { type: string; name: [string, string] | null }) => (n.name ? (locale === "de" ? n.name[0] : n.name[1]) : n.type);
   return (
-    <Modal open onClose={() => !busy && void onClose()} title={flowlet ? t("Flowlet installieren", "Install Flowlet") : t("Vorlage übernehmen", "Take over template")} subtitle={preview ? kindLabel(preview.kind, t) : undefined} sheet wide className="marketplace-dialog marketplace-import">
+    <Modal open onClose={() => !busy && void onClose()} title={flowlet ? t("Flowlet installieren", "Install Flowlet") : t("Vorlage übernehmen", "Take over template")} subtitle={preview && !flowlet ? kindLabel(preview.kind, t) : undefined} sheet wide className="marketplace-dialog marketplace-import">
       {error && !preview ? (
         <>
           <p className="marketplace-error" role="alert">

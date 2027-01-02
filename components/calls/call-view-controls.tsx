@@ -138,6 +138,7 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
   // Switched with a shortcut, away from the button that shows it: the new
   // state is said once it is there.
   const asked = useRef({ mic: false, cam: false });
+  const asking = useRef({ mic: 0, cam: 0 });
   const mic = !!view?.mic,
     cam = !!view?.cam;
   useEffect(() => {
@@ -152,9 +153,13 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
   }, [cam]);
   useEffect(() => {
     if (!joined) return;
-    const toggle = (s: CallSession, what: "mic" | "cam") => {
+    const toggle = async (s: CallSession, what: "mic" | "cam") => {
       asked.current[what] = true;
-      void (what === "mic" ? s.toggleMic() : s.toggleCam());
+      asking.current[what]++;
+      await (what === "mic" ? s.toggleMic() : s.toggleCam());
+      // Not switched: the call's notice said why. What the button does later
+      // is not this shortcut's any more.
+      if (!--asking.current[what]) asked.current[what] = false;
     };
     const mac = isMacPlatform();
     let talking = false;
@@ -184,7 +189,7 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
       }
       e.preventDefault();
       if (e.repeat) return;
-      if ((action === "mic" || action === "cam") && v.speaker) toggle(s, action);
+      if ((action === "mic" || action === "cam") && v.speaker) void toggle(s, action);
       else if (action === "fullscreen") void toggleFullscreen(panelElement());
     };
     const up = (e: KeyboardEvent) => {
@@ -202,7 +207,7 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
     // any app in front – active only while this call runs.
     const muteFromApp = () => {
       const { session: s, view: v } = latest.current;
-      if (s && v?.speaker) toggle(s, "mic");
+      if (s && v?.speaker) void toggle(s, "mic");
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);

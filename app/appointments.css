@@ -467,6 +467,15 @@ html:has(.booking-embed-clear) {
 .booking-holidays small {
   color: var(--muted);
 }
+@media (pointer: coarse) {
+  .booking-reminders {
+    row-gap: 0;
+  }
+  .booking-reminders label,
+  .booking-holidays label {
+    min-height: var(--control-touch);
+  }
+}
 /* Links for one booking: labels above their fields, side by side while
    there is room. */
 .booking-link-form {
@@ -564,17 +573,22 @@ html:has(.booking-embed-clear) {
 .booking-hosts small {
   color: var(--muted);
 }
+/* The buttons take the room they need, the fields the rest. */
 .booking-handover {
-  display: grid;
+  display: flex;
   flex: 1 1 100%;
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  flex-wrap: wrap;
   align-items: end;
   gap: var(--space-3) var(--space-4);
   width: 100%;
   min-width: 0;
 }
 .booking-handover .booking-field {
+  flex: 1 1 200px;
   min-width: 0;
+}
+.booking-handover > .save-state {
+  flex-basis: 100%;
 }
 /* The numbers: a line of counts per type. */
 .booking-numbers {

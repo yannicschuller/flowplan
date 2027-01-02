@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { CircleNotch, Microphone, MicrophoneSlash, PhoneDisconnect, VideoCamera, VideoCameraSlash } from "@phosphor-icons/react";
 import { videoAllowed } from "@/lib/calls/limits";
 import { useT } from "../i18n";
+import { useToolbarKeys } from "../toolbar-keys";
 import { Avatar } from "../ui";
 import { closeCall } from "./call-store";
 import { isStarting, screenShares, type CallSession, type SessionView } from "./call-session";
@@ -181,6 +182,7 @@ function useCallPip(view: SessionView, session: CallSession): PipControls & { po
 
 function PipContent({ view, session, lastSpeaker }: { view: SessionView; session: CallSession; lastSpeaker: string | null }) {
   const t = useT();
+  const bar = useToolbarKeys<HTMLDivElement>();
   const subject = pipSubject(view, lastSpeaker);
   const video = videoAllowed(view.mode) && !view.audioOnly;
   return (
@@ -189,7 +191,7 @@ function PipContent({ view, session, lastSpeaker }: { view: SessionView; session
         {subject?.stream ? <Video stream={subject.stream} mirrored={subject.mirrored} /> : subject ? <Avatar name={subject.name} userId={subject.id} /> : null}
         {subject && <span className="call-pip-name">{subject.name}</span>}
       </div>
-      <div className="call-controls call-pip-controls" role="toolbar" aria-label={t("Anruf steuern", "Call controls")}>
+      <div ref={bar} className="call-controls call-pip-controls" role="toolbar" aria-label={t("Anruf steuern", "Call controls")}>
         {view.speaker && (
           <>
             <button

@@ -1,3 +1,4 @@
+import { recordTitle } from "./record-title";
 import { isEncryptedPage } from "./e2ee-server";
 import { archivedPageIds } from "./page-archive";
 import { lockedPageIds } from "./journal-extras";
@@ -9,7 +10,6 @@ import { afterTransaction, readerThread } from "./db-driver/context";
 import { addEntry, clearIndex, entryId, entryIdIn, entryOrder, foldText, refreshSearchStats, removeEntry, snippet, textMatch, wordsMatch } from "./search-store";
 import { personalBoost, personalSignals, PHRASE_IN_TEXT, TITLE_WORDS, titleScore } from "./search-visits";
 import { searchWords, type SearchWords } from "./search-words";
-import { cellText } from "./cell-text";
 import { clozeFilled } from "./study-cloze";
 import { isGuest, pageRole, workspaceRoles } from "./permissions";
 import { hiddenRowIds } from "./row-access";
@@ -122,6 +122,15 @@ export function documentText(html: string) {
 }
 // Text people see in a cell: nested strings of checklists or files, but no
 // identifiers of people or related records.
+// A record titled by a person or a linked record.
+const ONLY_IDS = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}( [\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12})*$/i;
+async function liveTitle(user: Identity, pageId: string, rowId: string) {
+  const row = await one<{ cells: string; fields: string }>("SELECT r.cells,d.fields FROM rows r JOIN databases d ON d.page_id=r.page_id WHERE r.id=? AND r.page_id=?", rowId, pageId);
+  const fields = JSON.parse(row?.fields || "[]") as Field[];
+  const hidden = publicHiddenFieldIds(fields);
+  const first = fields.find((f) => !hidden.has(f.id));
+  return (row && first && (await recordTitle([first], JSON.parse(row.cells), undefined, { reader: user }))) || "Ohne Titel";
+}
 function cellWords(value: unknown): string {
   if (value === null || value === undefined || value === false) return "";
   if (Array.isArray(value)) return value.map(cellWords).join(" ");
@@ -642,6 +651,8 @@ export async function searchWorkspace(
       if (!hiddenFiles.has(page.id)) hiddenFiles.set(page.id, await hiddenFileIds(user, page));
       if (hiddenFiles.get(page.id)!.has(key.slice(2))) return;
     }
+    // The index holds ids, never the names of people, who may change or leave.
+    if (type === "row" && rowId && ONLY_IDS.test(title)) title = await liveTitle(user, page.id, rowId);
     const shownTitle = key ? title : page.title;
     const alias = titlesMatch([shownTitle])
       ? undefined
@@ -900,7 +911,7 @@ export async function recentlyVisited(
       const list = fields.get(v.id)!;
       const shown = publicHiddenFieldIds(list);
       const titleField = list.find((f) => !shown.has(f.id));
-      title = (titleField ? cellText((JSON.parse(v.cells || "{}") as Record<string, unknown>)[titleField.id]) : "") || "Ohne Titel";
+      title = (titleField ? await recordTitle([titleField], JSON.parse(v.cells || "{}"), undefined, { reader: user }) : "") || "Ohne Titel";
     }
     out.push({
       id: v.id,

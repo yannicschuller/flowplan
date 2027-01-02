@@ -40,6 +40,7 @@ import { useItemMenu } from "./item-menu";
 import { Select } from "./select";
 import { ListSkeleton } from "./skeleton";
 import { showUndo } from "./toast";
+import { useToolbarKeys } from "./toolbar-keys";
 import { runUndo } from "./run-undo";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
 import { hasFolders, resolveDropped, takeDropped } from "@/lib/dropped-files";
@@ -131,6 +132,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
     versionInput = useRef<HTMLInputElement>(null);
   const versionOf = useRef<SecretFile | null>(null);
   const list = useRef<HTMLUListElement>(null);
+  const selectionKeys = useToolbarKeys<HTMLDivElement>();
   const last = useRef<string | null>(null);
   const { sort, dir, view } = look;
 
@@ -572,7 +574,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
       </div>
       {listing?.blocked === "off" && <p className="muted folder-note">{t("Ordner sind hier ausgeschaltet. Der Inhalt bleibt lesbar.", "Folders are switched off here. The content stays readable.")}</p>}
       {selected.size > 0 && (
-        <div className="media-selection-bar folder-selection" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
+        <div ref={selectionKeys} className="media-selection-bar folder-selection" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
           <span role="status">
             {selected.size} {t("ausgewählt", "selected")}
           </span>

@@ -42,6 +42,19 @@ test("a database's PDF template: edit with preview and errors, then download a P
   await expect(editor.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await editor.getByLabel("Name").fill("Servicebericht");
   const source = editor.getByLabel("Typst-Quelltext");
+  // The buttons stay in view: at the top of a long template, and over the
+  // preview, which a phone shows instead of the template (#2081).
+  const save = editor.getByRole("button", { name: "Speichern" });
+  const inView = async () => {
+    await editor.evaluate((dialog) => dialog.scrollTo(0, 0));
+    await expect(save).toBeInViewport({ ratio: 1 });
+  };
+  await source.evaluate((el) => (el.style.height = "1600px"));
+  await inView();
+  await source.evaluate((el) => (el.style.height = ""));
+  await pane("Vorschau");
+  await inView();
+  await pane("Quelltext");
   // The source is as close to its label as the name to its own.
   const close = await editor.evaluate((dialog) => {
     const labels = [...dialog.querySelectorAll(".pdf-template-form .pdf-template-field > span:not(.fp-select)")];

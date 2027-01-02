@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Whiteboard und Notizbuch: Fehlt bei einem Kommentar oder beim Präsentieren der Name, steht dort „Unbekannt“ oder „Jemand“ in der eigenen Sprache, ebenso „Gast“ bei Gästen. Am Handy sind Symbolfarben, Formensammlungen und die Werkzeuge im Inhaltsverzeichnis und in der Suche leichter zu treffen.",
+  "en": "Whiteboards and notebooks: where a comment or a presenter has no name, it says “Unknown” or “Someone” in your own language, and so does “Guest” for guests. On phones, icon colours, shape sets and the tools in a notebook’s table of contents and search are easier to hit.",
+  "fr": "Tableaux blancs et carnets : si le nom manque pour un commentaire ou une présentation, « Inconnu » ou « Quelqu’un » s’affiche dans votre langue, comme « Invité ». Sur téléphone, couleurs d’icônes, collections de formes et outils du sommaire et de la recherche sont plus faciles à toucher.",
+  "zh": "白板和笔记本：评论或演示者没有名字时，会以您的语言显示“未知”或“某人”，访客也会显示为“访客”。在手机上，图标颜色、形状集以及笔记本目录和搜索中的工具更容易点中。",
+  "issues": [
+    2081
+  ]
+}

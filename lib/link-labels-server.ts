@@ -10,34 +10,69 @@
 // A target that is gone for everybody, or in the trash for somebody who
 // could open it, keeps its text. Documents without page links are returned
 // as they are, without a query.
+import { BLOCK_LINK_SEPARATOR } from "./block-find";
+import { recordTitle } from "./record-title";
 import { all, one } from "./db";
 import { appUrl } from "./auth";
-import { cellText } from "./cell-text";
-import { contentLocale } from "./content-locale";
+import { contentLocale, ct } from "./content-locale";
 import { pageRole } from "./permissions";
+import { publicHiddenFieldIds } from "./field-access";
 import { rowRoleResolver } from "./row-access";
 import { pageShields } from "./journal-extras";
 import { HIDDEN_LINK_LABELS, isLabelPlaceholder, labelWithTitle, pageLinksIn, relabelLinks, showsTitle } from "./link-labels";
 import { documentPreview, type DocumentPreview } from "./document-preview";
-import type { Identity, Page } from "./types";
+import type { Field, Identity, Page } from "./types";
 import { relabelMentions } from "./whiteboard-richtext";
 
 export type LabelTarget = { pageId: string; rowId?: string };
-// What a reader may know of a target: null when there is none.
-type Known = { title: string; may: boolean } | null;
+// What a reader may know of a target: null when there is none. `shown`: of a
+// record titled by linked records, the title with only those this reader may
+// read; `title` has them all, to recognise it in a text.
+type Known = { title: string; may: boolean; shown?: string } | null;
 export type LabelReader = (target: LabelTarget) => Promise<Known>;
+// The linked records a text names, of a target titled by them. Who stored the
+// text may not have read them all.
+const namesIn = (title: string) => title.replace(/\s+/g, " ").trim().split(", ").filter(Boolean);
+function linkedNamesIn(text: string, known: NonNullable<Known>) {
+  const names = known.shown === undefined ? [] : namesIn(known.title);
+  return namesIn(text.split(BLOCK_LINK_SEPARATOR, 1)[0]).filter((name) => names.includes(name));
+}
 type RowPart = { id: string; access: string; created_by: string | null; cells: string };
 
 const keyOf = (t: LabelTarget) => `${t.pageId}:${t.rowId || ""}`.toLowerCase();
-async function rowTitle(pageId: string, cells: string) {
+// Nobody's name is written on a published page that did not have it
+// (lib/shared-content.ts publicFieldIds).
+const NO_PUBLIC_NAME = ["person", "created_by", "updated_by"];
+type Named = (fields: Field[], cells: Record<string, unknown>) => Promise<string>;
+async function rowTitle(pageId: string, stored: string, published: boolean, named: Named) {
   try {
-    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as { id: string }[];
-    return cellText((JSON.parse(cells) as Record<string, unknown>)[fields[0]?.id || "title"]);
+    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];
+    const cells = JSON.parse(stored) as Record<string, unknown>;
+    const title = published && NO_PUBLIC_NAME.includes(fields[0]?.type) ? "" : await named(fields, cells);
+    return fields[0]?.type === "relation" ? { title: await linkedName(fields, cells, async () => true), shown: title } : { title };
   } catch {
-    return "";
+    return { title: "" };
   }
 }
-function reader(mayPage: (page: Page) => Promise<boolean>, mayRow: (page: Page, row: RowPart) => Promise<boolean>): LabelReader {
+// A title with the linked records it is made of that `may` lets through.
+async function linkedName(fields: Field[], cells: Record<string, unknown>, may: (target: LabelTarget, fields: Field[]) => Promise<boolean>, depth = 0): Promise<string> {
+  const field = fields[0];
+  if (field?.type !== "relation") return await recordTitle(fields, cells);
+  const names: string[] = [];
+  // Also in a circle.
+  for (const rowId of depth > 2 ? [] : [cells[field.id]].flat().slice(0, 10)) {
+    const target = { pageId: field.relationPage || "", rowId: String(rowId) };
+    const row = await one<{ cells: string; fields: string }>(
+      "SELECT r.cells,d.fields FROM rows r JOIN databases d ON d.page_id=r.page_id JOIN pages p ON p.id=r.page_id WHERE r.id=? AND r.page_id=? AND p.deleted_at IS NULL",
+      target.rowId,
+      target.pageId,
+    );
+    const schema = JSON.parse(row?.fields || "[]") as Field[];
+    if (row && (await may(target, schema))) names.push(await linkedName(schema, JSON.parse(row.cells), may, depth + 1));
+  }
+  return names.filter(Boolean).join(", ");
+}
+function reader(mayPage: (page: Page) => Promise<boolean>, mayRow: (page: Page, row: RowPart) => Promise<boolean>, { published = false, named = (fields, cells) => recordTitle(fields, cells) }: { published?: boolean; named?: Named } = {}): LabelReader {
   const known = new Map<string, Promise<Known>>();
   const pages = new Map<string, Promise<{ page: Page; may: boolean } | null>>();
   const pageOf = (id: string) => {
@@ -54,7 +89,8 @@ function reader(mayPage: (page: Page) => Promise<boolean>, mayRow: (page: Page, 
     if (!target.rowId) return { title: found.page.title || "", may: found.may };
     const row = await one<RowPart>("SELECT id,access,created_by,cells FROM rows WHERE id=? AND page_id=?", target.rowId, target.pageId);
     if (!row) return null;
-    return { title: await rowTitle(target.pageId, row.cells), may: found.may && (await mayRow(found.page, row)) };
+    const may = found.may && (await mayRow(found.page, row));
+    return { ...(await rowTitle(target.pageId, row.cells, published && may, named)), may };
   };
   return (target) => {
     const key = keyOf(target);
@@ -72,23 +108,24 @@ export function memberLabels(user: Identity): LabelReader {
       if (!roles.has(page.id)) roles.set(page.id, await rowRoleResolver(user, page));
       return !!roles.get(page.id)!(row);
     },
+    { named: (fields, cells) => recordTitle(fields, cells, undefined, { reader: user }) },
   );
 }
 // A link or publication: its own pages, and of their databases the records
 // everybody sees.
 export function publicLabels(pageIds: ReadonlySet<string>): LabelReader {
-  return reader(async (page) => pageIds.has(page.id), async (_page, row) => row.access !== "private");
+  return reader(async (page) => pageIds.has(page.id), async (_page, row) => row.access !== "private", { published: true });
 }
 // What everybody sees who may read this document (the search index, a
 // screen on the wall): only targets no reader of it is kept from.
 export function commonLabels(source: LabelTarget, options: { quick?: boolean } = {}): LabelReader {
   const members = new Map<string, boolean>();
   return async (target) => {
-    const found = await reader(async () => true, async () => true)(target);
+    const found = await reader(async () => true, async () => true, { named: (fields, cells) => titleForReaders(source, fields, cells, options) })(target);
     if (!found) return null;
     const key = keyOf(target);
     if (!members.has(key)) members.set(key, await everyReaderMayOpen(source, target, options));
-    return { title: found.title, may: members.get(key)! };
+    return { ...found, may: members.get(key)! };
   };
 }
 
@@ -97,8 +134,15 @@ export async function linkLabel(read: LabelReader, target: LabelTarget, text: st
   const known = await read(target);
   if (!known) return text;
   const placeholder = isLabelPlaceholder(text);
-  if (known.may) return placeholder ? labelWithTitle(text, known.title) : text;
-  return placeholder || showsTitle(text, known.title) ? neutral : text;
+  const linked = linkedNamesIn(text, known);
+  if (known.may) {
+    const title = known.shown ?? known.title;
+    // Whoever made the link may have read more of the linked records.
+    const more = linked.some((name) => !namesIn(title).includes(name));
+    if (more && !title) return neutral && ct("Ohne Titel", "Untitled");
+    return placeholder || more ? labelWithTitle(text, title) : text;
+  }
+  return placeholder || linked.length || showsTitle(text, known.title) ? neutral : text;
 }
 // The stored HTML of a document as one reader sees its page links.
 export async function withLinkLabels(html: string, read: LabelReader, neutral?: string): Promise<string> {
@@ -215,4 +259,15 @@ async function sharedAlike(source: LabelTarget, from: Place, target: LabelTarget
     if (served.has(source.pageId) && !served.has(target.pageId)) return false;
   }
   return true;
+}
+
+/**
+ * A record's title for a text that stays and that others read (a page's
+ * title, a task): of linked records only those no reader of `source` is kept
+ * from, so it may be "".
+ */
+export async function titleForReaders(source: LabelTarget, fields: Field[], cells: Record<string, unknown>, options: { quick?: boolean } = {}): Promise<string> {
+  if (fields[0]?.type !== "relation") return await recordTitle(fields, cells);
+  const open = (list: Field[]) => !publicHiddenFieldIds(list).has(list[0]?.id);
+  return open(fields) ? await linkedName(fields, cells, async (target, schema) => open(schema) && (await everyReaderMayOpen(source, target, options))) : "";
 }

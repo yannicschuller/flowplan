@@ -61,6 +61,7 @@ import { OfflineFailedUploads, OfflineMark, OfflinePageNotice } from "./offline-
 import { chatUnsentFlag } from "@/lib/chat-unsent-flag";
 import { STUDY_PENDING, studyPendingFlag } from "@/lib/study-pending-flag";
 import { draftKey, draftSent, keyed, newIdempotencyKey } from "@/lib/idempotency-key";
+import { deletedAmong, recordsDeleted } from "@/lib/unfinished-imports";
 import {
   parsePageLocation,
   pageLocationHash,
@@ -119,6 +120,7 @@ import type { AskRequest } from "./ai-ask";
 import { useMedia } from "./use-media";
 import { SidebarTabBar, StackedSectionMenu, sidebarPanelId, sidebarTabId } from "./sidebar-tabs";
 import { ContextMenu } from "./context-menu";
+import { useNextRow } from "./focus-after";
 import {
   currentSidebarTab,
   sidebarTabShortcut,
@@ -517,6 +519,7 @@ import { DocumentLoading, DocumentPreviewContext, type DocumentPreviewInfo } fro
 import type { RowsUpdate } from "./row-window";
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
 import { WhatsNew } from "./whats-new";
+import { useToolbarKeys } from "./toolbar-keys";
 // Calls (#952): the header's button and the call screen's place; the call
 // itself loads with the first call (components/calls/call-host.tsx).
 import { CallButton } from "./calls/call-button";
@@ -1704,6 +1707,7 @@ export default function WorkspaceApp({
     [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<unknown> } | null>(null);
   // With `selecting` (the mode with checkboxes) or a selection begun by a click.
   const selectMode = selecting || selectedPages.length > 0;
+  const selectionKeys = useToolbarKeys<HTMLDivElement>();
   const lastSelected = useRef<string | null>(null),
     // Ends a page drag by the handle (startTreeHandleDrag) quietly.
     treeHandleEnd = useRef<(() => void) | null>(null),
@@ -2352,6 +2356,8 @@ export default function WorkspaceApp({
   // says how far it is, components/copy-run.ts).
   const mutate = useCallback(
     async (b: Record<string, unknown>, options?: { refresh?: boolean; send?: (b: Record<string, unknown>) => Promise<Record<string, unknown>> }) => {
+      // Here as well as in api(): without a connection it waits in the queue.
+      recordsDeleted(b);
       const rows = () =>
         applyQueue(
           dataRef.current?.rows || [],
@@ -6122,6 +6128,16 @@ export default function WorkspaceApp({
     treeMove = useRef<{ at: Map<string, Point>; order: string[]; time: number } | null>(null);
   // The page just opened or created: its row in view.
   useActivePageInView(treeRoot, screen === "page" ? pageId : null);
+  // A row of the favourites that leaves them: the focus goes to the next one,
+  // without one to the sidebar's tab or the first page.
+  const favoriteLeaves = useNextRow(() => {
+    const rows = document.querySelectorAll("#favorites-list .favorite-nav");
+    return rows.length ? rows : document.querySelectorAll('.sidebar [role="tab"][aria-selected="true"], .sidebar [role="treeitem"][tabindex="0"]');
+  });
+  const pageMenuRow = ({ page, favorite, today }: NonNullable<typeof pageMenu>) => {
+    const id = CSS.escape(page.id);
+    return document.querySelector<HTMLElement>(today ? `[data-today-favorite="${id}"]` : favorite ? `#favorites-list [data-prefetch-page="${id}"]` : `[data-tree-id="${id}"]`);
+  };
   const treeItems = () =>
     [...(treeRoot.current?.querySelectorAll<HTMLElement>(".page-nav[data-page-id]") || [])];
   function markTreeMove() {
@@ -6407,6 +6423,7 @@ export default function WorkspaceApp({
         y={y}
         label={t(`Aktionen für ${row.title}`, `Actions for ${row.title}`)}
         onClose={() => setFavoriteRowMenu(null)}
+        onlyOpener
         items={[
           {
             icon: <FileText />,
@@ -6416,7 +6433,14 @@ export default function WorkspaceApp({
               location.hash = hash;
             },
           },
-          { icon: <Star />, label: t("Aus Favoriten entfernen", "Remove from favourites"), run: () => void act({ action: "favorite.row", pageId: row.pageId, rowId: row.rowId, value: false }) },
+          {
+            icon: <Star />,
+            label: t("Aus Favoriten entfernen", "Remove from favourites"),
+            run: () => {
+              favoriteLeaves(document.querySelector(`#favorites-list a[href="${CSS.escape(hash)}"]`));
+              void act({ action: "favorite.row", pageId: row.pageId, rowId: row.rowId, value: false });
+            },
+          },
           {
             icon: <LinkIcon />,
             label: t("Link kopieren", "Copy link"),
@@ -8143,6 +8167,7 @@ export default function WorkspaceApp({
           )}
           {selectMode && (
             <div
+              ref={selectionKeys}
               className="page-selection-bar"
               role="toolbar"
               aria-label={t("Seitenauswahl", "Page selection")}
@@ -10946,6 +10971,7 @@ export default function WorkspaceApp({
       )}
       <OfflineConflicts
         conflicts={offlineQueue.conflicts}
+        members={boot.members}
         fields={(pid) =>
           data?.page.id === pid ? data.database?.fields || [] : []
         }
@@ -11120,7 +11146,7 @@ export default function WorkspaceApp({
         <ImportWizard
           workspace={{ id: boot.workspace.id, name: boot.workspace.name }}
           spaces={liveSpaces.filter((sp) => writesIn(sp.id) && !(sp as { encrypted?: number }).encrypted && !(sp as { encrypt_titles?: number }).encrypt_titles)}
-          pages={activePages}
+          pages={titledPages}
           spaceId={newPlaceId}
           canWrite={canCreate}
           importLimit={importLimitOf(boot.myLimits)}
@@ -11487,12 +11513,9 @@ export default function WorkspaceApp({
                 // Its trigger is a point on the screen: back to the row,
                 // unless the entry chosen took the focus along.
                 e.preventDefault();
-                const { page, favorite, today } = pageMenu;
-                const id = CSS.escape(page.id);
-                const row = today ? `[data-today-favorite="${id}"]` : favorite ? `#favorites-list [data-prefetch-page="${id}"]` : `[data-tree-id="${id}"]`;
                 requestAnimationFrame(() => {
                   if (document.activeElement && document.activeElement !== document.body) return;
-                  document.querySelector<HTMLElement>(row)?.focus({ preventScroll: true });
+                  pageMenuRow(pageMenu)?.focus({ preventScroll: true });
                 });
               }}
             >
@@ -11513,7 +11536,13 @@ export default function WorkspaceApp({
                         {t("Journal öffnen", "Open journal")}
                       </Dropdown.Item>
                       <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item className="dropdown-item" onSelect={() => void act({ action: "favorite.today", pageId: target.id, value: false })}>
+                      <Dropdown.Item
+                        className="dropdown-item"
+                        onSelect={() => {
+                          favoriteLeaves(pageMenuRow(pageMenu));
+                          void act({ action: "favorite.today", pageId: target.id, value: false });
+                        }}
+                      >
                         <X />
                         {t("Heute aus Favoriten entfernen", "Remove today from favourites")}
                       </Dropdown.Item>
@@ -11581,9 +11610,10 @@ export default function WorkspaceApp({
                     <PageMenu.First>
                       <Dropdown.Item
                         className="dropdown-item"
-                        onSelect={() =>
-                          act({ action: "favorite", pageId: target.id, value: !starred })
-                        }
+                        onSelect={() => {
+                          if (starred && pageMenu.favorite) favoriteLeaves(pageMenuRow(pageMenu));
+                          void act({ action: "favorite", pageId: target.id, value: !starred });
+                        }}
                       >
                         <Star />
                         {starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
@@ -11822,6 +11852,7 @@ export default function WorkspaceApp({
       {move !== null && (
         <MovePageDialog
           open={move}
+          members={boot.members}
           onClose={() => setMove(false)}
           page={activePages.find((p) => p.id === pageId)}
           workspaces={boot.workspaces}
@@ -11926,6 +11957,7 @@ export default function WorkspaceApp({
       {sheetDatabases && (
         <SheetDatabaseUpload
           {...sheetDatabases}
+          deleted={deletedAmong(boot.pages)}
           onCreated={(page) => {
             filePagesCreated(page);
             void openPage(page.id);

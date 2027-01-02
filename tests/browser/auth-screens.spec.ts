@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -61,6 +61,16 @@ function resetToken() {
     db.close();
   }
   return token;
+}
+// Another password in the second field: it is marked, takes the caret and is
+// described by the message; the request not getting through is not its fault.
+async function differs(page: Page, send: Locator) {
+  const repeat = page.locator("input[name=repeat]");
+  await repeat.fill("ein-anderes-passwort");
+  await send.click();
+  await expect(repeat).toBeFocused();
+  await expect(repeat).toHaveAttribute("aria-invalid", "true");
+  await expect(repeat).toHaveAccessibleDescription("Die beiden Passwörter sind nicht gleich.");
 }
 // A signed-in administrator with a password and no second factor yet.
 async function adminWithoutSecondFactor(page: Page) {
@@ -207,10 +217,12 @@ test.describe("pages before signing in", () => {
       const reset = resetToken();
       await page.goto(`${origin}/reset?token=${reset}`);
       await page.locator("input[name=password]").fill("ein-langes-passwort");
-      await page.locator("input[name=repeat]").fill("ein-langes-passwort");
       const set = page.getByRole("button", { name: "Passwort festlegen" });
+      await differs(page, set);
+      await page.locator("input[name=repeat]").fill("ein-langes-passwort");
       await set.click();
       await expect(page.locator(".login-column [role=alert]")).toHaveText("Der Server ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.");
+      await expect(page.locator("input[name=repeat]")).not.toHaveAttribute("aria-invalid", "true");
       await expect(set).toBeEnabled();
       // Offline: said so.
       await context.setOffline(true);
@@ -237,8 +249,9 @@ test.describe("pages before signing in", () => {
       await page.route("**/api/auth/welcome", (route) => route.abort("internetdisconnected"));
       await page.goto(`${origin}/welcome?token=${welcomeToken()}`);
       await page.locator("input[name=password]").fill("ein-langes-passwort");
-      await page.locator("input[name=repeat]").fill("ein-langes-passwort");
       const welcome = page.getByRole("button", { name: "Passwort festlegen und anmelden" });
+      await differs(page, welcome);
+      await page.locator("input[name=repeat]").fill("ein-langes-passwort");
       await welcome.click();
       await expect(page.locator(".login-column [role=alert]")).toHaveText("Der Server ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.");
       await expect(welcome).toBeEnabled();

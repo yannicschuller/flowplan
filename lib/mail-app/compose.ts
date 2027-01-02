@@ -145,11 +145,15 @@ const plain = (value: unknown): string => {
   return "";
 };
 
+// The title as a contact's name: none where it is a person or a linked
+// record, whose cell holds an ID.
+export const nameField = <F extends { type: string }>(fields: readonly F[]): F | undefined => (["person", "relation"].includes(fields[0]?.type) ? undefined : fields[0]);
+
 // The records of a database as addresses: the title (the first property)
 // as the name, every e-mail property's value as an address – without one,
 // text properties whose value is an address. At most `max`.
 export function contactsFromRecords(fields: ContactField[], rows: ContactRow[], max = 5000): Address[] {
-  const title = fields[0];
+  const title = nameField(fields);
   let mailFields = fields.filter((f) => f.type === "email");
   if (!mailFields.length) mailFields = fields.filter((f) => f.type === "text" && f !== title);
   const out: Address[] = [];

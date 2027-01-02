@@ -13,7 +13,7 @@
 // heading's own menu renames, moves and removes it (its options stay).
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { MenuContent, MenuSubContent } from "./menu-sheet";
+import { MenuContent, MenuSub, MenuSubContent, MenuSubTrigger } from "./menu-sheet";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CaretDown, CaretRight, Check, DotsSixVertical, Palette, PencilSimple, Plus, Rows, Trash } from "@phosphor-icons/react";
 import {
   cleanSectionName,
@@ -298,12 +298,12 @@ export function OptionColorList({
                     {t("Nach hinten", "Move later")}
                   </Dropdown.Item>
                   {sections.length > 0 && (
-                    <Dropdown.Sub>
-                      <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                    <MenuSub>
+                      <MenuSubTrigger className="dropdown-item page-menu-sub-trigger">
                         <Rows size={14} aria-hidden />
                         <span>{t("Abschnitt", "Section")}</span>
                         <CaretRight className="page-menu-sub-caret" aria-hidden />
-                      </Dropdown.SubTrigger>
+                      </MenuSubTrigger>
                       <Dropdown.Portal>
                         <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                           <Dropdown.RadioGroup
@@ -327,7 +327,7 @@ export function OptionColorList({
                           </Dropdown.RadioGroup>
                         </MenuSubContent>
                       </Dropdown.Portal>
-                    </Dropdown.Sub>
+                    </MenuSub>
                   )}
                   <Dropdown.Separator className="dropdown-separator" />
                 </>

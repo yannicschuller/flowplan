@@ -87,6 +87,8 @@ import {
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { packageFile } from "@/lib/marketplace-handover";
 import { counted, importedLine } from "@/lib/counted";
+import { deletedAmong } from "@/lib/unfinished-imports";
+import { brokeOff, importRun, postOnce, sendOnce } from "@/lib/upload-retry";
 import { useT } from "./i18n";
 import { cancelImport, ImportBusy, ImportCancelled, importEnded, importErrorText, importFailed, importGoesOn, importLimitLine, importTooLargeText, refusal, sendImport, startZipImport, waitForJob, warningText, zipOutcome, type ImportLimit, type JobState, type RunningJob } from "./import-client";
 import { ImportRunning, ProgressLine, type Progress } from "./import-running";
@@ -205,7 +207,8 @@ export function ImportWizard({
   workspace: { id: string; name: string };
   // The spaces imports may go to (plain ones, not end-to-end encrypted).
   spaces: SpaceInfo[];
-  // Pages of those spaces: the parent page of a new database (CSV).
+  // Pages of those spaces: the parent page of a new database (CSV). The
+  // deleted ones with them: an import that broke off may have made one.
   pages?: PageInfo[];
   spaceId?: string;
   canWrite: boolean;
@@ -263,7 +266,8 @@ export function ImportWizard({
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const upload = useRef<string | undefined>(undefined);
   const generation = useRef(0);
-  const stop = useRef(false);
+  // Ends the import of files read here one by one.
+  const stop = useRef<AbortController | null>(null);
   const def = source ? importSource(source) : null;
   const route = def?.route;
   const spaceName = spaces.find((s) => s.id === space)?.name || "";
@@ -407,11 +411,11 @@ export function ImportWizard({
   const post = async (path: "notion" | "bookstack", body: Record<string, unknown>) => {
     if (needsConnection()) throw new Error(t("Keine Verbindung zum Server.", "No connection to the server."));
     const payload = path === "notion" ? { token } : bookstack;
-    const response = await fetch(`/api/import/${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workspaceId: workspace.id, spaceId: space, ...payload, ...body }),
-    });
+    const content = JSON.stringify({ workspaceId: workspace.id, spaceId: space, ...payload, ...body });
+    // An import starts once, even if its answer was lost.
+    const response = await (body.action === "import"
+      ? postOnce(`/api/import/${path}`, content)
+      : fetch(`/api/import/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: content }));
     const data = (await response.json().catch(() => null)) as ({ error?: string; job?: string; items?: NotionItem[] } & Partial<Listing>) | null;
     if (!response.ok) {
       const refused = refusal(response.status, data);
@@ -509,6 +513,7 @@ export function ImportWizard({
 
   const run = async (): Promise<Outcome | null> => {
     const id = source!;
+    const deleted = deletedAmong(pages);
     switch (route) {
       case "source": {
         const file = await bundle(files, id);
@@ -531,31 +536,54 @@ export function ImportWizard({
         };
       }
       case "files": {
-        stop.current = false;
+        const { signal } = (stop.current = new AbortController());
+        // After an import that broke off, a file that is in already is not
+        // imported once more, unless its page was deleted.
+        const attempt = importRun(`page.import:${space}`);
+        const still = (made: { id?: string } | null) => pages.some((p) => p.id === made?.id && !p.deleted_at);
         const errors: string[] = [];
         const made: string[] = [];
+        const there: string[] = [];
+        // A file that is too large or refused is the end of it. Only an
+        // import that broke off keeps in mind what is in.
+        let broken = false;
         for (const [i, file] of files.entries()) {
-          if (stop.current) break;
-          setProgress({ phase: "work", share: i / files.length, done: i, total: files.length });
+          if (signal.aborted) break;
+          const now: Progress = { phase: "work", share: i / files.length, done: i, total: files.length };
+          setProgress(now);
           if (file.size > PAGE_FILE_LIMIT) {
             errors.push(t(`${file.name}: Datei zu groß (max. 2 MB)`, `${file.name}: file too large (max. 2 MB)`));
             continue;
           }
           try {
-            const created = (await mutate({ action: "page.import", workspaceId: workspace.id, spaceId: space, title: pageTitle(file.name), content: await file.text(), format: pageFormat(file.name) })) as { id?: string } | null;
-            if (created?.id) made.push(created.id);
+            const command = { action: "page.import", workspaceId: workspace.id, spaceId: space, title: pageTitle(file.name), content: await file.text(), format: pageFormat(file.name) };
+            let list = made;
+            const created = await attempt.send(command, (body) => mutate(body) as Promise<{ id?: string } | null>, {
+              signal,
+              still,
+              gone: (page) => deleted(page?.id),
+              onKnown: () => (list = there),
+              onWait: () => setProgress({ ...now, waiting: true }),
+            });
+            if (created?.id) list.push(created.id);
           } catch (error) {
+            if (signal.aborted) break;
+            broken ||= brokeOff(error);
             errors.push(`${file.name}: ${(error as Error).message}`);
           }
         }
-        const skipped = files.length - made.length - errors.length;
-        if (!made.length && errors.length) throw Object.assign(new Error(errors.join(" ")), { partial: "" });
+        const imported = made.length + there.length;
+        const skipped = files.length - imported - errors.length;
+        attempt.end(!skipped && !broken);
+        if (!imported && errors.length) throw Object.assign(new Error(errors.join(" ")), { partial: "" });
+        const lines = there.length ? [there.length === 1 ? t("1 Seite war schon da.", "1 page was already there.") : t(`${there.length} Seiten waren schon da.`, `${there.length} pages were already there.`)] : [];
+        if (made.length || !there.length) lines.unshift(made.length === 1 ? t("1 Seite erstellt.", "1 page created.") : t(`${made.length} Seiten erstellt.`, `${made.length} pages created.`));
         return {
-          lines: [made.length === 1 ? t("1 Seite erstellt.", "1 page created.") : t(`${made.length} Seiten erstellt.`, `${made.length} pages created.`)],
+          lines,
           warnings: errors,
-          open: made[0],
+          open: made[0] ?? there[0],
           partial: skipped
-            ? t(`Abgebrochen: ${made.length} von ${files.length} Dateien sind importiert, die übrigen nicht.`, `Cancelled: ${made.length} of ${files.length} files were imported, the rest was not.`)
+            ? t(`Abgebrochen: ${imported} von ${files.length} Dateien sind importiert, die übrigen nicht.`, `Cancelled: ${imported} of ${files.length} files were imported, the rest was not.`)
             : undefined,
         };
       }
@@ -565,7 +593,8 @@ export function ImportWizard({
           // Larger than one answer: an empty database, the file to its own
           // import (mapping, batches with progress and cancel).
           setProgress({ phase: "work", share: null });
-          const created = (await mutate({ action: "page.create", workspaceId: workspace.id, spaceId: space, ...(parent ? { parentId: parent } : {}), kind: "database", title: pageTitle(file.name) })) as { id?: string } | null;
+          const command = { action: "page.create", workspaceId: workspace.id, spaceId: space, ...(parent ? { parentId: parent } : {}), kind: "database", title: pageTitle(file.name) };
+          const created = (await sendOnce("page.create", command, mutate, { gone: (made) => deleted((made as { id?: string } | null)?.id) })) as { id?: string } | null;
           if (!created?.id) throw new Error(t("Die Datenbank wurde nicht erstellt.", "The database was not created."));
           queueDatabaseImport(created.id, file);
           await onRefresh();
@@ -579,7 +608,7 @@ export function ImportWizard({
         if (parent) body.set("parentId", parent);
         if (sheets) body.set("sheet", String(sheet));
         body.set("file", file);
-        const response = await fetch("/api/import/sheet-database", { method: "POST", body });
+        const response = await postOnce("/api/import/sheet-database", body, { gone: (made) => deleted(made.id) });
         const answer = (await response.json().catch(() => ({}))) as { error?: string; id?: string; rows?: number; fields?: number; truncated?: boolean; sheets?: string[] };
         if (!response.ok) throw new Error(serverMessage(answer.error) || t("Import fehlgeschlagen.", "Import failed."));
         if (answer.sheets) {
@@ -599,7 +628,7 @@ export function ImportWizard({
         body.set("workspaceId", workspace.id);
         body.set("spaceId", space);
         body.set("file", files[0]);
-        const response = await fetch("/api/import/tracker", { method: "POST", body });
+        const response = await postOnce("/api/import/tracker", body, { gone: (made) => deleted(made.pageId) });
         const result = (await response.json().catch(() => ({}))) as { error?: string; rows?: number; comments?: number; pageId?: string };
         if (!response.ok) throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
         return { lines: [result.rows === 1 ? t(`1 Eintrag und ${result.comments} Kommentare importiert.`, `1 record and ${result.comments} comments imported.`) : t(`${result.rows} Einträge und ${result.comments} Kommentare importiert.`, `${result.rows} records and ${result.comments} comments imported.`)], warnings: [], open: result.pageId };
@@ -835,7 +864,14 @@ export function ImportWizard({
           onSheet={setSheet}
           cancel={
             route === "files"
-              ? { label: t("Abbrechen", "Cancel"), stopping: false, run: () => (stop.current = true) }
+              ? {
+                  label: t("Abbrechen", "Cancel"),
+                  stopping: !!progress?.stopping,
+                  run: () => {
+                    stop.current?.abort();
+                    setProgress((now) => now && { ...now, waiting: false, stopping: true });
+                  },
+                }
               : job && (job.cancellable || job.cancelling || job.asked)
                 ? { label: t("Import abbrechen", "Cancel import"), stopping: job.asked || !!job.cancelling, run: () => void cancelJob(job.id) }
                 : null

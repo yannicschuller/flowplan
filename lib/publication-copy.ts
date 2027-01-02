@@ -19,7 +19,7 @@ import { createPage } from "./seed";
 import { imageFileId } from "./page-appearance";
 import { fileIdOf } from "./file-cells";
 import type { Field, Identity, Page, Row, Space, View } from "./types";
-import { localUpload, publishUpload } from "./storage";
+import { localUpload, publishUpload, unpublishUpload } from "./storage";
 import { pageModule, requireModule } from "./instance-modules";
 import { databaseSettings, storeSettings } from "./database-settings";
 import { fittingStudySettings } from "./study-schema";
@@ -30,6 +30,7 @@ import { copyNotebook, notebookSheets, writeSheetMeta } from "./notebook";
 import { exportedFiles } from "./folder-export";
 import * as Y from "yjs";
 import { publicLabels, withLinkLabels } from "./link-labels-server";
+import type { TransactionHook } from "./idempotency";
 
 // What a copy of a publication can hold (#1414): documents and databases,
 // whiteboards as their visitors see them, notebooks with their sheets, paper
@@ -135,7 +136,10 @@ export async function copyPublication(user: Identity, input: unknown) {
     if (!source) throw new HttpError(404, "Datei fehlt.");
     mkdirSync(dir, { recursive: true });
     copyFileSync(source, resolve(dir, nid));
-    onTransactionRollback(() => unlinkSync(resolve(dir, nid)));
+    onTransactionRollback(() => {
+      unlinkSync(resolve(dir, nid));
+      void unpublishUpload(nid).catch(() => {});
+    });
     await publishUpload(nid);
     const meta = (await one<{ name: string; mime: string; size: number; in_folder: number }>(
       "SELECT name,mime,size,in_folder FROM files WHERE id=?",
@@ -404,5 +408,22 @@ export async function copyPublication(user: Identity, input: unknown) {
     pages: copied.length,
     // Left out (#1414): shown to the visitor after copying.
     skipped: skipped.map(({ title, kind }) => ({ title, kind })),
+  };
+}
+
+// "Cancel" ends the request (components/publication-copy.tsx), but a copy is
+// made in one go and hears of it only at its end: then, before the commit, it
+// is rolled back with the answer stored for its Idempotency-Key (`keyed`).
+// Sent once more, also while the first is still at it, the request copies.
+export function unlessLeft(signal: AbortSignal, keyed?: TransactionHook): TransactionHook {
+  return {
+    begin: async (action) => keyed?.begin(action),
+    async end(result, action) {
+      await keyed?.end(result, action);
+      // The end of a connection is heard in a turn of the event loop: a short
+      // wait inside the transaction, on purpose.
+      await new Promise((done) => setTimeout(done, 5));
+      if (signal.aborted) throw new HttpError(499, "Abgebrochen.");
+    },
   };
 }

@@ -33,7 +33,9 @@ import { ENCRYPTED_TITLE } from "./e2ee";
 import { aiFilter, aiMayRead } from "./ai/access";
 import { semanticNeighbours } from "./ai/semantic";
 import { allow } from "./action-limits";
-import { recordTitle } from "./ai/sources";
+import { cellText } from "./cell-text";
+import { ct } from "./content-locale";
+import { recordTitle } from "./record-title";
 import type { Field, Identity, Page } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
 import { recordSubPageIds } from "./record-pages";
@@ -246,7 +248,7 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
 
   // Similar titles: the page's own words, weighed by how rare they are among
   // the workspace's titles, against those of the titles that have one.
-  const title = rowId ? recordTitle(fields, own) : page.title;
+  const title = rowId ? cellText(own[fields[0]?.id || "title"]).slice(0, 300) || ct("Ohne Titel", "Untitled") : page.title;
   if (!page.journal_date && title !== ENCRYPTED_TITLE)
     for (const hit of await similarByTitle(page.workspace_id, title || "")) add(hit.pageId, hit.rowId, 2 * hit.score, "title");
 
@@ -262,7 +264,7 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
     items.push({
       pageId: entry.pageId,
       ...(entry.rowId ? { rowId: entry.rowId, pageTitle: target.title } : {}),
-      title: entry.rowId ? recordTitle(await fieldsOf(entry.pageId), await cellsOf(entry.rowId)) : target.title,
+      title: entry.rowId ? (await recordTitle(await fieldsOf(entry.pageId), await cellsOf(entry.rowId), undefined, { reader: user })) || ct("Ohne Titel", "Untitled") : target.title,
       // Records their own icon (#96); empty: the client's record symbol.
       icon: entry.rowId ? (await one<{ icon: string | null }>("SELECT icon FROM rows WHERE id=?", entry.rowId))?.icon || "" : target.icon || "file",
       kind: entry.rowId ? "row" : target.kind,

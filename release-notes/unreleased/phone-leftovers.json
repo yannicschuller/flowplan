@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Am Handy verdecken kurze Meldungen keine Einträge eines offenen Menüs mehr, und die Knöpfe im Editor für PDF-Vorlagen bleiben sichtbar. Links zu Unterbereichen und Unterseiten, Termine über einem Journaltag und die Erinnerungen einer Buchungsseite treffen sich leichter.",
+  "en": "On phones, short messages no longer cover the entries of an open menu, and the buttons of the PDF template editor stay visible. Links to sub-spaces and sub-pages, the events above a journal day and the reminders of a booking page are easier to tap.",
+  "fr": "Sur téléphone, les messages brefs ne couvrent plus les entrées d’un menu ouvert, et les boutons de l’éditeur de modèles PDF restent visibles. Les liens vers les sous-espaces et sous-pages, les événements d’un jour du journal et les rappels d’une page de réservation se touchent plus facilement.",
+  "zh": "在手机上，简短消息不再遮住已打开菜单中的条目，PDF 模板编辑器的按钮始终可见。子空间和子页面的链接、日记当天上方的日程以及预约页面的提醒也更容易点中。",
+  "issues": [
+    2081
+  ]
+}

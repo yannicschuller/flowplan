@@ -204,6 +204,13 @@ test("background blur, a picture behind the person, the fallbacks and the enhanc
   await more(panel, "Virtueller Hintergrund");
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
   dialog = await settingsAt(page, panel, "Video und Hintergrund");
+  // A picture of one's own that cannot be read: said at its button, until one that can is chosen.
+  const own = dialog.locator(".call-effect-own input[type=file]");
+  await own.setInputFiles({ name: "kaputt.png", mimeType: "image/png", buffer: Buffer.from("kein Bild") });
+  await expect(dialog.getByRole("alert")).toHaveText("Dieses Bild ließ sich nicht verwenden.");
+  await own.setInputFiles({ name: "rot.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+  await expect(dialog.getByRole("button", { name: "Eigenes Bild", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByText("Dieses Bild ließ sich nicht verwenden.")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Aus", exact: true }).click();
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
   await closeSettings(page);
@@ -245,6 +252,16 @@ test("the settings dialog leaves the call running: shortcuts, focus, camera, han
   const cam = panel.getByRole("button", { name: /^Kamera (an|aus)$/, includeHidden: true });
   const mic = panel.getByRole("button", { name: /^(Mikrofon an|Stummschalten)$/, includeHidden: true });
   const dialogs = page.getByRole("dialog", { name: "Geräte und Einstellungen" });
+
+  // The bar is one Tab stop, the arrow keys move between its buttons.
+  await expect(panel.getByRole("toolbar", { name: "Anruf steuern" }).locator("button[tabindex='0']")).toHaveCount(1);
+  await mic.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(panel.getByRole("button", { name: "Audioeinstellungen" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(panel.getByRole("button", { name: "Auflegen" })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(mic).toBeFocused();
 
   // Opened with the keyboard from "Mehr": the camera stays off and the preview says so.
   await panel.getByRole("button", { name: "Mehr", exact: true }).focus();
@@ -296,6 +313,57 @@ test("the settings dialog leaves the call running: shortcuts, focus, camera, han
   await expect(dialogs).toBeVisible();
   await panel.getByRole("button", { name: "Auflegen", includeHidden: true }).dispatchEvent("click");
   await expect(dialogs).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("a microphone that does not start by its shortcut is said once", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same call screen on phones.");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // What is said in polite lines (lib/announce.ts), and a microphone that can be refused.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __said: string[]; __refuse?: boolean };
+    w.__said = [];
+    const heard = new WeakSet<Element>();
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll("body > .sr-only[aria-live]"))
+        if (el.textContent && !heard.has(el)) {
+          heard.add(el);
+          w.__said.push(el.textContent);
+        }
+    }).observe(document, { childList: true, subtree: true });
+    if (!navigator.mediaDevices) return;
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      if (w.__refuse) throw new DOMException("Permission denied", "NotAllowedError");
+      return real(constraints);
+    };
+  });
+  const said = () => page.evaluate(() => (window as unknown as { __said: string[] }).__said.filter((line) => line.startsWith("Das Mikrofon")));
+  const { board } = await setup(page);
+  const panel = await startCall(page, board.id);
+  await page.evaluate(() => void ((window as unknown as { __refuse: boolean }).__refuse = true));
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect(panel.getByRole("alert")).toContainText("Mikrofon nicht erlaubt.");
+
+  // The settings show it as well, but do not say it again, nor does the panel drawn anew.
+  const dialog = await settingsAt(page, panel, "Audio");
+  await expect(dialog.getByText("Mikrofon nicht erlaubt.", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await closeSettings(page);
+  await panel.getByRole("button", { name: "Als kleine Leiste zeigen" }).click();
+  await page.locator(".call-bar").getByRole("button", { name: "Öffnen" }).click();
+  await expect(panel.locator(".call-notice")).toContainText("Mikrofon nicht erlaubt.");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+
+  // Switched on with its button later: that says it itself. Off by the shortcut is said.
+  await page.evaluate(() => void ((window as unknown as { __refuse: boolean }).__refuse = false));
+  await panel.getByRole("button", { name: "Mikrofon an", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Stummschalten", exact: true })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(said).toEqual(["Das Mikrofon ist aus."]);
+  await panel.getByRole("button", { name: "Auflegen" }).click();
   expect(errors).toEqual([]);
 });
 

@@ -4,7 +4,9 @@
 // properties can stay as a short list at the top of the text, and the new
 // page follows the permissions of the place it goes to. The record goes to
 // the trash, so nothing is lost if the change was a mistake.
+import { recordTitle } from "./record-title";
 import { PAGE_FILE } from "./page-file";
+import { titleForReaders } from "./link-labels-server";
 import { adoptRecordSubPages, recordSubTree } from "./record-pages";
 import { hiddenFieldsFor } from "./field-access";
 import { recordAliases, storedAliases } from "./aliases";
@@ -104,13 +106,12 @@ async function recordProperties(user: Identity, database: Page, fields: Field[],
         continue;
       }
       const hidden = await hiddenRowIds(user, related);
-      const titleField =
-        (JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", related.id))?.fields || "[]") as Field[])[0]?.id || "title";
+      const schema = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", related.id))?.fields || "[]") as Field[];
       const rows = (await mapAsync(list, async (rid) => (hidden.has(String(rid)) ? undefined : (await one<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE id=? AND page_id=?", String(rid), related.id)))))
         .filter((r): r is { id: string; cells: string } => !!r);
       listed = rows.map((r) => r.id);
-      parts = rows.map((r) => {
-          const text = cellText(JSON.parse(r.cells)[titleField]) || ct("Ohne Titel", "Untitled");
+      parts = await mapAsync(rows, async (r) => {
+          const text = (await recordTitle(schema, JSON.parse(r.cells), undefined, { reader: user })) || ct("Ohne Titel", "Untitled");
           return { text, html: link(`/#page=${related.id}&row=${r.id}`, text) };
         });
     } else if (field.type === "files")
@@ -168,7 +169,8 @@ export async function recordToPagePlan(user: Identity, databaseId: string, rowId
     database,
     row,
     cells,
-    title: cellText(cells[fields[0]?.id || "title"]),
+    fields,
+    title: await recordTitle(fields, cells, undefined, { reader: user }),
     properties: await recordProperties(user, database, fields, cells),
     comments: await count("SELECT COUNT(*) n FROM comments WHERE page_id=? AND row_id=?", database.id, row.id),
     versions: await count("SELECT COUNT(*) n FROM row_snapshots WHERE row_id=?", row.id),
@@ -246,11 +248,14 @@ export async function recordToPage(
   // The copies of the files count against the workspace quota, like a page copy.
   const quota = await quotaCheckpoint(database.workspace_id);
   await autoDatabaseSnapshot(user, database);
-  const pageId = await createPage(database.workspace_id, target.spaceId, user.id, plan.title, "document", target.parentId);
+  const { fields, cells } = plan;
+  const linked = fields[0]?.type === "relation";
+  const pageId = await createPage(database.workspace_id, target.spaceId, user.id, linked ? "" : plan.title, "document", target.parentId);
+  // Everybody at its new place reads the page's title.
+  const title = linked ? await titleForReaders({ pageId }, fields, cells) : plan.title;
+  if (linked) await run("UPDATE pages SET title=? WHERE id=?", title, pageId);
   // The record's aliases stay the page's aliases.
   {
-    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
-    const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
     const aliases = recordAliases(fields, cells);
     if (aliases.length) await run("UPDATE pages SET aliases=? WHERE id=?", storedAliases(aliases), pageId);
     // The tags of its tag-backed properties (those the person reads) become
@@ -333,7 +338,7 @@ export async function recordToPage(
       pageId,
       rewritten?.state || snapshot.state,
       rewritten?.html || snapshot.html,
-      plan.title,
+      title,
       snapshot.created_by,
       snapshot.created_at,
       snapshot.kind,

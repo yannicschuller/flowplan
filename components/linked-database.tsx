@@ -209,6 +209,14 @@ export function LinkedDatabaseView({
     // Reading mode (#1347): the records stay editable, the views as saved.
     if (lockedRef.current && !readingAllows(mutation.action))
       throw new Error(t("Im Lesemodus lassen sich die Ansichten nicht ändern.", "In reading mode the views cannot be changed."));
+    // Imported records go to the source itself: a linked command is another
+    // one each time, so after a lost answer they would be added once more
+    // (lib/upload-retry.ts importRun).
+    if (mutation.action === "rows.import") {
+      const added = await api("/api/command", mutation);
+      void load();
+      return added;
+    }
     // A record of a related database, made in the relation picker (#1517):
     // a linked command only reaches this view's own source.
     if (mutation.action === "row.create" && typeof mutation.pageId === "string" && mutation.pageId !== data.page.id) {

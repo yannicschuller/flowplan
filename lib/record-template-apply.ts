@@ -14,7 +14,8 @@ import { computedCells } from "./database";
 import { contentLocale } from "./content-locale";
 import { localeTag } from "./i18n";
 import { browserZone, Temporal, validZone } from "./date-values";
-import { cellText } from "./cell-text";
+import { mapAsync } from "./each-async";
+import { recordTitle } from "./record-title";
 import { databaseSettings } from "./database-settings";
 import { isEmptyValue } from "./empty-value";
 import { publicHiddenFieldIds } from "./field-access";
@@ -105,15 +106,15 @@ export function formatFor(actor: Identity | null, zone: string, databaseId?: str
       const target = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", field.relationPage);
       if (!target || (actor && !(await pageRole(actor, target)))) return [];
       const hidden = actor ? (await hiddenRowIds(actor, target)) : new Set<string>();
-      const titleId = (await fieldsOf(target.id))[0]?.id || "title";
+      const fields = await fieldsOf(target.id);
       const rows = new Map(
         (await all<{ id: string; cells: string }>(
           `SELECT id,cells FROM rows WHERE page_id=? AND id IN (${ids.map(() => "?").join(",")})`,
           target.id,
           ...ids,
-        )).map((r) => [r.id, cellText(JSON.parse(r.cells)[titleId])]),
+        )).map((r) => [r.id, JSON.parse(r.cells) as Record<string, unknown>]),
       );
-      return ids.filter((rid) => rows.has(rid) && !hidden.has(rid)).map((rid) => rows.get(rid)!);
+      return await mapAsync(ids.filter((rid) => rows.has(rid) && !hidden.has(rid)), async (rid) => await recordTitle(fields, rows.get(rid)!, undefined, { reader: actor }));
     },
     sprint: async (sprintId) => (databaseId && (await databaseSettings(databaseId)).sprints?.find((s) => s.id === sprintId)?.name) || "",
     file: async (url) => {

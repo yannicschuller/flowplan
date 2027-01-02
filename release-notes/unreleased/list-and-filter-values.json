@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: In der Listenansicht stehen Eigenschaften, die vor dem Titel stehen sollen, jetzt auch dort. Am Handy stehen die Werte eines Filters „ist eines von“ untereinander und überlappen nicht mehr.",
+  "en": "Databases: in the list view, properties meant to stand before the title now do. On phones, the values of an “is any of” filter stand below each other and no longer overlap.",
+  "fr": "Bases de données : dans la vue liste, les propriétés placées avant le titre y figurent désormais vraiment. Sur téléphone, les valeurs d’un filtre « est l’un de » sont placées les unes sous les autres et ne se chevauchent plus.",
+  "zh": "数据库：在列表视图中，应显示在标题前的属性现在确实显示在那里。在手机上，“是其中之一”筛选条件的值会逐行排列，不再重叠。",
+  "issues": [
+    2074
+  ]
+}

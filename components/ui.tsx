@@ -15,6 +15,7 @@ import { noticeBuild } from "@/lib/stale-copy";
 import { formatHeaders } from "@/lib/document-format";
 import { nativeApp, nativeRefresh, nativeSaveFile } from "@/lib/native-app";
 import { noteOwnAction } from "@/lib/notification-sound-client";
+import { recordsDeleted } from "@/lib/unfinished-imports";
 import { appCopyUnreachable } from "@/lib/offline-store";
 import { confirmDiscard } from "./confirm-dialog";
 import { useT } from "./i18n";
@@ -249,7 +250,10 @@ export function Modal({
     alertRef = useRef<HTMLDivElement>(null),
     overlay = useRef<HTMLDivElement>(null),
     opener = useRef<FocusMark>([]),
-    pressedInside = useRef(false);
+    pressedInside = useRef(false),
+    // The newest message, since when it stands here (0: not painted yet), and
+    // how to say it again outside of this dialog.
+    last = useRef<{ at: number; again: () => void } | null>(null);
   // Noted as it happens: what was pressed may be gone with the click.
   useEffect(() => {
     if (!open) return;
@@ -261,6 +265,7 @@ export function Modal({
   const showAlert = useCallback((e: ShownError | null) => {
     setAlert(e);
     if (e) setNotice(null);
+    last.current = e && { at: 0, again: () => present(e) };
   }, []);
   // The content element as state too: the drag attaches once it is there.
   const [element, setElement] = useState<HTMLDivElement | null>(null);
@@ -291,6 +296,7 @@ export function Modal({
       notice: (text, copy) => {
         setAlert(null);
         setNotice({ text, copy });
+        last.current = { at: 0, again: () => showNotice(text, copy) };
       },
     };
     dialogSinks.push(sink);
@@ -299,10 +305,17 @@ export function Modal({
       if (i >= 0) dialogSinks.splice(i, 1);
       setAlert(null);
       setNotice(null);
+      // Said as the work ended and the dialog with it ("Import gestoppt …"
+      // in the progress window): nobody could read it there.
+      const message = last.current;
+      last.current = null;
+      if (message && (!message.at || Date.now() - message.at < UNREAD_MS)) message.again();
     };
   }, [open, showAlert]);
   useEffect(() => {
-    if (alert || notice) alertRef.current?.scrollIntoView?.({ block: "nearest" });
+    if (!alert && !notice) return;
+    alertRef.current?.scrollIntoView?.({ block: "nearest" });
+    if (last.current && !last.current.at) last.current.at = Date.now();
   }, [alert, notice]);
   // The heading sticks to the dialog's top edge (app/globals.css,
   // .modal-heading, #139): a line below it once the content has scrolled
@@ -407,8 +420,8 @@ export function Modal({
           ) : (
             <DialogHeader title={title} subtitle={subtitle} actions={actions} stuck={stuck} titleAs={Dialog.Title} closeAs={Dialog.Close} />
           )}
-          {alert && <ErrorAlert ref={alertRef} error={alert} onDismiss={() => setAlert(null)} />}
-          {notice && <DialogNotice ref={alertRef} {...notice} onDismiss={() => setNotice(null)} />}
+          {alert && <ErrorAlert ref={alertRef} error={alert} onDismiss={() => showAlert(null)} />}
+          {notice && <DialogNotice ref={alertRef} {...notice} onDismiss={() => ((last.current = null), setNotice(null))} />}
           {children}
           {footer && <div className="modal-actions modal-foot">{footer}</div>}
         </Dialog.Content>
@@ -427,6 +440,9 @@ export function Modal({
 //                                         notice in the dialog, else an info toast
 // (an alert inside the dialog is read where the reader works; a toast's
 // action above a modal still takes clicks, see the Modal's onInteractOutside).
+// A dialog that closes right after its message hands it on: to the dialog
+// below it, or as a toast.
+const UNREAD_MS = 500;
 export type ShownError = ErrorText & { kind: ErrorKind; retry?: () => void };
 type DialogSink = { el: () => HTMLElement | null; show: (e: ShownError) => void; notice: (text: string, copy?: string) => void };
 const dialogSinks: DialogSink[] = [];
@@ -463,8 +479,10 @@ export const deviceOffline = () =>
   (typeof navigator !== "undefined" && navigator.onLine === false) || appCopyUnreachable();
 export function showError(kind: ErrorKind, detail?: string, options: ErrorOptions = {}) {
   if (options.background && kind === "offline" && deviceOffline()) return;
-  const view = errorView(kind, detail, options.retry);
-  const dialog = options.toast ? null : activeDialog();
+  present(errorView(kind, detail, options.retry), options.toast);
+}
+function present(view: ShownError, toast = false) {
+  const dialog = toast ? null : activeDialog();
   if (dialog) dialog.show(view);
   else if (toaster) toaster(view);
   else console.error(view.title, view.detail || "");
@@ -768,6 +786,7 @@ export async function api<T = Record<string, unknown>>(
       }
     : { cache: "no-store", headers: { ...formatHeaders, ...headers }, signal };
   if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
+  if (body && url === "/api/command") recordsDeleted(body);
   // A change of one's own: a rule or workflow it sets off makes no sound
   // (#401, lib/notification-sound-client.ts). Noted again with the answer –
   // what it set off may come in only then.

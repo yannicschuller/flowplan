@@ -6,6 +6,7 @@
 // → Kontingente). The server decides where a membership is stored and
 // what may be removed; this shows it. A membership from LDAP or the SSO
 // sign-in is read-only here: the next sync or sign-in would bring it back.
+import "@/app/admin-users.css";
 import { useEffect, useId, useState } from "react";
 import { MagnifyingGlass, Plus, Trash, Users } from "@phosphor-icons/react";
 import { useT } from "../../i18n";

@@ -36,7 +36,7 @@ import { frameSequence } from "@/lib/whiteboard-frames";
 import { elementEntries } from "@/lib/whiteboard-element-menu";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
-import { FOCUSABLE } from "../dialog-focus";
+import { FOCUSABLE, opensKeyboard } from "../dialog-focus";
 import { useMenuKeys } from "../menu-keys";
 import { BarMenu, useBoardSheet } from "./board-sheet";
 
@@ -161,6 +161,7 @@ export function ItemTools(props: Props) {
   const tagsPopover = useBarPopover(open === "tags", shut);
   const [link, setLink] = useState("");
   const [tag, setTag] = useState("");
+  const tagField = useRef<HTMLInputElement>(null);
   const first = selected[0];
   if (!first) return null;
   const single = selected.length === 1 ? first : null;
@@ -172,6 +173,12 @@ export function ItemTools(props: Props) {
     .map((e) => e.tag)
     .filter((x) => !tags.some((y) => y.toLocaleLowerCase("de") === x.toLocaleLowerCase("de")))
     .slice(0, 8);
+  // The tag or suggestion pressed here goes with its press: the field has the
+  // focus then (not after a tap, which would open the keyboard).
+  const setTags = (id: string, next: string[]) => {
+    props.onTags(id, next);
+    if (tagField.current && !opensKeyboard(tagField.current)) tagField.current.focus({ preventScroll: true });
+  };
   const applyLink = (value: string) => {
     if (!value.trim()) return;
     const href = safeHref(value.trim()) || safeHref(`https://${value.trim()}`);
@@ -337,7 +344,7 @@ export function ItemTools(props: Props) {
                         className="wb-tag"
                         style={{ background: bg, color: fg }}
                         aria-label={t(`Tag „${x}“ entfernen`, `Remove tag “${x}”`)}
-                        onClick={() => props.onTags(single.id, removeTag(tags, x))}
+                        onClick={() => setTags(single.id, removeTag(tags, x))}
                       >
                         {x} ×
                       </button>
@@ -353,6 +360,7 @@ export function ItemTools(props: Props) {
                 }}
               >
                 <input
+                  ref={tagField}
                   value={tag}
                   autoFocus
                   maxLength={40}
@@ -369,7 +377,7 @@ export function ItemTools(props: Props) {
               {suggestions.length > 0 && (
                 <span className="wb-tags-edit">
                   {suggestions.map((x) => (
-                    <button key={x} className="wb-tag suggestion" onClick={() => props.onTags(single.id, addTag(tags, x))}>
+                    <button key={x} className="wb-tag suggestion" onClick={() => setTags(single.id, addTag(tags, x))}>
                       + {x}
                     </button>
                   ))}

@@ -23,7 +23,7 @@
 // #1089: "Zuweisen …" (after it) gives the task or record to other people
 // (components/my-task-assign-dialog.tsx).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { MenuContent, MenuSubContent } from "./menu-sheet";
+import { MenuContent, MenuSub, MenuSubContent, MenuSubTrigger } from "./menu-sheet";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
 import { ArrowSquareOut, ArrowsLeftRight, Bell, BellRinging, BellSlash, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Repeat, Trash, UserPlus } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -233,12 +233,12 @@ export function useTaskMenu(): {
             )}
             {status && <Dropdown.Separator className="dropdown-separator" />}
             {moves.length > 0 && (
-              <Dropdown.Sub>
-                <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+              <MenuSub>
+                <MenuSubTrigger className="dropdown-item page-menu-sub-trigger">
                   <ArrowsLeftRight aria-hidden="true" />
                   {t("Verschieben nach …", "Move to …")}
                   <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-                </Dropdown.SubTrigger>
+                </MenuSubTrigger>
                 <Dropdown.Portal>
                   <MenuSubContent
                     className="dropdown page-menu-sub my-task-menu-sub"
@@ -259,7 +259,7 @@ export function useTaskMenu(): {
                     ))}
                   </MenuSubContent>
                 </Dropdown.Portal>
-              </Dropdown.Sub>
+              </MenuSub>
             )}
             {target.rename && (
               <Dropdown.Item
@@ -274,12 +274,12 @@ export function useTaskMenu(): {
               </Dropdown.Item>
             )}
             {target.remind && (
-              <Dropdown.Sub>
-                <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+              <MenuSub>
+                <MenuSubTrigger className="dropdown-item page-menu-sub-trigger">
                   {target.remind.paused ? <BellSlash aria-hidden="true" /> : target.remind.on ? <BellRinging weight="fill" aria-hidden="true" /> : <Bell aria-hidden="true" />}
                   {t("Erinnerung", "Reminder")}
                   <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-                </Dropdown.SubTrigger>
+                </MenuSubTrigger>
                 <Dropdown.Portal>
                   <MenuSubContent className="dropdown page-menu-sub my-task-menu-sub" aria-label={t("Erinnerung", "Reminder")} sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                     {target.remind.paused && <p className="dropdown-hint muted">{t("Erledigt – Erinnerung pausiert", "Done – reminder paused")}</p>}
@@ -291,7 +291,7 @@ export function useTaskMenu(): {
                     ))}
                   </MenuSubContent>
                 </Dropdown.Portal>
-              </Dropdown.Sub>
+              </MenuSub>
             )}
             {target.repeat && (
               <Dropdown.Item className="dropdown-item" onSelect={target.repeat}>

@@ -184,10 +184,13 @@ button.page-tag:focus-visible,
   align-items: center;
   gap: 6px;
 }
-/* "+ Tag" and "+ Eigenschaft" side by side as one pair (#600). */
+/* "+ Tag" and "+ Eigenschaft" side by side as one pair (#600), 2 px apart:
+   only these two, the symbol and the chips keep the row's gap. */
 .page-properties-tags:has(> .page-properties-add + .page-properties-add) {
-  column-gap: 2px;
   min-height: 26px;
+}
+.page-properties-add:has(+ .page-properties-add) {
+  margin-inline-end: -4px;
 }
 /* Chips with a ✕ to hit (above): their lines 44 px apart. A single line
    stays as high as it was. */
@@ -1146,11 +1149,25 @@ button.page-tag:focus-visible,
   gap: 4px;
 }
 .search-token-remove {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
+  margin: -3px;
   padding: 0;
   border-radius: 50%;
   color: inherit;
+}
+/* By touch as large as a finger (#2081): the chips a little higher and their
+   lines further apart, so no area covers the next. */
+@media (max-width: 767.98px), (pointer: coarse) {
+  .search-tokens {
+    gap: 14px;
+    padding-block: 4px 12px;
+  }
+  .search-token-remove {
+    width: var(--control-touch);
+    height: var(--control-touch);
+    margin: -10px -13px;
+  }
 }
 @media (hover: hover) {
   .search-token-remove:hover {
@@ -1353,6 +1370,14 @@ button.page-tag:focus-visible,
 }
 .property-type-list[hidden] {
   display: none;
+}
+/* On a phone the sheet scrolls, not the list in it: it ended after a whole
+   row, so nothing said that there are more types. */
+@media (max-width: 767.98px) {
+  .property-type-list {
+    max-height: none;
+    overflow: visible;
+  }
 }
 .property-type-list > button {
   display: flex;

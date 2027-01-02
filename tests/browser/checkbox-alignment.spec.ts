@@ -108,7 +108,7 @@ test("#677: a checkbox with an explanation is centred on the first line", async 
   expect(Math.abs(geometry.box.top + 8 - geometry.lineCentre)).toBeLessThanOrEqual(0.5);
 });
 
-test("#677: a record in My tasks has a 16 px box on the title's first line", async ({ page }, info) => {
+test("#677: a record in My tasks has its box on the title's first line, on phones as large as a task's", async ({ page }, info) => {
   test.setTimeout(90_000);
   const { boot, command } = await fixture(page);
   const workspaceId = boot.workspace.id as string;
@@ -126,8 +126,9 @@ test("#677: a record in My tasks has a 16 px box on the title's first line", asy
     const record = page.locator(".my-tasks-group li.my-record", { hasText: "Angebot 677" });
     await expect(record).toBeVisible({ timeout: 15_000 });
     const box = await centre(record.locator(':scope > input[type="checkbox"]'));
-    expect(box.width).toBe(16);
-    expect(box.height).toBe(16);
+    const size = info.project.name === "mobile" ? 24 : 16;
+    expect(box.width).toBe(size);
+    expect(box.height).toBe(size);
     // Measured together: the list scrolls to a new task.
     const apart = await record.evaluate((el) => {
       const check = el.querySelector(':scope > input[type="checkbox"]')!.getBoundingClientRect();

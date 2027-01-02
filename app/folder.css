@@ -276,6 +276,12 @@ button.folder-file-link {
   display: flex;
   gap: var(--space-2);
 }
+/* A folder's number of files on one line with a file's size and date, which
+   stand beside its "…" (30 px high, a finger by touch). */
+.as-tiles .folder-page .folder-meta:not(:empty) {
+  align-items: center;
+  min-height: 30px;
+}
 .as-tiles .folder-person {
   display: none;
 }
@@ -345,8 +351,9 @@ button.folder-file-link {
   .folder-list.as-list > .folder-entry.is-public {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+  /* Beside the symbol, which stands on the name's line. */
   .as-list .folder-select {
-    grid-row: 1 / 3;
+    grid-row: 1;
   }
   .as-list .folder-more {
     grid-column: -2;
@@ -381,6 +388,9 @@ button.folder-file-link {
   .folder-more {
     width: var(--control-touch);
     height: var(--control-touch);
+  }
+  .as-tiles .folder-page .folder-meta:not(:empty) {
+    min-height: var(--control-touch);
   }
   /* Beside lower buttons: its row stays as high as theirs. */
   .folder-actions-end > .folder-more {

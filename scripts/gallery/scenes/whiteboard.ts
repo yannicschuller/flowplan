@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { estimationView } from "../../../lib/whiteboard-estimation";
-import { boardItems, button, dialog, documentReady, editor, loaded, waitDialog } from "../helpers";
+import { boardItems, button, dialog, documentReady, editor, loaded, waitDialog, wholeBootstrap } from "../helpers";
 import type { Scene, SceneContext } from "../types";
 
 // Whiteboard: its panels, tools and dialogs.
@@ -69,9 +69,7 @@ async function retroWithAi(page: Page, ctx: SceneContext) {
   patient(page);
   const id = await makeBoard(ctx, "Autumn retro", retroNotes(ctx));
   await page.route("**/api/bootstrap?*", async (route) => {
-    const headers = { ...route.request().headers() };
-    delete headers["if-none-match"];
-    const response = await route.fetch({ headers });
+    const response = await wholeBootstrap(route);
     if (!response.ok()) return route.fulfill({ response });
     const ai = {
       enabled: true,
@@ -594,7 +592,7 @@ export const whiteboardToolScenes: Scene[] = [
     id: "database-timeline-plan",
     group: "Databases",
     title: "Timeline with phases, links and a milestone",
-    covers: ["components/timeline-frame.tsx", "components/timeline-hover.tsx", "app/timeline.css"],
+    covers: ["components/timeline-frame.tsx", "components/database-timeline.tsx", "components/timeline-hover.tsx", "app/timeline.css"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "database", title: "Shop relaunch" });

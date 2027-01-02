@@ -24,3 +24,13 @@ test("titles for readers, a neutral label for the others", async () => {
   assert.notEqual(store.shownLinkText(hidden, "SECRET"), "SECRET");
   assert.equal(store.shownLinkText("https://example.org/", "SECRET"), "SECRET");
 });
+
+test("a record titled by linked records reads as this person may read them (#2081)", async () => {
+  const row = `${PAGE}:${HIDDEN}`, link = `/#page=${PAGE}&row=${HIDDEN}`;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ targets: { [row]: { icon: "", kind: "record", title: "Nicht verfügbar", linked: true } } }))) as typeof fetch;
+  assert.equal(store.shownLinkText(link, "SECRET"), "…");
+  await new Promise<void>((resolve) => store.subscribeLinkTargets(resolve));
+  assert.equal(store.shownLinkText(link, "SECRET"), "Nicht verfügbar");
+  store.keepLinkTexts(`<p><a href="${link.replaceAll("&", "&amp;")}">my own words</a></p>`);
+  assert.equal(store.shownLinkText(link, "my own words"), "my own words");
+});

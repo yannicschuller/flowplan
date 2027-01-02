@@ -175,14 +175,22 @@
   max-height: 52dvh;
 }
 .wb-lib-sheet .wb-lib-sets {
-  margin: 8px 0 4px;
   flex-wrap: nowrap;
+  align-items: center;
+  min-height: var(--control-touch);
   overflow: auto hidden;
   overscroll-behavior-x: contain;
-  padding-bottom: 2px;
 }
+/* The row is as high as a finger needs, and so is what belongs to each. */
 .wb-lib-sheet .wb-lib-sets button {
+  position: relative;
   flex: none;
+  min-width: var(--control-touch);
+}
+.wb-lib-sheet .wb-lib-sets button::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - var(--control-touch)) / 2)) 0;
 }
 .wb-lib-sheet .wb-lib-note {
   margin-top: 8px;

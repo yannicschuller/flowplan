@@ -1,7 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Ein Link zu einem Chat in einem anderen Arbeitsbereich wechselt jetzt dorthin. Neue Nachrichten erscheinen damit von selbst.",
-  "en": "A link to a chat in another workspace now takes you to that workspace, so new messages appear by themselves.",
-  "fr": "Un lien vers une discussion d’un autre espace de travail vous amène désormais dans cet espace : les nouveaux messages s’affichent d’eux-mêmes.",
-  "zh": "指向其他工作区聊天的链接现在会切换到该工作区，新消息会自动显示。"
-}

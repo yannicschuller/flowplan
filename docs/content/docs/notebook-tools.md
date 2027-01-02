@@ -21,6 +21,7 @@ Stifte, Radierer, Formen, Lasso, Bilder und Audio im Notizbuch – und die Taste
 | ++⌘ S++ | Sofort speichern |
 | <kbd>Enter</kbd> (Blatt fokussiert) | Text: ein Textfeld öffnen; Lasso: das nächste Element auswählen, mit ++⇧++ das vorige; Klebeband: einen Streifen aufkleben {since=0.18.0} |
 | Pfeiltasten (Link oder Klebeband fokussiert) | Verschieben, gehalten schneller; mit ++⇧++ die Größe ändern {since=0.18.0} |
+| <kbd>←</kbd> / <kbd>→</kbd> (Leiste fokussiert) | Zum vorigen / nächsten Knopf; <kbd>↑</kbd> und <kbd>↓</kbd> wählen Werkzeug, Farbe und Breite {since=0.18.0} |
 
 Unter Windows und Linux <kbd>Strg</kbd> statt <kbd>⌘</kbd> und <kbd>Alt</kbd> statt <kbd>⌥</kbd>. Auf dem iPad mit Tastatur gelten dieselben Kürzel.
 

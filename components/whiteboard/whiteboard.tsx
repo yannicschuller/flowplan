@@ -228,6 +228,8 @@ import { useBoardExtras } from "./board-extras";
 import { useBoardMention } from "./board-mention";
 import { BoardCommentHover, BoardCommentPopover, useCommentFileCleanup } from "./board-comment";
 import type { CommentNode } from "@/lib/comment-content";
+import type { Field } from "@/lib/types";
+import { linkedTitle, pageTitles, type DatabasePage } from "@/lib/cell-label";
 import { colorName } from "@/lib/color-names";
 import { editedBoardMessage, mayChangeBoardMessage, withoutBoardMessage } from "@/lib/whiteboard-comments";
 import { presentationSlides } from "@/lib/whiteboard-frames";
@@ -249,7 +251,7 @@ import { exportWholeBoard } from "./board-export";
 import { trimFills } from "@/lib/whiteboard-tables";
 import { RACK_DRAG_TYPE, RackInspector, RackStyleControls, RackWorld, dropRackItem, rackItemClass, rackKey, setRackFocus } from "./rack-panels";
 import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
-import { placeDockBar, placeStyleBar, type ScreenRect } from "@/lib/whiteboard-style-bar";
+import { idleSeparators, placeDockBar, placeStyleBar, type ScreenRect } from "@/lib/whiteboard-style-bar";
 import { alongElement, drawnBounds, keepOpposite, rotationOf, turnedHandle } from "@/lib/whiteboard-turned";
 import { BoardColors, DARK_CANVAS_CLASS } from "./board-colors";
 import { boardPalette } from "@/lib/whiteboard-display-colors";
@@ -267,6 +269,7 @@ import { dropMindLines, storableProps, useMindMap, useMindView } from "./mindmap
 import { isMindLine, isMindTopic, mindRemapCopies } from "@/lib/whiteboard-mindmap";
 import { BoardColorPicker } from "./board-color-picker";
 import { focusMenu, useMenuKeys } from "../menu-keys";
+import { useToolbarKeys } from "../toolbar-keys";
 import { PenLookControls, PenOptions } from "./pen-options";
 import { setWhiteboardCanvasLocal, useDarkCanvas, useDarkTheme, whiteboardCanvas } from "@/lib/whiteboard-canvas-pref-client";
 // Text that fits its element (#1017).
@@ -278,7 +281,7 @@ import { isUndoSink } from "@/lib/system-undo";
 import { announce } from "@/lib/announce";
 import { nextMenuIndex } from "@/lib/menu-keys";
 import { controlTakesKey, SURFACE_CONTROLS } from "@/lib/surface-keys";
-import { itemFrame, itemKind, itemName, itemPlace, nextItem } from "@/lib/whiteboard-reader";
+import { itemFrame, itemKind, itemName, itemPlace, nextItem, presenterName } from "@/lib/whiteboard-reader";
 import { useSystemUndo } from "./system-undo";
 import { useBackLayer } from "../use-back-layer";
 import { useHeldUpload } from "../editor-work";
@@ -1429,8 +1432,7 @@ export default function Whiteboard({
   // max-content in app/globals.css), so placing it never resizes it. Pans
   // and zooms render without a new size and so without a second render;
   // while dragging there is no bar.
-  const styleBar = useRef<HTMLDivElement | null>(null),
-    styleBarObserver = useRef<ResizeObserver | null>(null);
+  const styleBar = useRef<HTMLDivElement | null>(null);
   const [barSize, setBarSize] = useState<{ w: number; h: number; boardW: number; boardH: number; free: number; dockTop: number | null; fieldH: number } | null>(null);
   const measureBar = useCallback(() => {
     const bar = styleBar.current,
@@ -1459,20 +1461,39 @@ export default function Whiteboard({
         ? s
         : next,
     );
+    // The bar wraps by itself: a separator that came to a line's start or end
+    // goes, but keeps its room, or the bar would wrap anew.
+    const parts = [...bar.querySelectorAll<HTMLElement>(":scope > .wb-style-scroll > *, :scope > .wb-style-delete")]
+      .filter((part) => part.offsetHeight > 0)
+      .map((part) => ({ part, separator: part.matches(".wb-sep"), top: part.offsetTop, bottom: part.offsetTop + part.offsetHeight }));
+    const idle = idleSeparators(parts);
+    for (const part of parts) if (part.separator) part.part.toggleAttribute("data-idle", idle.has(part));
   }, []);
   useLayoutEffect(measureBar);
+  // The pointer gave a control of the board its focus (lib/surface-keys.ts);
+  // from the next Tab on the keyboard leads.
+  const clicked = useRef(false);
+  // The arrow keys in the board's bars; after a click on a button they go on
+  // moving the selection.
+  const clickedBar = () => clicked.current;
+  const styleBarKeys = useToolbarKeys<HTMLDivElement>(clickedBar),
+    toolKeys = useToolbarKeys<HTMLDivElement>(clickedBar),
+    undoKeys = useToolbarKeys<HTMLDivElement>(clickedBar),
+    viewKeys = useToolbarKeys<HTMLDivElement>(clickedBar);
   const styleBarRef = useCallback(
     (bar: HTMLDivElement | null) => {
-      styleBarObserver.current?.disconnect();
-      styleBarObserver.current = null;
+      const off = styleBarKeys(bar);
       styleBar.current = bar;
-      if (!bar || typeof ResizeObserver === "undefined") return;
-      const observer = new ResizeObserver(measureBar);
-      observer.observe(bar);
-      if (container.current) observer.observe(container.current);
-      styleBarObserver.current = observer;
+      const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measureBar);
+      if (bar) observer?.observe(bar);
+      if (container.current) observer?.observe(container.current);
+      return () => {
+        styleBar.current = null;
+        observer?.disconnect();
+        off?.();
+      };
     },
-    [measureBar],
+    [measureBar, styleBarKeys],
   );
   // The board's size on screen: what of it is in view (page cards, #549).
   const [boardSize, setBoardSize] = useState({ w: 1200, h: 800 });
@@ -1820,7 +1841,7 @@ export default function Whiteboard({
         {
           id: messageId,
           author: userId,
-          name: userName || "Unbekannt",
+          name: userName,
           text: text.trim().slice(0, 5000),
           at: Date.now(),
           ...(content ? { content } : {}),
@@ -3151,9 +3172,6 @@ export default function Whiteboard({
   }
 
   // ---- keyboard, clipboard, files ----
-  // The pointer gave a control of the board its focus (lib/surface-keys.ts);
-  // from the next Tab on the keyboard leads.
-  const clicked = useRef(false);
   useEffect(() => {
     const tab = (e: KeyboardEvent) => {
       if (e.key === "Tab") clicked.current = false;
@@ -3764,6 +3782,7 @@ export default function Whiteboard({
     },
     docked: framesOpen || !!diagramDock(diagram?.kind) || (facilitation.estimating && !pokerHidden),
     phone: layout.dock,
+    clicked: clickedBar,
   });
   // One right-docked panel at a time (#722): the one opened last stays,
   // the others close. Planning poker runs for everyone and cannot be closed
@@ -3906,6 +3925,7 @@ export default function Whiteboard({
   useEffect(() => () => setActiveFlowlet(null), []);
   const boardApi: BoardApi = {
     pageId,
+    members: guest ? NO_MEMBERS : members,
     editable,
     guest: !!guest,
     zoom: view.zoom,
@@ -4064,7 +4084,7 @@ export default function Whiteboard({
                 <button
                   key={c}
                   className={`wb-swatch line${first.stroke === c ? " active" : ""}`}
-                  style={{ borderColor: c }}
+                  style={{ borderColor: barPalette.ink(c) }}
                   aria-label={t(`Linienfarbe ${colorName(c, t)}`, `Line colour ${colorName(c, t)}`)}
                   aria-pressed={first.stroke === c}
                   onClick={() => set({ stroke: c })}
@@ -4668,7 +4688,7 @@ export default function Whiteboard({
   type PanelItem = BoardAction & { shortcut?: string; tool?: Tool };
   const toolItem = (key: Tool): PanelItem => {
     const [, label, icon, shortcut] = toolBy(key);
-    return { key: `tool-${key}`, tool: key, label, title: label + keyHints.suffix(shortcut), icon, shortcut, active: tool === key, pressed: tool === key, run: () => pickTool(key) };
+    return { key: `tool-${key}`, tool: key, label, title: label + keyHints.suffix(shortcut), icon, shortcut: keyHints.keys(shortcut), active: tool === key, pressed: tool === key, run: () => pickTool(key) };
   };
   const action = (key: string, label: string, title: string, icon: React.ReactNode, run: () => void, active?: boolean): PanelItem => ({ key, label, title, icon, run, active });
   // One definition for the "+" panel next to the rail and the sheet behind
@@ -4749,7 +4769,7 @@ export default function Whiteboard({
                 label: t("Folge mir", "Follow me"),
                 title: t("Folge mir: alle sehen deinen Ausschnitt", "Follow me: everyone sees your view"),
                 icon: <UsersThree size={18} />,
-                run: () => setMetaValue("presenter", { userId, name: userName || "Jemand", since: Date.now() }),
+                run: () => setMetaValue("presenter", { userId, name: userName, since: Date.now() }),
               },
             ]
           : []),
@@ -5661,14 +5681,14 @@ export default function Whiteboard({
               </>
             ) : following ? (
               <>
-                <span>{t("Du folgst", "You follow")}{" "}{presenter.name}</span>
+                <span>{t("Du folgst", "You follow")}{" "}{presenterName(t, presenter.name)}</span>
                 <button type="button" onClick={() => setFollowing(false)}>
                   {t("Nicht mehr folgen", "Unfollow")}
                 </button>
               </>
             ) : (
               <>
-                <span>{presenter.name} {t("präsentiert", "is presenting")}</span>
+                <span>{presenterName(t, presenter.name)} {t("präsentiert", "is presenting")}</span>
                 <button type="button" onClick={() => setFollowing(true)}>
                   {t("Folgen", "Follow")}
                 </button>
@@ -5896,6 +5916,7 @@ export default function Whiteboard({
       )}
       <div
         className={`wb-toolbar${layout.dock ? " wb-dock" : ""}`}
+        ref={toolKeys}
         role="toolbar"
         aria-label={t("Werkzeuge", "Tools")}
         aria-orientation={layout.dock ? "horizontal" : "vertical"}
@@ -5989,6 +6010,7 @@ export default function Whiteboard({
       {layout.dock && editable && (
         <div
           className="wb-corner wb-corner-start"
+          ref={undoKeys}
           role="toolbar"
           aria-label={t("Rückgängig und Wiederholen", "Undo and redo")}
           onPointerDown={(e) => e.stopPropagation()}
@@ -6130,6 +6152,7 @@ export default function Whiteboard({
           {/* Pen or highlighter, colour, width and opacity (#455). */}
           <PenOptions
             settings={penSettings}
+            ink={barPalette.ink}
             onChange={(next) => {
               setPenSettings(next);
               savePenSettings(next);
@@ -6178,6 +6201,7 @@ export default function Whiteboard({
       {!layout.dock && (
         <div
           className="wb-zoom"
+          ref={viewKeys}
           role="toolbar"
           aria-label={t("Ansicht", "View")}
           onPointerDown={(e) => e.stopPropagation()}
@@ -6462,12 +6486,12 @@ export default function Whiteboard({
                   setCardDb({ id: p.id, title: p.title, rows: null });
                   setCardQuery("");
                   try {
-                    const data = await api<{ database: { fields: { id: string }[] }; rows: { id: string; cells: Record<string, unknown> }[] }>(`/api/pages/${p.id}`);
-                    const titleField = data.database.fields[0]?.id || "";
+                    const data = await api<DatabasePage>(`/api/pages/${p.id}`);
+                    const names = { ...pageTitles(p.id, data), members, t };
                     setCardDb({
                       id: p.id,
                       title: p.title,
-                      rows: data.rows.map((r) => ({ id: r.id, title: String(r.cells[titleField] ?? "") })),
+                      rows: data.rows.map((r) => ({ id: r.id, title: linkedTitle(r, p.id, names) })),
                     });
                   } catch (e) {
                     onError((e as Error).message);

@@ -1,8 +1,8 @@
+import { recordTitle } from "./record-title";
 import { rowRole, rowRoleResolver } from "./row-access";
 import { hiddenFieldsFor } from "./field-access";
 import { all, one } from "./db";
 import { pageRole, requirePage } from "./permissions";
-import { cellText } from "./cell-text";
 import { textBacklinks } from "./text-backlinks";
 import { journalLocked, requireUnlocked } from "./journal-extras";
 import { discoveryFilter, type DiscoveryFilter } from "./discovery-lists-server";
@@ -82,7 +82,7 @@ export async function relationBacklinks(
             pageTitle: source.title,
             rowId: row.id,
             title:
-              cellText(cells[(JSON.parse(source.fields) as Field[])[0]?.id]) ||
+              (await recordTitle(JSON.parse(source.fields), cells, undefined, { reader: user })) ||
               "Ohne Titel",
             field: field.name,
             ...(filter ? { space: filter.space(source) } : {}),

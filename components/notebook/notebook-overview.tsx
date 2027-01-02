@@ -31,6 +31,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { useToolbarKeys } from "../toolbar-keys";
 import { choiceKeys } from "../choice-keys";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { gridColumns, gridWindow, moveMany, rangeSelect, searchSheets, type OutlineEntry } from "@/lib/notebook-organize-model";
@@ -96,6 +97,7 @@ export function NotebookOverview({
   onClose: () => void;
 }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const keyHints = useKeyboardHints();
   const order = useMemo(() => sheets.map((s) => s.id), [sheets]);
   const indexOf = useMemo(() => new Map(order.map((sid, i) => [sid, i])), [order]);
@@ -574,7 +576,7 @@ export function NotebookOverview({
         </button>
       </header>
       {tab === "pages" && selecting && (
-        <div className="notebook-selection-bar" role="toolbar" aria-label={t("Auswahl", "Selection")}>
+        <div ref={toolbarKeys} className="notebook-selection-bar" role="toolbar" aria-label={t("Auswahl", "Selection")}>
           <span className="notebook-selection-count" role="status">
             {t(`${count} ausgewählt`, `${count} selected`)}
           </span>

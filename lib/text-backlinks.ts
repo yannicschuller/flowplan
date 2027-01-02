@@ -2,7 +2,7 @@ import { all } from "./db";
 import { pageRole } from "./permissions";
 import { rowRoleResolver } from "./row-access";
 import { journalLocked } from "./journal-extras";
-import { cellText } from "./cell-text";
+import { recordTitle } from "./record-title";
 import { LINK_ID, refreshTextLinks } from "./text-links";
 import { withoutOwnRecordValues } from "./record-value-node";
 import type { DiscoveryFilter } from "./discovery-lists-server";
@@ -91,6 +91,7 @@ export async function textBacklinks(
   const { filter } = options;
   const placed = (page: Page) => (filter ? { space: filter.space(page) } : {});
   const links: TextBacklink[] = [];
+  const names = new Map<string, string>();
   for (const page of await all<Page & { html: string }>(...documentQuery)) {
     if (links.length >= limit) return links;
     if ((!rowId && page.id === target.id) || !linksHere(page.html) || filter?.leavesOut(page) || !(await readable(page))) continue;
@@ -116,7 +117,7 @@ export async function textBacklinks(
       id: row.id,
       rowId: row.row_id,
       pageTitle: row.title,
-      title: cellText(cells[database.fields[0]?.id || "title"]) || "Ohne Titel",
+      title: (await recordTitle(database.fields, cells, undefined, { reader: user, names })) || "Ohne Titel",
       // The record's own icon, not its database's (#96).
       icon: row.row_icon || "",
       kind: "record",

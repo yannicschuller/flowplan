@@ -57,7 +57,7 @@ The apps for iPhone, iPad and Android record the microphone only.
 
 **In a database**: when the block is in a record's document (e.g. a "Meetings" database), Flowplan fills existing properties after processing: date, attendees (person), duration (number, minutes) and status (an option such as "Done").
 
-**From the journal**: the meeting note of a journal day's event ends with a meeting block holding the event's title, date and attendees.
+**From the journal**: the meeting note of a journal day's event ends with a meeting block holding the event's title, date and attendees. When the event is a record named after a linked record, that name is only used if everyone with the journal may read it; otherwise the note is called “Meeting”. {since=0.18.0}
 
 **Settings → Workspace → Meetings** (owners):
 

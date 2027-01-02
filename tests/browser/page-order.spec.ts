@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { leaveMenuLevel } from "./page-top-bar";
 
 // The order of pages in the sidebar's tree without dragging (#2033): "Nach
 // oben"/"Nach unten" in the page's menu, under "Mehr", and
@@ -52,6 +53,13 @@ async function signIn(page: Page, token: string) {
     } catch {}
   });
 }
+// The tree comes from the server: a key pressed before the app has hydrated
+// only scrolls it.
+async function hydrated(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .toBeGreaterThan(0);
+}
 const row = (page: Page, title: string) => page.locator(".sidebar .page-nav").filter({ hasText: title });
 const titles = (page: Page) => page.locator(".sidebar .page-nav .page-nav-label").allTextContents();
 const said = (page: Page, text: string) => expect(page.locator("[aria-live='polite']").filter({ hasText: text })).toHaveCount(1);
@@ -61,6 +69,7 @@ test("pages change places by their menu and with Alt + arrow, the focus stays on
   const { owner, viewer, stored } = seed();
   await signIn(page, owner.token);
   await page.goto("/#home");
+  await hydrated(page);
   await expect.poll(() => titles(page)).toEqual(["Anna", "Bert", "Carl"]);
 
   // First under "Mehr"; the first page has nowhere further up.
@@ -101,13 +110,14 @@ test("pages change places by their menu and with Alt + arrow, the focus stays on
   await favourite.getByRole("menuitem", { name: "Mehr", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Unterseite hinzufügen …", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Nach oben", exact: true })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  // Opened with the mouse, too: Escape closes the level alone first.
+  await leaveMenuLevel(page);
 
   // Who may only read moves nothing.
   await page.context().clearCookies();
   await signIn(page, viewer.token);
   await page.reload();
+  await hydrated(page);
   await expect.poll(() => titles(page)).toEqual(["Carl", "Bert", "Anna"]);
   await row(page, "Bert").focus();
   await page.keyboard.press("Alt+ArrowUp");
@@ -117,12 +127,44 @@ test("pages change places by their menu and with Alt + arrow, the focus stays on
   expect(stored()).toEqual(["Carl", "Bert", "Anna"]);
 });
 
+test("a level of the menu that Escape closed right after the click stays closed", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "On phones the levels are in one sheet.");
+  const { owner } = seed();
+  await signIn(page, owner.token);
+  await page.goto("/#home");
+  await hydrated(page);
+  await row(page, "Bert").click({ button: "right" });
+  const entry = page.getByRole("menuitem", { name: "Mehr", exact: true });
+  await expect(entry).toBeVisible();
+  // In the page, as soon as the level is there: pointing at its entry opens it
+  // after 100 ms as well, and that came after the Escape.
+  await page.evaluate(() => {
+    const menus = () => document.querySelectorAll("[role='menu']").length;
+    document.addEventListener("click", () => {
+      const look = () => {
+        if (menus() < 2) return void requestAnimationFrame(look);
+        document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+        setTimeout(() => (document.body.dataset.menusAfter = String(menus())), 600);
+      };
+      look();
+    }, { once: true });
+  });
+  await entry.click();
+  await expect(page.locator("body")).toHaveAttribute("data-menus-after", "1");
+  await expect(entry).toBeFocused();
+  // Pointing at it again opens it again.
+  await page.mouse.move(0, 0);
+  await entry.hover();
+  await expect(page.getByRole("menu")).toHaveCount(2);
+});
+
 test("a page moved past the visible part of the tree stays in view", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "The keyboard.");
   const { owner, stored } = seed(24);
   await signIn(page, owner.token);
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto("/#home");
+  await hydrated(page);
   await expect.poll(async () => (await titles(page)).length).toBe(27);
   await expect(row(page, "Beet 24")).not.toBeInViewport();
   await row(page, "Anna").focus();
@@ -139,6 +181,7 @@ test("on phones the entries are under \"Mehr …\"", async ({ page }, info) => {
   const { owner, stored } = seed();
   await signIn(page, owner.token);
   await page.goto("/#home");
+  await hydrated(page);
   await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen", exact: true }).click();
   await expect(page.locator(".nav-open .sidebar")).toBeVisible();
   await row(page, "Carl").click({ button: "right" });

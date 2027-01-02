@@ -38,7 +38,7 @@ import { recordsClipboard, type ClipboardContext } from "@/lib/database-clipboar
 import { suggestedPrefix } from "@/lib/ticket-ids";
 import { NextTicketNumber, TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { importTicketNumbers } from "@/lib/import-mapping";
-import { addSummaries, emptySummary, fileKeys, importKey, isRelationMatchField, updateCells, type MatchAnswer, type RelationMatchAnswer } from "@/lib/import-keys";
+import { addSummaries, emptySummary, fileKeys, importKey, isRelationMatchField, updateCells, type FileKeys, type MatchAnswer, type RelationMatchAnswer } from "@/lib/import-keys";
 import type { AskUnread, MappedImport, MatchPreview, RelationPreview } from "./import-mapping";
 import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
@@ -47,11 +47,14 @@ import { fieldWritable, recordWritable, scheduleWritable, selectionWritable } fr
 import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
 import { useUiSwitches } from "@/lib/ui-theme-client";
+import { importRun } from "@/lib/upload-retry";
+import { rowsImport } from "@/lib/unfinished-imports";
 import { useClockVersion } from "@/lib/use-clock";
 import { rowsSummary } from "./rows-summary";
 import { useKeptView } from "./kept-view";
 import { RecordsLoading } from "./records-loading";
 import { confirmAsk, confirmDanger, mineCounts } from "./confirm-dialog";
+import { mayComeIn } from "./import-again";
 import { becomesNames, hidesLinks } from "@/lib/type-conversion";
 import { FlowletSelect, newPlacement, useSurfaceBlocks, type SurfaceBlock } from "./flowlet-picker";
 import { guessProperties } from "@/lib/flowlet-fields";
@@ -272,7 +275,7 @@ import {
 import { CellInput, FieldLabel } from "./cell-input";
 import { CellPopover } from "./cell-popover";
 import { InlineCellEditor } from "./inline-cell-editor";
-import { focusSoon, lostFor } from "./focus-after";
+import { focusOpener, focusSoon, lostFor } from "./focus-after";
 import { announce } from "@/lib/announce";
 import { useTableScrollWidth } from "./table-scroll-width";
 import { useStickyTableFoot } from "./sticky-table-foot";
@@ -346,7 +349,7 @@ import { CoverPicker } from "./cover-picker";
 import { CoverCreditLine } from "./cover-credit";
 import { coverCredit } from "@/lib/cover-credit";
 import { fileIdOf, fileLabel, fileUrls } from "@/lib/file-cells";
-import { cellLabel, listedDatabase, numberField } from "@/lib/cell-label";
+import { cellLabel, linkedTitle, listedDatabase, numberField } from "@/lib/cell-label";
 import {
   parseRecurrence,
   parseRepeat,
@@ -469,6 +472,7 @@ import { usingKeyboard } from "./input-modality";
 import { exportName } from "@/lib/export-name";
 import { PDF_MAX_RECORDS } from "@/lib/print-options";
 import { PullToRefresh } from "./pull-to-refresh-lazy";
+import { useToolbarKeys } from "./toolbar-keys";
 import { smallPictureUrl } from "@/lib/small-picture-address";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
@@ -812,6 +816,7 @@ function DatabaseViewBody({
   const { data, queue: moves } = useMoveQueue<DatabaseData, RowMove & { clearSorts?: boolean }>(loaded, page);
   const tagOptions = useTagOptions();
   const keyHints = useKeyboardHints();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const stickyHead = useStickyTableHead();
   // Group headers and the footer stay in view while it scrolls sideways (#718).
   const scrollWidth = useTableScrollWidth();
@@ -1360,6 +1365,7 @@ function DatabaseViewBody({
   // "Zeiterfassung-Knopf zeigen" (#963, components/row-timer.tsx): ▶️/⏹️
   // on every record for the view's time property.
   const timerField = viewTimerField(view, fields);
+  const cardIds = useId();
   const timeFields = fields.filter((f) => f.type === "time");
   const runningTimer = useRunningTimer(!!timerField, data);
   // A list's title width (#932, components/list-title-width.tsx): saved
@@ -1806,22 +1812,6 @@ function DatabaseViewBody({
     const table = boardRef.current?.querySelector("table.configurable-table");
     if (table && table.getBoundingClientRect().top < 0) table.scrollIntoView({ block: "start" });
   }
-  // How the event settings' preview names people, related records and sprints (#844).
-  const eventLabels = useMemo(
-    () => ({
-      fields,
-      members,
-      sprints: data.database.settings?.sprints,
-      schemas: data.relatedSchemas,
-      related: Object.fromEntries(
-        Object.entries(related).map(([pid, rows]) => {
-          const key = (pid === page.id ? fields : data.relatedSchemas?.[pid])?.[0]?.id || "title";
-          return [pid, rows.map((r) => ({ id: r.id, cells: { title: cellText(r.cells[key]) } }))];
-        }),
-      ),
-    }),
-    [fields, members, data.database.settings?.sprints, related, data.relatedSchemas, page.id],
-  );
   // (Outside a large database's window: loaded on its own.)
   const selected = data.rows.find((r) => r.id === rowId) ?? paging.extra ?? undefined;
   const rowIdNow = useRef(rowId);
@@ -1951,7 +1941,7 @@ function DatabaseViewBody({
   // The row or card a record was opened from (not its handle for moving).
   function recordOpener() {
     const row = lastOpened.current && boardRef.current?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(lastOpened.current)}"]`);
-    return row ? (row.querySelector<HTMLElement>(".row-title-link") ?? row.querySelector<HTMLElement>("button:not(.row-order-handle)")) : null;
+    return row ? (row.querySelector<HTMLElement>(".row-title-link, .card-opener") ?? row.querySelector<HTMLElement>("button:not(.row-order-handle)")) : null;
   }
   // The record page takes the view's place: it has the focus the view's row
   // lost (unless its title took it), and the row has it again afterwards.
@@ -1978,7 +1968,7 @@ function DatabaseViewBody({
     editable && (data.role === "owner" || row.created_by === userId);
   // What a record's menu does (components/record-menu.tsx), wherever it opens.
   const recordMenuActions = (row: Row): RecordMenuActions => {
-    const name = cellText(row.cells[fields[0]?.id || "title"]);
+    const name = recordTitleText(row);
     const title = name || t("Ohne Titel", "Untitled");
     const writes = rowEditable(row) && !page.locked;
     const creates = editable && !page.locked;
@@ -2138,7 +2128,7 @@ function DatabaseViewBody({
             className={pageRecord ? "button compact share-button record-share-button" : "icon-button record-share-button"}
             aria-label={t("Eintrag teilen", "Share record")}
             title={t("Eintrag teilen", "Share record")}
-            onClick={() => setShareRecord({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") })}
+            onClick={() => setShareRecord({ id: row.id, title: recordTitleText(row) || t("Ohne Titel", "Untitled") })}
           >
             <ShareNetwork size={pageRecord ? 15 : 17} />
             {pageRecord && t("Teilen", "Share")}
@@ -2153,7 +2143,7 @@ function DatabaseViewBody({
             title={aiSummarize === "blocked" ? aiBlockedHint : t("Mit KI zusammenfassen", "Summarise with AI")}
             onClick={() => {
               if (aiSummarize !== "ok") return;
-              setAiSummary({ pageId: page.id, rowId: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Eintrag", "Record"), kind: "record" });
+              setAiSummary({ pageId: page.id, rowId: row.id, title: recordTitleText(row) || t("Eintrag", "Record"), kind: "record" });
             }}
           >
             <Sparkle size={17} />
@@ -2195,7 +2185,7 @@ function DatabaseViewBody({
   const [phoneArrange, setPhoneArrange] = useState(false);
   const phoneRecordBar = (row: Row) => {
     const starred = favoriteRows.some((f) => f.rowId === row.id);
-    const title = cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled");
+    const title = recordTitleText(row) || t("Ohne Titel", "Untitled");
     const changes = editable && row.role !== "viewer";
     const quick: SheetAction[] = [
       {
@@ -2518,30 +2508,22 @@ function DatabaseViewBody({
     untitled: t("Ohne Titel", "Untitled"),
     unavailable: t("Nicht verfügbar", "Not available"),
   });
-  // The import of a CSV's rows by column name – also an Excel sheet's
-  // (#779, lib/sheet-records.ts): properties with a column in the file;
-  // names become ids again; rows.import checks and adds missing options –
-  // and first the new properties the mapping step asked for
-  // (components/import-mapping.tsx). A large file goes in batches of 5,000
-  // (lib/import-batches.ts) with its progress in the dialog; the view
-  // reloads once at the end. Refused before anything was imported: throws
-  // (the dialog stays open with the message).
-  // With `match` (#1175, lib/import-keys.ts): rows whose key matches a
-  // record update it. Rows without a key and keys the file has more than
-  // once stay here (counted as skipped); with "Leere Zellen leeren" off,
-  // empty cells are left out, so the records keep those values.
-  async function importCsvRows(
-    result: MappedImport,
-    progress: (p: ImportProgress) => void,
-    signal: AbortSignal,
-    // Asks about values that cannot be read; null: do not import.
-    askUnread: AskUnread,
-  ) {
+  // What rows.import gets: the records with their content, and what goes with
+  // every batch. `file`: the keys of an update by key. Undefined when it was
+  // cancelled, false when the person does not want it after all.
+  type PreparedRows = {
+    records: Record<string, unknown>[];
+    contents?: (string | null)[];
+    newFields: Field[];
+    file: FileKeys | null;
+    options: Record<string, unknown>;
+  };
+  async function prepareCsvRows(result: MappedImport, signal: AbortSignal, askUnread: AskUnread): Promise<PreparedRows | false | undefined> {
     const columns = new Set(result.columns);
     const all = [...fields, ...result.newFields];
     const importFields = all.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name));
     const mapped = await mapInSlices(result.rows, csvImporter(importFields, all, csvContext(), result.rows), 2000, signal);
-    if (!mapped) return;
+    if (!mapped) return undefined;
     // Relations matched by another property (#1268): their cells go as the
     // file has them; the server finds the records (rows.import).
     const relationMatch = result.relationMatch;
@@ -2582,28 +2564,75 @@ function DatabaseViewBody({
     // anything is sent.
     const skip = await askUnread(all, records, (i) => (file ? file.unique[i] : i));
     if (skip === null) return false;
-    const timeZone = browserZone();
-    const outcome = await importInBatches({
+    return {
       records,
       contents: result.contents,
       newFields: result.newFields,
+      file,
+      options: {
+        timeZone: browserZone(),
+        ...(ticket ? { ticketFloor: ticket.floor } : {}),
+        ...(match ? { match: { fieldId: match.fieldId, addMissing: match.addMissing } } : {}),
+        ...(relationMatch ? { relationMatch } : {}),
+        ...(skip ? { skipUnreadable: true } : {}),
+      },
+    };
+  }
+  // The import of a CSV's rows by column name – also an Excel sheet's
+  // (#779, lib/sheet-records.ts): properties with a column in the file;
+  // names become ids again; rows.import checks and adds missing options –
+  // and first the new properties the mapping step asked for
+  // (components/import-mapping.tsx). A large file goes in batches of 5,000
+  // (lib/import-batches.ts) with its progress in the dialog; the view
+  // reloads once at the end. Refused before anything was imported: throws
+  // (the dialog stays open with the message).
+  // With `match` (#1175, lib/import-keys.ts): rows whose key matches a
+  // record update it. Rows without a key and keys the file has more than
+  // once stay here (counted as skipped); with "Leere Zellen leeren" off,
+  // empty cells are left out, so the records keep those values.
+  async function importCsvRows(
+    result: MappedImport,
+    progress: (p: ImportProgress) => void,
+    signal: AbortSignal,
+    // Asks about values that cannot be read; null: do not import.
+    askUnread: AskUnread,
+    identity: string,
+  ) {
+    // Started once more after it broke off, the import goes on with the
+    // batches it was made of then (lib/upload-retry.ts importRun).
+    const run = importRun(rowsImport(page.id, identity));
+    const batches = run.prepared<PreparedRows>() ?? (await prepareCsvRows(result, signal, askUnread));
+    if (!batches) return batches;
+    run.prepare(batches);
+    const { records, contents, newFields, file, options } = batches;
+    let unanswered = false;
+    const outcome = await importInBatches({
+      records,
+      contents,
+      newFields,
       onProgress: progress,
       signal,
-      send: async (batch) =>
-        (await rowChange(
-          {
-            action: "rows.import",
-            ...batch,
-            timeZone,
-            ...(ticket ? { ticketFloor: ticket.floor } : {}),
-            ...(match ? { match: { fieldId: match.fieldId, addMissing: match.addMissing } } : {}),
-            ...(relationMatch ? { relationMatch } : {}),
-            ...(skip ? { skipUnreadable: true } : {}),
-          },
-          (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }),
-        )) as BatchAnswer,
+      send: async (batch, onWait) => {
+        unanswered = false;
+        let earlier = false;
+        const answer = (await run.send({ action: "rows.import", ...batch, ...options }, (body) => rowChange(body, (sent) => mutate(sent, { refresh: false })), {
+          signal,
+          onWait: () => ((unanswered = true), onWait()),
+          onKnown: () => (earlier = true),
+        })) as BatchAnswer;
+        return earlier ? { ...answer, earlier } : answer;
+      },
     });
+    run.end(!outcome.failed && !outcome.cancelled);
+    const { open } = outcome;
+    void open?.late.then(onRefresh).catch(() => {});
+    // A refused batch is refused again: there the message says what is wrong.
+    const goOn =
+      (outcome.cancelled && (outcome.processed || open)) || (outcome.failed && unanswered)
+        ? ` ${t("Importiere dieselbe Datei noch einmal in diese Datenbank, mit denselben Zuordnungen, dann geht es mit dem Rest weiter.", "Import the same file into this database again, with the columns matched the same way, and it continues with the rest.")}`
+        : "";
     const count = (n: number) => n.toLocaleString(LOCALE_TAG);
+    const mayCome = open ? ` ${mayComeIn(open.from, open.to)}` : "";
     // The result of an update by key: updated, added, skipped and why.
     if (file) {
       const summary = addSummaries(outcome.summary ?? emptySummary(), {
@@ -2622,7 +2651,7 @@ function DatabaseViewBody({
         : outcome.cancelled
           ? t(`Import abgebrochen nach ${count(outcome.processed ?? 0)} von ${count(outcome.total)} Zeilen.`, `Import cancelled after ${count(outcome.processed ?? 0)} of ${count(outcome.total)} rows.`)
           : t("Import fertig.", "Import finished.");
-      const text = `${head} ${summaryLine(t, summary)}.${unchanged} ${skippedReasons(t, summary).join(" ")}`.trim();
+      const text = `${head} ${summaryLine(t, summary)}.${unchanged} ${skippedReasons(t, summary).join(" ")}`.trim() + mayCome + goOn;
       if (outcome.failed) onError(text);
       else showToast({ text });
     } else {
@@ -2634,17 +2663,19 @@ function DatabaseViewBody({
           t(
             `Import gestoppt: ${count(outcome.imported)} von ${count(outcome.total)} Einträgen sind importiert. Die Einträge ${count(from)}–${count(to)} der Datei konnten nicht importiert werden (${message}); die folgenden wurden nicht mehr versucht.`,
             `Import stopped: ${count(outcome.imported)} of ${count(outcome.total)} records were imported. Records ${count(from)}–${count(to)} of the file could not be imported (${message}); the ones after them were not attempted.`,
-          ),
+          ) + goOn,
         );
       } else if (outcome.cancelled)
         showToast({
           text: t(
             `Import abgebrochen: ${count(outcome.imported)} von ${count(outcome.total)} Einträgen sind importiert.`,
             `Import cancelled: ${count(outcome.imported)} of ${count(outcome.total)} records were imported.`,
-          ),
+          ) + mayCome + goOn,
         });
-      else if (outcome.total > IMPORT_BATCH_ROWS)
-        showToast({ text: outcome.imported === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(outcome.imported)} Einträge importiert.`, `${count(outcome.imported)} records imported.`) });
+      else if (outcome.total > IMPORT_BATCH_ROWS) {
+        const added = outcome.imported - outcome.earlier;
+        showToast({ text: added === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(added)} Einträge importiert.`, `${count(added)} records imported.`) });
+      }
     }
     // Values that were not options yet were added as options: say where.
     const added = outcome.newOptions;
@@ -3710,7 +3741,7 @@ function DatabaseViewBody({
     );
   }
   function handleKey(e: React.KeyboardEvent<HTMLElement>, row: Row, groupKey?: string) {
-    const title = cellText(row.cells[fields[0].id]) || t("Ohne Titel", "Untitled");
+    const title = recordTitleText(row) || t("Ohne Titel", "Untitled");
     const lift = keyLift?.rowId === row.id && keyLift.groupKey === groupKey ? keyLift : null;
     if (!lift) {
       if (e.key !== " " || e.altKey || e.ctrlKey || e.metaKey || !editable) return false;
@@ -3799,7 +3830,7 @@ function DatabaseViewBody({
       <button
         type="button"
         className="row-order-handle"
-        aria-label={t(`Eintrag verschieben: ${cellText(row.cells[fields[0].id]) || t("Ohne Titel", "Untitled")}`, `Move record: ${cellText(row.cells[fields[0].id]) || t("Ohne Titel", "Untitled")}`)}
+        aria-label={t(`Eintrag verschieben: ${recordTitleText(row) || t("Ohne Titel", "Untitled")}`, `Move record: ${recordTitleText(row) || t("Ohne Titel", "Untitled")}`)}
         title={t("Ziehen (auf Touchscreens kurz halten) oder Position wählen · Leertaste hebt an, Pfeiltasten verschieben · Alt + Pfeil hoch/runter", "Drag (on touch screens hold briefly) or choose a position · Space lifts, arrow keys move · Alt + arrow up/down")}
         aria-keyshortcuts="Space Alt+ArrowUp Alt+ArrowDown"
         aria-pressed={keyLift?.rowId === row.id && keyLift.groupKey === groupKey ? true : undefined}
@@ -4240,7 +4271,7 @@ function DatabaseViewBody({
     if (f.type === "relation" || f.type === "rollup") {
       const linked = Array.isArray(v) ? (v as string[]) : [];
       const ids = relationOrderOf(f)?.ids(linked) ?? linked;
-      const nameOf = (target: Row | undefined) => (target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available"));
+      const nameOf = (target: Row | undefined) => (target ? linkedTitle(target, linkedPage, labelContext) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available"));
       // Each related record links to its own entry.
       return (
         <span className="relation-links">
@@ -4390,7 +4421,7 @@ function DatabaseViewBody({
               // Opens the linked record, as in the table (#1942); beside it the row edits.
               <a key={rid} className="relation-chip" href={pageLocationHash({ pageId: linkedPage!, rowId: rid })} onClick={(e) => openRelated(e, linkedPage!, rid)}>
                 {target.icon && <PageIcon name={target.icon} size={14} className="relation-icon" />}
-                {cellText(target.cells.title) || t("Ohne Titel", "Untitled")}
+                {linkedTitle(target, linkedPage, labelContext) || t("Ohne Titel", "Untitled")}
               </a>
             ) : (
               <span key={rid} className="relation-chip muted">
@@ -4412,7 +4443,7 @@ function DatabaseViewBody({
     if (f.type === "checkbox" || f.type === "checklist" || (f.type === "number" && f.rollupDisplay === "rating"))
       return (
         <span className={`record-value-direct record-value-${f.type}`}>
-          <CellInput field={f} value={v} members={members} related={related} disabled={locked} onChange={(next) => updateCell(r, f, next)} keepRequired={requiredIn(f, r.cells, fields)} />
+          <CellInput field={f} value={v} members={members} related={related} schemas={labelContext.schemas} disabled={locked} onChange={(next) => updateCell(r, f, next)} keepRequired={requiredIn(f, r.cells, fields)} />
         </span>
       );
     if (locked)
@@ -4533,6 +4564,7 @@ function DatabaseViewBody({
             value={v}
             members={members}
             related={related}
+            schemas={labelContext.schemas}
             links
             editing
             onCancel={done}
@@ -4605,6 +4637,9 @@ function DatabaseViewBody({
   // No cover boxes while no record has an image (or a colour) to show.
   const galleryCovers = view.type === "gallery" && galleryShowsCovers(shown, galleryConfig, fields, galleryImages);
   function card(r: Row, groupKey?: string) {
+    const rows = cardRows(cardFields(visibleFields, r.cells, [fields[0].id]));
+    // Read out with the title, as when the whole card was the button.
+    const about = rows.length ? `${cardIds}${r.id}-${encodeURIComponent(groupKey ?? "")}` : undefined;
     return (
       <div
         key={r.id}
@@ -4612,8 +4647,11 @@ function DatabaseViewBody({
         data-row-id={r.id}
         data-row-group={groupKey}
       >
-        <button
-          className="record-card"
+        {/* The title is the button that opens the record, and the links of
+            its properties stand beside it, not in it (#2081). A click on
+            the rest of the card opens it too. */}
+        <div
+          className="record-card opener-area"
           // The mouse drags the whole card; fingers scroll over it and use
           // the handle.
           onPointerDown={(e) => {
@@ -4621,7 +4659,10 @@ function DatabaseViewBody({
             if (plainBoard && groupKey !== undefined) beginCardDrag(e, r, groupKey);
             else beginRowDrag(e, r, groupKey, "none");
           }}
-          onClick={() => setRowId(r.id)}
+          onClick={(e) => {
+            focusOpener(e);
+            setRowId(r.id);
+          }}
         >
           {galleryCovers && (
             <GalleryCover
@@ -4634,37 +4675,34 @@ function DatabaseViewBody({
             />
           )}
           <strong>
-            {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
-            {recordTitleText(r) || t("Ohne Titel", "Untitled")}
+            <button type="button" className="card-opener" aria-describedby={about}>
+              {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
+              {recordTitleText(r) || t("Ohne Titel", "Untitled")}
+            </button>
           </strong>
           {/* Every visible property with a value (#130) in fixed lines
               (#1014): related records, people, dates, the rest; a checkbox
               ticked or not (#1823). A hidden date stays hidden like any
               other property (#1822). */}
-          {(() => {
-            const rows = cardRows(cardFields(visibleFields, r.cells, [fields[0].id]));
-            return (
-              rows.length > 0 && (
-                <div className="card-properties">
-                  {rows.map((row) => (
-                    <div key={row.kind} className={`card-row card-row-${row.kind}`}>
-                      {row.fields.map((f) => (
-                        <span key={f.id}>
-                          {display(r, f, "button")}
-                        </span>
-                      ))}
-                    </div>
+          {rows.length > 0 && (
+            <div className="card-properties" id={about}>
+              {rows.map((row) => (
+                <div key={row.kind} className={`card-row card-row-${row.kind}`}>
+                  {row.fields.map((f) => (
+                    <span key={f.id}>
+                      {display(r, f, "button")}
+                    </span>
                   ))}
                 </div>
-              )
-            );
-          })()}
+              ))}
+            </div>
+          )}
           {/* Room for the time tracking button (#963). */}
           {timerField && <span className="card-bottom" aria-hidden="true" />}
           <span className="card-open" aria-hidden="true">
             <ArrowSquareOut size={14} />
           </span>
-        </button>
+        </div>
         {recordButtons(r, visibleFields)}
         {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
         {editable && orderHandle(r, groupKey)}
@@ -5461,8 +5499,13 @@ function DatabaseViewBody({
       // A long table draws only a part of its rows (#1417).
       let next = rowBeside(boardRef.current, row, by);
       if (next === undefined) {
-        const rows = drawnRows();
-        next = rows[rows.indexOf(row) + by];
+        const beside = () => {
+          const rows = drawnRows();
+          return rows[rows.indexOf(row) + by];
+        };
+        if (by > 0) drawGroup(row, false);
+        next = beside();
+        if (by < 0 && next && drawGroup(next, true)) next = beside();
       }
       if (next) toRow(next, column);
       else if (by > 0 || !focusHeading(row.closest("table")!, column)) return;
@@ -5498,10 +5541,20 @@ function DatabaseViewBody({
     toRow(first, cell.cellIndex);
   }
   const drawnRows = () => [...(boardRef.current?.querySelectorAll<HTMLElement>("tr[data-row-id]") || [])];
+  // A group draws its records in steps (MoreRows): from `row`, the last one
+  // drawn, the keys go on to the next step, and from below to its real end.
+  const drawGroup = (row: HTMLElement, whole: boolean) => {
+    const key = row.dataset.rowGroup;
+    if (key === undefined || !row.nextElementSibling?.matches(".more-rows-row")) return false;
+    flushSync(() => setGroupLimits((l) => ({ ...l, [key]: whole ? Number.MAX_SAFE_INTEGER : (l[key] ?? ROW_STEP) + ROW_STEP })));
+    return true;
+  };
   const endOfTable = (last: boolean) => {
     // Drawn in steps (MoreRows): the last row needs all of them.
     if (last && !virtual && !grouped && shown.length > rowLimit) flushSync(() => setRowLimit(shown.length));
-    return endRow(boardRef.current, last) ?? drawnRows().at(last ? -1 : 0);
+    const end = () => endRow(boardRef.current, last) ?? drawnRows().at(last ? -1 : 0);
+    const row = end();
+    return last && row && drawGroup(row, true) ? end() : row;
   };
   // The docked record follows the row.
   function toRow(row: HTMLElement, column: number) {
@@ -5509,7 +5562,7 @@ function DatabaseViewBody({
     if (docked && row.dataset.rowId) setRowId(row.dataset.rowId);
   }
   function tableRow(r: Row, groupKey?: string, tree?: { depth: number; children: number }, at?: number) {
-    const title = cellText(r.cells[fields[0].id]) || t("Ohne Titel", "Untitled");
+    const title = recordTitleText(r) || t("Ohne Titel", "Untitled");
     return (
       <tr
         key={r.id}
@@ -5580,6 +5633,7 @@ function DatabaseViewBody({
                     value={r.cells[f.id]}
                     members={members}
                     related={related}
+                    schemas={labelContext.schemas}
                     onChange={(v, from) => (active() ? updateCell(r, f, v, from) : undefined)}
                     keepRequired={requiredIn(f, r.cells, fields)}
                   />
@@ -5608,6 +5662,7 @@ function DatabaseViewBody({
                   value={r.cells[f.id]}
                   members={members}
                   related={related}
+                  schemas={labelContext.schemas}
                   // A multi-select's search stays open for more (#423), several people (#535), linked records (#1941) and a checklist too.
                   onChange={(v, from) => updateCell(r, f, v, from, f.type === "checklist" || (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f) || (f.type === "relation" && !f.parent))}
                   keepRequired={requiredIn(f, r.cells, fields)}
@@ -5713,6 +5768,8 @@ function DatabaseViewBody({
   function listRow(r: Row, groupKey?: string) {
     const line = listFields(visibleFields, r.cells, fields[0].id);
     const property = (f: Field) => <span key={f.id}>{display(r, f, "button", CELL_VALUES)}</span>;
+    const about = `${cardIds}${r.id}-${encodeURIComponent(groupKey ?? "")}`;
+    const read = [line.before.length && `${about}-before`, line.after.length && about].filter(Boolean).join(" ");
     return (
       <div
         key={r.id}
@@ -5721,18 +5778,29 @@ function DatabaseViewBody({
         data-row-group={groupKey}
       >
         {editable && orderHandle(r, groupKey)}
-        <button onClick={() => setRowId(r.id)}>
-          {line.before.length > 0 && <span className="record-list-properties record-list-before">{line.before.map(property)}</span>}
-          <span className="record-list-title">
+        {/* As on a card (#2081): the title is the button. */}
+        <div
+          className="record-list-main opener-area"
+          onClick={(e) => {
+            focusOpener(e);
+            setRowId(r.id);
+          }}
+        >
+          {line.before.length > 0 && (
+            <span className="record-list-properties record-list-before" id={`${about}-before`}>
+              {line.before.map(property)}
+            </span>
+          )}
+          <button type="button" className="record-list-title card-opener" aria-describedby={read || undefined}>
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
             {recordTitleText(r) || t("Ohne Titel", "Untitled")}
-          </span>
-          <span className="record-list-properties">
+          </button>
+          <span className="record-list-properties" id={about}>
             {/* Every visible property with a value: as many as fit into the
                 line (#1825), three on phones (app/globals.css). */}
             {line.after.map(property)}
           </span>
-        </button>
+        </div>
         {recordButtons(r, visibleFields)}
         {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
       </div>
@@ -5872,6 +5940,7 @@ function DatabaseViewBody({
         value={value}
         members={members}
         related={related}
+        schemas={labelContext.schemas}
         onChange={onChange}
         optionPicker={optionPicker(f)}
         // One choice in a sheet of its own: the options are there at once.
@@ -6216,7 +6285,7 @@ function DatabaseViewBody({
     setFilterStart(undefined);
     setPhoneSheet(next);
   };
-  // "Zurücksetzen" of the open sheet, while there is something to reset.
+  // The button at the sheet's foot, while there is something to remove.
   const resetPhoneSheet = () =>
     !viewEditable
       ? undefined
@@ -6314,7 +6383,7 @@ function DatabaseViewBody({
         sheet={phoneSheet}
         onSheet={openPhoneSheet}
         active={{ filter: filter.active || (quiet && personalActive), sort: sort.active, group: group.active }}
-        filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members, recordNames(chip.field, { fields, related, schemas: data.relatedSchemas }, t)) }))}
+        filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members, recordNames(chip.field, labelContext, t)) }))}
         onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
         query={query}
         onQuery={setQuery}
@@ -6663,6 +6732,7 @@ function DatabaseViewBody({
       </CompactHead>)}
       {editable && view.type === "table" && !phoneCards && selectionRows.length > 0 && (
         <div
+          ref={toolbarKeys}
           className="bulk-toolbar"
           role="toolbar"
           aria-label={t("Ausgewählte Einträge", "Selected records")}
@@ -7495,6 +7565,7 @@ function DatabaseViewBody({
           rows={data.rows}
           editable={editable}
           act={act}
+          send={(b) => rowChange(b, sendCommand)}
           onOpenRow={setRowId}
           startSession={studyRequest === view.id}
           onSessionStarted={() => setStudyRequest(null)}
@@ -7603,6 +7674,7 @@ function DatabaseViewBody({
                         value={r.cells[f.id]}
                         members={members}
                         related={related}
+                        schemas={labelContext.schemas}
                         onChange={(v, from) => updateCell(r, f, v, from)}
                         keepRequired={requiredIn(f, r.cells, fields)}
                         upload={uploadFile}
@@ -7790,12 +7862,7 @@ function DatabaseViewBody({
           editable={editable}
           act={act}
           members={members}
-          related={
-            related as unknown as Record<
-              string,
-              { id: string; cells: { title: string } }[]
-            >
-          }
+          related={Object.fromEntries(Object.entries(related).map(([pid, rows]) => [pid, rows.map((r) => ({ id: r.id, cells: { title: linkedTitle(r, pid, labelContext) } }))]))}
           upload={editable ? uploadFile : undefined}
           rows={data.rows}
           version={data.database.version}
@@ -7895,8 +7962,8 @@ function DatabaseViewBody({
             relationTitlesMiss={relationTitlesMiss}
             onClose={() => setImporting(null)}
             onError={onError}
-            onImport={async (mapped, progress, signal, askUnread) => {
-              if ((await importCsvRows(mapped, progress, signal, askUnread)) === false) return;
+            onImport={async (mapped, progress, signal, askUnread, identity) => {
+              if ((await importCsvRows(mapped, progress, signal, askUnread, identity)) === false) return;
               const max = IMPORT_MAX_ROWS.toLocaleString(LOCALE_TAG);
               if (importing.truncated)
                 showToast({
@@ -8652,7 +8719,7 @@ function DatabaseViewBody({
                         value={view.eventText}
                         disabled={!viewEditable}
                         sample={shown[0] ? { title: computedTitleText(shown[0]), cells: computedCells(shown[0], fields, related, data.relatedSchemas) } : null}
-                        labels={eventLabels}
+                        labels={labelContext}
                         onChange={(eventText) => void updateView({ eventText })}
                       />
                     </SettingsBlock>
@@ -8811,6 +8878,7 @@ function DatabaseViewBody({
               value={bulkValue}
               members={members}
               related={related}
+              schemas={labelContext.schemas}
               relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
               relationFilter={relationFilter(fields.find((f) => f.id === bulkField)!)}
               relationOrder={relationOrderOf(fields.find((f) => f.id === bulkField)!)}
@@ -8851,7 +8919,7 @@ function DatabaseViewBody({
       >
         <p>
           {(() => {
-            const title = moveRow ? cellText(moveRow.cells[fields[0].id]) || t("Ohne Titel", "Untitled") : t("Eintrag", "Record");
+            const title = moveRow ? recordTitleText(moveRow) || t("Ohne Titel", "Untitled") : t("Eintrag", "Record");
             return t(`„${title}“ in Ansicht „${view.name}“ anordnen.`, `Arrange “${title}” in the view “${view.name}”.`);
           })()}
         </p>
@@ -9685,6 +9753,7 @@ function DatabaseViewBody({
               rows={data.rows}
               related={related}
               schemas={data.relatedSchemas || {}}
+              titleText={recordTitleText}
               disabled={!editable || !allowFieldChanges || schemaBusy}
               onChange={(formula) => setFieldDraft((f) => ({ ...f, formula }))}
             />
@@ -10546,6 +10615,7 @@ function DatabaseViewBody({
                     value={selected.cells[fields[0].id]}
                     members={members}
                     related={related}
+                    schemas={labelContext.schemas}
                     links
                     optionPicker={optionPicker(fields[0])}
                     relationFilter={relationFilter(fields[0])}
@@ -10729,7 +10799,7 @@ function DatabaseViewBody({
                     database={page}
                     rowId={selected.id}
                     pages={pages}
-                    linkedOf={{ fields, cells: selected.cells, related, onOpen: openRelated }}
+                    linkedOf={{ fields, cells: selected.cells, names: labelContext, related, onOpen: openRelated }}
                     editable={selectedEditable && !readingRecord && !page.locked}
                     mutate={mutate}
                     onError={onError}
@@ -10761,7 +10831,7 @@ function DatabaseViewBody({
                     database={page}
                     rowId={selected.id}
                     pages={pages}
-                    linkedOf={{ fields, cells: selected.cells, related, onOpen: openRelated }}
+                    linkedOf={{ fields, cells: selected.cells, names: labelContext, related, onOpen: openRelated }}
                     editable={selectedEditable && !readingRecord && !page.locked}
                     mutate={mutate}
                     onError={onError}
@@ -10790,6 +10860,7 @@ function DatabaseViewBody({
                         row={selected}
                         rows={data.rows}
                         database={data.database}
+                        titleText={recordTitleText}
                         parent={subtaskParent}
                         // A new subtask names this record in that relation.
                         editable={selectedEditable && fieldWritable(rights, subtaskParent)}
@@ -10943,7 +11014,7 @@ function DatabaseViewBody({
           images={data.images || []}
           positioned={false}
           rowId={selected.id}
-          title={cellText(selected.cells[fields[0]?.id || "title"])}
+          title={recordTitleText(selected)}
           removeImage={(fileId) => mutate({ action: "file.delete", fileIds: [fileId], unusedOnly: true })}
           restoreImage={(fileId) => mutate({ action: "file.restore", fileId })}
           onClose={() => setRowCoverPicker(false)}
@@ -11071,7 +11142,7 @@ function DatabaseViewBody({
         <PdfTemplateEditor
           workspaceId={page.workspace_id}
           databaseId={page.id}
-          records={viewOrder().slice(0, 50).map((r) => ({ id: r.id, title: cellText(r.cells[fields[0]?.id || "title"]) }))}
+          records={viewOrder().slice(0, 50).map((r) => ({ id: r.id, title: recordTitleText(r) }))}
           onClose={() => setPdfTemplates(false)}
         />
       )}
@@ -11081,6 +11152,7 @@ function DatabaseViewBody({
       {linkCheck && (
         <LinkCheckDialog
           pageId={page.id}
+          titleText={recordTitleText}
           view={{ id: view.id, name: view.name }}
           query={appliedQuery}
           searchIn={searchField}
@@ -11095,6 +11167,7 @@ function DatabaseViewBody({
       {qrLabels && (
         <QrLabelsDialog
           pageId={page.id}
+          titleText={recordTitleText}
           rows={viewOrder(qrLabels.rowIds ? new Set(qrLabels.rowIds) : undefined)}
           fields={fields}
           context={clipboardContext()}

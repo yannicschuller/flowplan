@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { menuLevel } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel } from "./page-top-bar";
 
 // "Kompakter Kopf" (#1078, lib/compact-header.ts): switched on in the page
 // menu, a database page shows its title small in the row of the view tabs,
@@ -41,7 +41,7 @@ test("the compact header puts the title beside the view tabs and saves room (#10
   const compact = page.getByRole("menuitemcheckbox", { name: /Kompakter Kopf/ });
   await compact.click();
   await expect(compact).toBeChecked();
-  await page.keyboard.press("Escape");
+  await leaveMenuLevel(page, "Darstellung");
 
   await expect(page.locator("article.compact-header")).toBeVisible();
   await expect(page.locator(".page-cover")).toHaveCount(0);

@@ -43,7 +43,7 @@ export function PasswordField({ label, hint, groupClass = "", ...props }: Props 
   return (
     <div className={`field-group password-group${groupClass ? ` ${groupClass}` : ""}`}>
       <label htmlFor={id}>{label}</label>
-      <PasswordInput {...props} id={id} aria-describedby={hint ? `${id}-hint` : undefined} />
+      <PasswordInput {...props} id={id} aria-describedby={[props["aria-describedby"], hint && `${id}-hint`].filter(Boolean).join(" ") || undefined} />
       {hint && <small id={`${id}-hint`}>{hint}</small>}
     </div>
   );

@@ -40,6 +40,7 @@ import {
   type FailedChange,
 } from "@/lib/offline-create";
 import { setKick, setPending, setPreview, setUploader } from "@/lib/offline-pending";
+import { cellLabel, linkedTitle } from "@/lib/cell-label";
 import { cellText } from "@/lib/cell-text";
 import { browserZone } from "@/lib/date-values";
 import { endedSession, friendlyError, Modal, reportError, sessionEnded } from "./ui";
@@ -802,9 +803,11 @@ export const isQueueable = (b: Record<string, unknown>) =>
 export function OfflineConflicts({
   conflicts,
   fields,
+  members,
   resolve,
 }: {
   conflicts: Conflict[];
+  members: readonly { id: string; name: string }[];
   fields: (pageId: string) => Field[];
   resolve: (conflict: Conflict, keepMine: boolean) => Promise<void>;
 }) {
@@ -829,10 +832,15 @@ export function OfflineConflicts({
   if (!conflict || later === conflicts) return null;
   const names = fields(conflict.change.pageId);
   const name = (id: string) => names.find((f) => f.id === id)?.name || id;
+  const named = { schemas: { [conflict.change.pageId]: names }, fields: names, members, t };
+  const shown = (id: string, value: unknown) => {
+    const field = names.find((f) => f.id === id);
+    return field && ["person", "date"].includes(field.type) ? cellLabel(field, value, named) : cellText(value);
+  };
+  const titleId = names[0]?.id;
   const title =
-    cellText(
-      conflict.change.cells[names[0]?.id] ?? conflict.change.base[names[0]?.id] ?? conflict.change.snapshot?.[names[0]?.id],
-    ) || t("Eintrag", "Record");
+    linkedTitle({ cells: { [titleId]: conflict.change.cells[titleId] ?? conflict.change.base[titleId] ?? conflict.change.snapshot?.[titleId] } }, conflict.change.pageId, named) ||
+    t("Eintrag", "Record");
   const act = async (keepMine: boolean) => {
     setBusy(true);
     try {
@@ -874,8 +882,8 @@ export function OfflineConflicts({
             {conflict.fields.map((f) => (
               <tr key={f}>
                 <th scope="row">{name(f)}</th>
-                <td>{cellText(conflict.change.cells[f]) || t("leer", "empty")}</td>
-                <td>{cellText(conflict.current![f]) || t("leer", "empty")}</td>
+                <td>{shown(f, conflict.change.cells[f]) || t("leer", "empty")}</td>
+                <td>{shown(f, conflict.current![f]) || t("leer", "empty")}</td>
               </tr>
             ))}
           </tbody>

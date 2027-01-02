@@ -13,6 +13,7 @@ import { Fingerprint, IdentificationCard, Key, LinkSimple, Plus, SpinnerGap, Tra
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import type { SignInOverview } from "@/lib/identities";
 import type { StepUpMethods } from "@/lib/step-up";
+import { invalid } from "@/lib/field-error";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 import { CONTROL, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
@@ -221,19 +222,23 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
   const t = useT();
   const [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
+    [differ, setDiffer] = useState(false),
     [useCode, setUseCode] = useState(!methods.password && methods.code);
   const passkeys = methods.passkey && typeof window !== "undefined" && browserSupportsWebAuthn();
   const go = async (key: string, confirm: () => Promise<Confirm>, form?: HTMLFormElement) => {
+    const data = form && new FormData(form);
+    const differing = !!data && !!pending.newPassword && data.get("next") !== data.get("repeat");
+    setDiffer(differing);
+    if (differing) {
+      setError(t("Die beiden Passwörter sind nicht gleich.", "The two passwords differ."));
+      form.querySelector<HTMLInputElement>('[name="repeat"]')?.focus();
+      return;
+    }
     setBusy(key);
     setError("");
     try {
-      let next: string | undefined, email: string | undefined;
-      if (pending.newPassword && form) {
-        const data = new FormData(form);
-        next = String(data.get("next") || "");
-        if (next !== String(data.get("repeat") || "")) throw new Error(t("Die beiden Passwörter sind nicht gleich.", "The two passwords differ."));
-      }
-      if (pending.newEmail && form) email = String(new FormData(form).get("email") || "").trim();
+      const next = data && pending.newPassword ? String(data.get("next") || "") : undefined;
+      const email = data && pending.newEmail ? String(data.get("email") || "").trim() : undefined;
       const text = await pending.run(await confirm(), { next, email });
       if (text) onDone(text);
     } catch (e) {
@@ -279,7 +284,7 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
             </label>
             <label>
               {t("Neues Passwort wiederholen", "Repeat new password")}
-              <PasswordInput className={CONTROL.lg} name="repeat" autoComplete="new-password" required minLength={10} maxLength={200} />
+              <PasswordInput className={CONTROL.lg} name="repeat" autoComplete="new-password" required minLength={10} maxLength={200} {...invalid("step-up-error", differ)} />
             </label>
           </>
         )}
@@ -311,7 +316,7 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
           )}
         </fieldset>
         {error && (
-          <p role="alert" className="error">
+          <p id="step-up-error" role="alert" className="error">
             {error}
           </p>
         )}

@@ -289,3 +289,36 @@ test("edit mode: Sortieren | Filtern | Gruppieren … apart by lines, the search
   expect(box.x).toBeGreaterThan(tabs.x + tabs.width - 1);
   await block.screenshot({ path: `${shots}/edit-toolbar.png` });
 });
+
+test("edit mode: in a narrow page the view's chips give way before one wraps, and the icon never stands alone (#2081)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Phones show the view's tools in a row of their own.");
+  test.setTimeout(90_000);
+  const f = await fixture(page);
+  await page.goto(`/#page=${f.host.id}`);
+  const block = page.locator(".linked-database");
+  await expect(block.locator("tbody tr")).toHaveCount(2, { timeout: LOAD });
+  const chips = block.locator(".database-toolbar .toolbar-chips");
+  const icon = chips.getByRole("button", { name: "Ansicht und Eigenschaften", exact: true });
+  await expect(icon).toBeVisible();
+  const seen = new Set<number>();
+  for (let width = 800; width <= 1440; width += 32) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    // The buttons by line: how many stand on each.
+    const row = await chips.evaluate((el) => {
+      const lines = new Map<number, number>();
+      for (const button of el.querySelectorAll("button")) {
+        const r = button.getBoundingClientRect();
+        const middle = Math.round((r.top + r.height / 2) / 8);
+        lines.set(middle, (lines.get(middle) || 0) + 1);
+      }
+      return { room: el.clientWidth, lines: [...lines.values()], over: el.scrollWidth - el.clientWidth };
+    });
+    const at = `${width} px: ${JSON.stringify(row)}`;
+    seen.add(row.lines.length);
+    expect(row.over, at).toBeLessThanOrEqual(1);
+    if (row.room >= 392) expect(row.lines, at).toHaveLength(1);
+    expect(row.lines.at(-1), at).toBeGreaterThan(1);
+  }
+  expect(seen.has(1)).toBe(true);
+});

@@ -237,13 +237,15 @@ test("a tap on the arrow or the icon of a page folds it, on the title it opens (
   const row = sidebar(page).locator(`.page-nav[data-tree-id="${parent}"]`);
   const child = sidebar(page).locator(".page-nav", { hasText: "Kind" });
   await expect(row).toHaveAttribute("aria-expanded", "false");
-  // 44 px on the screen belong to the arrow, whatever lies outside it.
-  const edges = await row.evaluate((el) => {
-    const { top, height } = el.getBoundingClientRect();
-    const mine = Array.from({ length: 80 }, (_, x) => x).filter((x) => document.elementFromPoint(x + 0.5, top + height / 2)?.closest(".tree-toggle"));
-    return mine.length;
-  });
-  expect(edges).toBeGreaterThanOrEqual(43);
+  // 44 px on the screen belong to the arrow, whatever lies outside it (once
+  // the drawer has stopped sliding in).
+  const edges = () =>
+    row.evaluate((el) => {
+      const { top, height } = el.getBoundingClientRect();
+      const mine = Array.from({ length: 80 }, (_, x) => x).filter((x) => document.elementFromPoint(x + 0.5, top + height / 2)?.closest(".tree-toggle"));
+      return mine.length;
+    });
+  await expect.poll(edges).toBeGreaterThanOrEqual(43);
   const icon = (await row.locator(".page-nav-title > :first-child").boundingBox())!;
   const tap = () => page.touchscreen.tap(icon.x + icon.width / 2, icon.y + icon.height / 2);
   await tap();

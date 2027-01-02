@@ -15,7 +15,7 @@ import { useRelatedRecord } from "./use-related-record";
 import { RollupValue } from "./rollup-value";
 import { Select } from "./select";
 import { Modal, PageIcon, api } from "./ui";
-import { cellText } from "@/lib/cell-text";
+import { linkedTitle } from "@/lib/cell-label";
 import { pageLocationHash } from "@/lib/page-location";
 import { contextOf, type LinkConfig, type PageMeta, type PagePropertyDef } from "@/lib/page-properties";
 import { plainClick } from "@/lib/related-record";
@@ -27,7 +27,7 @@ import type { Field, Page, Row, User } from "@/lib/types";
 // Without it a chip goes to the record in its database.
 export type RecordHost = { userId: string; pages: Page[]; ai?: AiStatus; onChanged: () => Promise<unknown>; onError: (message: string) => void };
 
-type Target = { fields: Field[]; rows: Row[] };
+type Target = { fields: Field[]; rows: Row[]; related?: Record<string, Row[]>; relatedSchemas?: Record<string, Field[]> };
 // The records and properties of a relation's database, as the person reads them.
 function useTarget(workspaceId: string, databaseId: string | undefined) {
   const [state, setState] = useState<{ id?: string; target?: Target; error?: unknown }>({}),
@@ -98,7 +98,7 @@ export function LinkedValue({
             }}
           >
             {record.icon && <PageIcon name={record.icon} size={14} className="relation-icon" />}
-            {cellText(record.cells.title) || t("Ohne Titel", "Untitled")}
+            {linkedTitle(record, database, { related: meta.related, schemas: meta.relatedSchemas, members }) || t("Ohne Titel", "Untitled")}
           </a>
         ) : (
           <span key={rid} className="relation-chip muted">
@@ -115,7 +115,7 @@ export function LinkedValue({
       )}
       {choosing && (
         <Modal open title={def.name} onClose={() => setChoosing(false)}>
-          <RecordChoice workspaceId={workspaceId} name={def.name} databaseId={database} value={value} onChange={onChange} />
+          <RecordChoice workspaceId={workspaceId} name={def.name} databaseId={database} value={value} members={members} onChange={onChange} />
           <div className="modal-actions">
             <button type="button" className="button primary" onClick={() => setChoosing(false)}>
               {t("Fertig", "Done")}
@@ -147,6 +147,7 @@ export function RecordChoice({
   name,
   databaseId,
   value,
+  members,
   onChange,
   draft,
 }: {
@@ -154,6 +155,8 @@ export function RecordChoice({
   name: string;
   databaseId: string;
   value: unknown;
+  // For the names of records titled by a person.
+  members: Pick<User, "id" | "name">[];
   onChange: (value: unknown) => unknown;
   draft?: boolean;
 }) {
@@ -169,8 +172,9 @@ export function RecordChoice({
     <CellInput
       field={{ id: databaseId, name, type: "relation", relationPage: databaseId }}
       value={ids(value)}
-      members={[]}
-      related={{ [databaseId]: target.rows }}
+      members={members as User[]}
+      related={{ ...target.related, [databaseId]: target.rows }}
+      schemas={{ ...target.relatedSchemas, [databaseId]: target.fields }}
       commit={draft ? "change" : undefined}
       onChange={async (next) => onChange(ids(next).length ? next : null)}
     />
@@ -250,7 +254,7 @@ export function LinkSettings({
           disabled={!relation}
           onChange={(e) => onConfig({ relationField: config.relationField, ...(e.target.value ? { rollupField: e.target.value } : {}), aggregate: "count" })}
         >
-          <option value="">{t("Nur verknüpfte Einträge zählen", "Only linked records count")}</option>
+          <option value="">{t("Nur verknüpfte Einträge zählen", "Only count linked records")}</option>
           {fields.map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}

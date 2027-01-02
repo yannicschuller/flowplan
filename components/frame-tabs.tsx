@@ -13,7 +13,7 @@
 // other frames show their active tab's page (components/split-pane.tsx).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { MenuContent, MenuSubContent } from "./menu-sheet";
+import { MenuContent, MenuSub, MenuSubContent, MenuSubTrigger } from "./menu-sheet";
 import {
   ArrowLeft,
   ArrowLineDown,
@@ -1131,12 +1131,12 @@ export function TabBar({
                 {/* Three or four frames (#993): the others by number and active tab. */}
                 {wide && frames > 2 && (
                   <>
-                    <Dropdown.Sub>
-                      <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                    <MenuSub>
+                      <MenuSubTrigger className="dropdown-item page-menu-sub-trigger">
                         <ArrowRight />
                         {t("In andere Ansicht verschieben", "Move to another view")}
                         <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-                      </Dropdown.SubTrigger>
+                      </MenuSubTrigger>
                       <Dropdown.Portal>
                         <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                           {others.map((i) => (
@@ -1146,13 +1146,13 @@ export function TabBar({
                           ))}
                         </MenuSubContent>
                       </Dropdown.Portal>
-                    </Dropdown.Sub>
-                    <Dropdown.Sub>
-                      <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                    </MenuSub>
+                    <MenuSub>
+                      <MenuSubTrigger className="dropdown-item page-menu-sub-trigger">
                         <Copy />
                         {t("In anderer Ansicht noch einmal öffnen", "Open again in another view")}
                         <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-                      </Dropdown.SubTrigger>
+                      </MenuSubTrigger>
                       <Dropdown.Portal>
                         <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                           {others.map((i) => (
@@ -1162,7 +1162,7 @@ export function TabBar({
                           ))}
                         </MenuSubContent>
                       </Dropdown.Portal>
-                    </Dropdown.Sub>
+                    </MenuSub>
                   </>
                 )}
                 <Dropdown.Item className="dropdown-item" onSelect={() => tabs.pin(index, tab.id, !tab.pinned)}>
@@ -1177,12 +1177,12 @@ export function TabBar({
                   </Dropdown.Item>
                 )}
                 {!tab.pinned && (frame.groups ?? []).some((g) => g.id !== tab.group) && (
-                  <Dropdown.Sub>
-                    <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                  <MenuSub>
+                    <MenuSubTrigger className="dropdown-item page-menu-sub-trigger">
                       <Stack />
                       {t("Zu Gruppe hinzufügen", "Add to group")}
                       <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-                    </Dropdown.SubTrigger>
+                    </MenuSubTrigger>
                     <Dropdown.Portal>
                       <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                         {(frame.groups ?? [])
@@ -1195,7 +1195,7 @@ export function TabBar({
                           ))}
                       </MenuSubContent>
                     </Dropdown.Portal>
-                  </Dropdown.Sub>
+                  </MenuSub>
                 )}
                 {tab.group && (
                   <Dropdown.Item className="dropdown-item" onSelect={() => tabs.leaveGroup(index, tab.id)}>
@@ -1217,12 +1217,12 @@ export function TabBar({
                 )}
                 {/* The views themselves are rarer than the tab. */}
                 {frames > 1 && (
-                  <Dropdown.Sub>
-                    <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                  <MenuSub>
+                    <MenuSubTrigger className="dropdown-item page-menu-sub-trigger">
                       <DotsThreeOutline />
                       {t("Mehr", "More")}
                       <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-                    </Dropdown.SubTrigger>
+                    </MenuSubTrigger>
                     <Dropdown.Portal>
                       <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                         {/* Splitting this frame from the keyboard too (#993). */}
@@ -1251,7 +1251,7 @@ export function TabBar({
                         </Dropdown.Item>
                       </MenuSubContent>
                     </Dropdown.Portal>
-                  </Dropdown.Sub>
+                  </MenuSub>
                 )}
               </MenuContent>
             </Dropdown.Portal>
@@ -1285,12 +1285,12 @@ export function TabBar({
                   <PencilSimple />
                   {t("Umbenennen", "Rename")}
                 </Dropdown.Item>
-                <Dropdown.Sub>
-                  <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                <MenuSub>
+                  <MenuSubTrigger className="dropdown-item page-menu-sub-trigger">
                     <Palette />
                     {t("Farbe", "Colour")}
                     <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-                  </Dropdown.SubTrigger>
+                  </MenuSubTrigger>
                   <Dropdown.Portal>
                     <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                       <Dropdown.RadioGroup value={group.color} onValueChange={(color) => tabs.updateGroup(index, group.id, { color: color as GroupColor })}>
@@ -1303,7 +1303,7 @@ export function TabBar({
                       </Dropdown.RadioGroup>
                     </MenuSubContent>
                   </Dropdown.Portal>
-                </Dropdown.Sub>
+                </MenuSub>
                 <Dropdown.Item className="dropdown-item" onSelect={() => tabs.updateGroup(index, group.id, { collapsed: !group.collapsed })}>
                   {group.collapsed ? <CaretDown /> : <CaretRight />}
                   {group.collapsed ? t("Ausklappen", "Expand") : t("Einklappen", "Collapse")}

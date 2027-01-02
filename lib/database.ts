@@ -1,6 +1,7 @@
 import { rowOrderRanks } from "./row-order";
 import { aggregateRollup } from "./rollups";
 import type { Field, Row, View } from "./types";
+import { namedTitle } from "./cell-label";
 import { cellText } from "./cell-text";
 import { isFormattedText, toPlain } from "./inline-markdown";
 export { cellText } from "./cell-text";
@@ -236,8 +237,7 @@ export function cellLabels(
   const titles = new Map<string, Map<string, string>>();
   const relatedTitles = (page: string) => {
     if (!titles.has(page)) {
-      const key = schemas[page]?.[0]?.id || "title";
-      titles.set(page, new Map((related[page] || []).map((r) => [r.id, toPlain(cellText(r.cells[key]))])));
+      titles.set(page, new Map((related[page] || []).map((r) => [r.id, toPlain(namedTitle(r.cells, schemas[page], { members: labels.members, related, schemas }))])));
     }
     return titles.get(page)!;
   };

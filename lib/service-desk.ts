@@ -28,8 +28,9 @@ const ticketUrl = (token: string) => `${appUrl()}/ticket/${token}`;
 export const messageBody = z.string().trim().min(1).max(5000);
 const fieldsOf = async (pageId: string): Promise<Field[]> =>
   JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]");
-// The record's title: its first property. People stay out: customers read it.
-const rowTitle = (fields: Field[], cells: Record<string, unknown>) => (fields[0]?.type === "person" ? "" : cellText(cells[fields[0]?.id || "title"]).slice(0, 200));
+// The record's title: its first property. People and linked records stay out:
+// customers read it.
+const rowTitle = (fields: Field[], cells: Record<string, unknown>) => (["person", "relation"].includes(fields[0]?.type) ? "" : cellText(cells[fields[0]?.id || "title"]).slice(0, 200));
 function display(field: Field, value: unknown, locale: Locale) {
   if (field.type === "checkbox") return value ? "✓" : "–";
   if (field.type === "checklist" && Array.isArray(value))

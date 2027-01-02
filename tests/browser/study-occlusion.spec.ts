@@ -134,6 +134,20 @@ test("the mask editor: drawing, moving, resizing, keyboard, groups, labels and m
     await expect(editor.locator(".occlusion-list li")).toHaveCount(1);
     await expect(editor.locator(".occlusion-edit-mask polygon")).toHaveCount(1);
   }
+  // The tools are one Tab stop (#2081): Left and Right move through the bar
+  // without choosing, Up and Down choose the tool.
+  const bar = editor.getByRole("toolbar", { name: "Werkzeuge" });
+  const tool = (name: string) => bar.getByRole("radio", { name, exact: true });
+  await tool("Auswählen und verschieben").click();
+  await expect(bar.locator("button[tabindex='0']")).toHaveCount(1);
+  await page.keyboard.press("ArrowRight");
+  await expect(tool("Rechteck")).toBeFocused();
+  await expect(tool("Auswählen und verschieben")).toBeChecked();
+  await page.keyboard.press("ArrowDown");
+  await expect(tool("Ellipse")).toBeFocused();
+  await expect(tool("Ellipse")).toBeChecked();
+  await page.keyboard.press("End");
+  await expect(bar.getByRole("button", { name: "Vorschau der Karte" })).toBeFocused();
   // The keyboard: a mask added in the middle, moved with the arrow keys.
   await editor.getByRole("button", { name: "Maske hinzufügen" }).click();
   const count = mobile ? 2 : 3;

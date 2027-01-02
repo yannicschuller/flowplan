@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { RECORD, button, dialog, editor, menu, menuEntry, waitDialog } from "../helpers";
+import { RECORD, button, dialog, editor, menu, menuEntry, waitDialog, wholeBootstrap } from "../helpers";
 import type { Scene, SceneContext } from "../types";
 
 // Databases, records, tasks, templates and workflows.
@@ -221,9 +221,7 @@ async function savedTemplates(page: Page, ctx: SceneContext) {
   // Only once the app runs (the tasks are there): on its way up it would go
   // back to the address it was opened with.
   await page.route("**/api/bootstrap?*", async (route) => {
-    const headers = { ...route.request().headers() };
-    delete headers["if-none-match"];
-    const response = await route.fetch({ headers });
+    const response = await wholeBootstrap(route);
     if (!response.ok()) return route.fulfill({ response });
     const boot = await response.json();
     const first = boot.spaces.find((space: { id: string }) => space.id === spaceId);

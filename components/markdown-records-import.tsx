@@ -1,9 +1,11 @@
 "use client";
 // Markdown files (one, several or a ZIP) as records of this database: first
 // a preview of what the frontmatter maps to, then the import.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { serverMessage } from "@/lib/server-message";
+import { postOnce, postScope } from "@/lib/upload-retry";
 import { useT } from "./i18n";
+import { importAgain } from "./import-again";
 import { Modal } from "./ui";
 
 type Plan = {
@@ -15,11 +17,14 @@ type Plan = {
   unread: { name: string; values: number }[];
 };
 
-async function send(pageId: string, files: File[], options: Record<string, string>) {
+// Null: an import that broke off before is not to go on.
+async function send(pageId: string, files: File[], options: Record<string, string>, signal: AbortSignal) {
+  const url = `/api/pages/${pageId}/import-markdown`;
   const body = new FormData();
   for (const file of files) body.append("file", file);
   for (const [key, value] of Object.entries(options)) body.set(key, value);
-  const response = await fetch(`/api/pages/${pageId}/import-markdown`, { method: "POST", body });
+  if (!options.dryRun && !(await importAgain(postScope(url, body)))) return null;
+  const response = await postOnce(url, body, { signal });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(serverMessage(result.error) || "Import failed.");
   return result;
@@ -43,18 +48,19 @@ export function MarkdownRecordsImport({
   const [createMissing, setCreateMissing] = useState(true);
   const [updateExisting, setUpdateExisting] = useState(true);
   const [busy, setBusy] = useState(false);
+  // Closed: nothing is sent again.
+  const closed = useRef<AbortSignal | null>(null);
   useEffect(() => {
-    let current = true;
-    send(pageId, files, { dryRun: "1" })
-      .then((result) => current && setPlan(result as Plan))
+    const controller = new AbortController();
+    const signal = (closed.current = controller.signal);
+    send(pageId, files, { dryRun: "1" }, signal)
+      .then((result) => !signal.aborted && setPlan(result as Plan))
       .catch((e) => {
-        if (!current) return;
+        if (signal.aborted) return;
         onError((e as Error).message);
         onClose();
       });
-    return () => {
-      current = false;
-    };
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, files]);
   const typeNames: Record<string, string> = {
@@ -77,14 +83,12 @@ export function MarkdownRecordsImport({
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
+            const signal = closed.current!;
             try {
-              const result = await send(pageId, files, {
-                createMissing: createMissing ? "1" : "0",
-                updateExisting: updateExisting ? "1" : "0",
-              });
-              onDone(Number(result.created) || 0, Number(result.updated) || 0);
+              const result = await send(pageId, files, { createMissing: createMissing ? "1" : "0", updateExisting: updateExisting ? "1" : "0" }, signal);
+              if (result) onDone(Number(result.created) || 0, Number(result.updated) || 0);
             } catch (error) {
-              onError((error as Error).message);
+              if (!signal.aborted) onError((error as Error).message);
             } finally {
               setBusy(false);
             }

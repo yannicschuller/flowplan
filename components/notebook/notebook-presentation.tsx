@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, CursorClick, Hand, HighlighterCircle, X } from "@phosphor-icons/react";
 import { afterPress, choiceKeys, ownChoiceKey } from "../choice-keys";
 import { useT } from "../i18n";
+import { ownToolbarKey, useToolbarKeys } from "../toolbar-keys";
 import { InkLayer } from "../ink/ink-layer";
 import { PaperSvg, PdfBackground } from "./paper";
 import { useFileSrc } from "../ink/ink-picture";
@@ -143,6 +144,7 @@ export function NotebookPresentation({
 }) {
   const keyHints = useKeyboardHints();
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const fileUrl = useFileSrc();
   const root = useRef<HTMLDivElement>(null);
   // The sheet, not its number: others may add or move sheets meanwhile. One
@@ -211,7 +213,7 @@ export function NotebookPresentation({
   );
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]") || ownChoiceKey(event)) return;
+      if ((event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]") || ownChoiceKey(event) || ownToolbarKey(event)) return;
       const k = shortcutLetter(event);
       // Buttons of the bar and links on the sheet keep Enter and Space, unless
       // they were only clicked; the button that started it, behind the
@@ -366,28 +368,29 @@ export function NotebookPresentation({
         <PointerLayer size={size} laser={ink.laser} strokes={ink.strokes} scale={scale} />
         <SheetLinks links={sheet.links || []} size={size} editable={false} areas={tool === "hand" || !!follow} sheetName={sheetName} onFollow={followLink} />
       </div>
-      <div className="notebook-presentation-bar" role="toolbar" aria-label={t("Präsentation", "Presentation")} onPointerDown={wake}>
+      <div ref={toolbarKeys} className="notebook-presentation-bar" role="toolbar" aria-label={t("Präsentation", "Presentation")} onPointerDown={wake}>
         {follow ? (
           <span className="notebook-presentation-follow" role="status">
             {t(`Du folgst ${follow.name}`, `You follow ${follow.name}`)}
           </span>
         ) : (
           <>
-            <button type="button" aria-label={t("Vorheriges Blatt", "Previous sheet")} title={t("Vorheriges Blatt", "Previous sheet")} disabled={shownIndex === 0} onClick={() => go(-1)}>
+            {/* Not disabled at the ends: the focus would go on to "End presentation". */}
+            <button type="button" aria-label={t("Vorheriges Blatt", "Previous sheet")} title={t("Vorheriges Blatt", "Previous sheet")} aria-disabled={shownIndex === 0 || undefined} onClick={() => go(-1)}>
               <CaretLeft size={20} />
             </button>
             <div role="radiogroup" aria-label={t("Zeiger", "Pointer")} className="notebook-presentation-tools" onKeyDown={choiceKeys}>
-              <button type="button" role="radio" aria-checked={tool === "laser"} tabIndex={tool === "laser" ? 0 : -1} className={tool === "laser" ? "active" : ""} title={t("Laserpointer", "Laser pointer") + keyHints.suffix("L")} aria-label={t("Laserpointer", "Laser pointer")} onClick={() => setTool("laser")}>
+              <button type="button" role="radio" aria-checked={tool === "laser"} className={tool === "laser" ? "active" : ""} title={t("Laserpointer", "Laser pointer") + keyHints.suffix("L")} aria-label={t("Laserpointer", "Laser pointer")} onClick={() => setTool("laser")}>
                 <CursorClick size={19} />
               </button>
-              <button type="button" role="radio" aria-checked={tool === "marker"} tabIndex={tool === "marker" ? 0 : -1} className={tool === "marker" ? "active" : ""} title={t("Verblassender Marker", "Fading marker") + keyHints.suffix("M")} aria-label={t("Verblassender Marker", "Fading marker")} onClick={() => setTool("marker")}>
+              <button type="button" role="radio" aria-checked={tool === "marker"} className={tool === "marker" ? "active" : ""} title={t("Verblassender Marker", "Fading marker") + keyHints.suffix("M")} aria-label={t("Verblassender Marker", "Fading marker")} onClick={() => setTool("marker")}>
                 <HighlighterCircle size={19} />
               </button>
-              <button type="button" role="radio" aria-checked={tool === "hand"} tabIndex={tool === "hand" ? 0 : -1} className={tool === "hand" ? "active" : ""} title={t("Blättern und Links", "Swipe and links") + keyHints.suffix("H")} aria-label={t("Blättern und Links", "Swipe and links")} onClick={() => setTool("hand")}>
+              <button type="button" role="radio" aria-checked={tool === "hand"} className={tool === "hand" ? "active" : ""} title={t("Blättern und Links", "Swipe and links") + keyHints.suffix("H")} aria-label={t("Blättern und Links", "Swipe and links")} onClick={() => setTool("hand")}>
                 <Hand size={19} />
               </button>
             </div>
-            <button type="button" aria-label={t("Nächstes Blatt", "Next sheet")} title={t("Nächstes Blatt", "Next sheet")} disabled={shownIndex >= sheets.length - 1} onClick={() => go(1)}>
+            <button type="button" aria-label={t("Nächstes Blatt", "Next sheet")} title={t("Nächstes Blatt", "Next sheet")} aria-disabled={shownIndex >= sheets.length - 1 || undefined} onClick={() => go(1)}>
               <CaretRight size={20} />
             </button>
           </>

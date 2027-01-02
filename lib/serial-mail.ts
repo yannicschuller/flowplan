@@ -33,6 +33,7 @@ import { database } from "./api";
 import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { isEncryptedPage } from "./e2ee-server";
+import { nameField } from "./mail-app/compose";
 import { visibleFields } from "./field-access";
 import { requireRow } from "./row-documents";
 import { viewRowIds } from "./row-window";
@@ -165,7 +166,8 @@ export async function serialRecipients(user: Identity, input: z.infer<typeof sel
   // that has it (two records of one person, a copy).
   const gone = new Set((await all<{ address: string }>("SELECT DISTINCT address FROM serial_mail_sends WHERE page_id=? AND unsubscribed_at IS NOT NULL", page.id)).map((r) => r.address));
   const read = fields.filter((f) => READ.has(f.type));
-  const title = fields[0];
+  // Part of the address the mail goes to.
+  const title = nameField(fields);
   const recipients: SerialRecipient[] = [];
   const skipped = { unsubscribed: 0, noAddress: 0, duplicate: 0 };
   const seen = new Set<string>();

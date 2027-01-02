@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { movesWithArrows } from "./bar-keys";
 
 // The presentation editor (#1664): a presentation made in a folder opens in
 // Flowplan's own editor, takes a title and a second slide, keeps both after a
@@ -300,6 +301,37 @@ test("a slide dragged above the first one in a single move goes there", async ({
   await page.mouse.up();
   await expect(slides.nth(0)).toHaveAccessibleName("Folie 1: Zweite Folie");
   await expect(slides.nth(1)).toHaveAccessibleName("Folie 2: Erste Folie");
+  await tidy();
+});
+
+test("the tools and their menus with the arrow keys, which then leave the slides alone", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a keyboard");
+  test.setTimeout(90_000);
+  const { tidy } = await made(page, "Tasten");
+  await twoSlides(page);
+  await page.locator(".os-slide-button").first().click();
+  await room(page).focus();
+  await page.keyboard.press("Escape");
+  const insert = page.getByRole("toolbar", { name: "Einfügen und Ansicht" });
+  await movesWithArrows(insert, "Textfeld", "Bild");
+  await movesWithArrows(page.getByRole("toolbar", { name: "Folie", exact: true }), "Folie duplizieren", "Folie ausblenden");
+
+  // A table's size: to the side a column, down a row.
+  await insert.getByRole("button", { name: "Tabelle" }).focus();
+  await page.keyboard.press("Enter");
+  const size = (rows: number, columns: number) => page.getByRole("menuitem", { name: `${rows} Zeilen, ${columns} Spalten` });
+  await expect(size(1, 1)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(size(2, 2)).toBeFocused();
+  await page.keyboard.press("Escape");
+  // In a list of entries there is nothing to the side.
+  await insert.getByRole("button", { name: "Linie" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Linie" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".os-slide-button").first()).toHaveAttribute("aria-current", /.+/);
   await tidy();
 });
 

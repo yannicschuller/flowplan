@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Einträge, die nach einem verknüpften Eintrag heißen, zeigen seinen Namen jetzt auch im Papierkorb, in Auswahllisten, Links, Besprechungsnotizen und auf Bildschirmen statt einer Kennung, und nur denen, die den verknüpften Eintrag öffnen dürfen.",
+  "en": "Records named after a linked record now show its name in the trash, in pickers, links, meeting notes and on displays as well, instead of an ID, and only to those who may open the linked record.",
+  "fr": "Les entrées nommées d’après une entrée liée affichent maintenant son nom aussi dans la corbeille, les listes de choix, les liens, les notes de réunion et sur les écrans, au lieu d’un identifiant, et seulement à qui peut ouvrir l’entrée liée.",
+  "zh": "以关联记录命名的记录现在在回收站、选择列表、链接、会议记录和显示屏上也会显示其名称，而不是 ID，并且只有有权打开该关联记录的人才能看到。",
+  "issues": [
+    2081
+  ]
+}

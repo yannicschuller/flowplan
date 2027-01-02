@@ -5,7 +5,7 @@
 // numbers and dates. Client-safe and pure.
 import { CSV_FORMULA, cellText } from "./cell-text";
 import { formatFieldDate, formatFieldNumber, formatTimestamp, formulaDateText, formulaNumberText } from "./field-format";
-import { cellLabel } from "./cell-label";
+import { cellLabel, linkedTitle } from "./cell-label";
 import { fileLabel, fileUrls } from "./file-cells";
 import { formatDuration } from "./durations";
 import { withoutButtons } from "./record-button";
@@ -64,7 +64,7 @@ export function clipboardCell(field: Field, value: unknown, ctx: ClipboardContex
       return list(value)
         .map((id) => {
           const target = ctx.related?.[field.relationPage || ""]?.find((r) => r.id === id);
-          return target ? cellText(target.cells.title) || ctx.untitled : ctx.unavailable;
+          return target ? linkedTitle(target, field.relationPage, ctx) || ctx.untitled : ctx.unavailable;
         })
         .join(", ");
     case "files": {

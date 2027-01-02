@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Mail: Nimmst du das Senden zurück und wählst einen anderen Absender, bleiben die Entwürfe des anderen Kontos unberührt. Eine Antwort von einem anderen Konto markiert die richtige Mail als beantwortet. Lädt eine Mail noch, während du schon suchst, bleibt der Cursor im Suchfeld.",
+  "en": "Mail: if you undo sending and choose another sender, the other account’s drafts stay untouched. A reply from another account marks the right mail as answered. If a mail is still loading while you already search, the cursor stays in the search field.",
+  "fr": "E-mail : si vous annulez l’envoi et choisissez un autre expéditeur, les brouillons de l’autre compte restent intacts. Une réponse depuis un autre compte marque le bon message comme répondu. Si un message se charge pendant une recherche, le curseur reste dans le champ.",
+  "zh": "邮件：撤销发送并选择其他发件人时，另一个帐户的草稿不受影响。从另一个帐户回复时，会将正确的邮件标记为已回复。邮件仍在加载而你已开始搜索时，光标会留在搜索框中。",
+  "issues": [
+    2081
+  ]
+}

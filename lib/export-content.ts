@@ -22,7 +22,7 @@ import { orderRecordFields } from "./record-layout";
 import { relatedData } from "./related-data";
 import { computedCells } from "./database";
 import { cellText } from "./cell-text";
-import { rollupNames } from "./cell-label";
+import { namedTitle, rollupNames } from "./cell-label";
 import { sqlTimestampToIso } from "./date-values";
 import { visibleRows } from "./row-access";
 import { hiddenFileIds } from "./row-files";
@@ -389,7 +389,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
               const row = (await visibleRows(user, db, await rows(db.id))).find((r) => r.id === rowId);
               if (!row) return null;
               const fields = (await database(db.id)).fields;
-              return { title: cellText(row.cells[fields[0]?.id || "title"]) || recordWord(), database: db.title, icon: row.icon };
+              return { title: namedTitle(row.cells, fields, { members: peopleOf(members), t: ct }) || recordWord(), database: db.title, icon: row.icon };
             },
             label: ct,
           },
@@ -491,7 +491,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
       // Chosen records: a page each.
       if (chosenRows && page.id === root?.id) await exportStep(at + 1, visibleRecords.length);
       const computed = computedCells(row, fields, related.related, related.relatedSchemas);
-      const title = cellText(computed[fields[0].id]) || recordWord();
+      const title = namedTitle(computed, fields, { members: peopleOf(members), related: related.related, schemas: related.relatedSchemas, t: ct }) || recordWord();
       const values = await mapAsync(fields, async (field) => await propertyText(computed[field.id], field, related, members, fields));
       const data = options.meta ? await mapAsync(fields, async (field, index) => ({ id: field.id, name: field.name, type: field.type, text: values[index], value: await propertyValue(computed[field.id], field, related, members), isTitle: index === 0 })) : [];
       const content = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? row.content ?? "";
@@ -570,6 +570,8 @@ const partPage = (space: Space): Page => ({
   font: "",
 } as Page);
 
+const peopleOf = (members: ReadonlyMap<string, string>) => [...members].map(([id, name]) => ({ id, name }));
+
 // A property as data (#1206): what propertyText() shows, as JSON values.
 async function propertyValue(
   value: unknown,
@@ -582,12 +584,12 @@ async function propertyValue(
   if (field.type === "relation") {
     const target = field.relationPage || "",
       available = data.related[target],
-      titleField = data.relatedSchemas[target]?.[0]?.id || "title";
+      names = { members: peopleOf(members), related: data.related, schemas: data.relatedSchemas, t: ct };
     if (!available) return [];
     return values
       .map((id) => available.find((row) => row.id === String(id)))
       .filter((row): row is Row => !!row)
-      .map((row) => ({ id: row.id, title: cellText(row.cells[titleField]) || recordWord(), database: target }));
+      .map((row) => ({ id: row.id, title: namedTitle(row.cells, data.relatedSchemas[target], names) || recordWord(), database: target }));
   }
   if (["person", "created_by", "updated_by"].includes(field.type)) return values.map((id) => members.get(String(id))).filter((name): name is string => !!name);
   if (field.type === "files")
@@ -614,18 +616,18 @@ async function propertyText(
   members: Map<string, string>,
   fields: Field[] = [],
 ) {
-  const names = rollupNames(field, value, { fields, related: data.related, schemas: data.relatedSchemas, members: [...members].map(([id, name]) => ({ id, name })), t: ct });
+  const names = rollupNames(field, value, { fields, related: data.related, schemas: data.relatedSchemas, members: peopleOf(members), t: ct });
   if (names !== null) return names;
   const values = Array.isArray(value) ? value : value === null || value === undefined ? [] : [value];
   if (field.type === "relation") {
     const target = field.relationPage || "",
       available = data.related[target],
-      titleField = data.relatedSchemas[target]?.[0]?.id || "title";
+      names = { members: peopleOf(members), related: data.related, schemas: data.relatedSchemas, t: ct };
     if (!available) return unavailable();
     return values
       .map((id) => available.find((row) => row.id === String(id)))
       .filter((row): row is Row => !!row)
-      .map((row) => cellText(row.cells[titleField]) || recordWord())
+      .map((row) => namedTitle(row.cells, data.relatedSchemas[target], names) || recordWord())
       .join(", ");
   }
   if (["person", "created_by", "updated_by"].includes(field.type)) return values.map((id) => members.get(String(id)) || unavailable()).join(", ");

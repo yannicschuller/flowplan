@@ -26,6 +26,7 @@ import type { CallMedia, CallView, JoinDevice, Joined, MediaAccess, Participant 
 import { mediaNoticeCode, type MediaKind } from "@/lib/calls/media-errors";
 import { desktopApp } from "@/lib/native-app";
 import { api, ApiError, isTransient } from "../ui";
+import { keepPlace, placeOf, takePlace } from "./call-place";
 import { DEFAULT_BLUR, effectNotice, NO_EFFECT, type EffectNotice, type EffectPipeline, type VideoEffect } from "@/lib/calls/video-effects";
 import {
   camera,
@@ -311,7 +312,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   const extraQuery = Object.entries(extra)
     .map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
     .join("");
-  const client = crypto.randomUUID();
+  const place = placeOf(context, self.id);
+  const client = (how && takePlace(place)) || crypto.randomUUID();
   const listeners = new Set<() => void>();
   const prefs = readCallPrefs();
   let view: SessionView = {
@@ -409,14 +411,14 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     view = { ...view, ...change };
     for (const listener of [...listeners]) listener();
   };
-  const fail = (error: unknown) => {
-    if (error instanceof MediaFailure && !error.message) return;
-    notice = { text: (error as Error)?.message || String(error), at: Date.now() };
-    for (const listener of [...listeners]) listener();
-  };
+  // Through `set`: the screen draws again only for a new view.
   const say = (text: string) => {
     notice = { text, at: Date.now() };
-    for (const listener of [...listeners]) listener();
+    set({});
+  };
+  const fail = (error: unknown) => {
+    if (error instanceof MediaFailure && !error.message) return;
+    say((error as Error)?.message || String(error));
   };
   // Pointers on a shared screen: a person's latest point, and the dots of
   // their marks (a stroke) – points fading after POINTER_MS, strokes after
@@ -569,8 +571,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     set({ effectPipeline: pipeline, effectNotice: said });
     if (said && said !== effectNoticed) {
       effectNoticed = said;
-      notice = { text: `effect:${said}`, at: Date.now() };
-      for (const listener of [...listeners]) listener();
+      say(`effect:${said}`);
     }
   };
   // The camera track sent: the raw one (no effect, or the camera's own
@@ -620,8 +621,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       return next.track;
     } catch (e) {
       console.warn("Call: noise suppression", (e as Error)?.message || e);
-      notice = { text: "noise:failed", at: Date.now() };
-      for (const listener of [...listeners]) listener();
+      say("noise:failed");
       return raw;
     }
   };
@@ -724,7 +724,11 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // Out of the call and its devices off here as well: the browser may keep
   // the page and show it again.
   function onPageHide() {
-    if (!callId || ended) return;
+    if (ended) return;
+    if (!callId) {
+      if (how && view.status === "joining") keepPlace(place, client, true);
+      return;
+    }
     try {
       navigator.sendBeacon(`${base}/leave`, new Blob([JSON.stringify({ call: callId, client, ...extra })], { type: "application/json" }));
     } catch {}
@@ -846,8 +850,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
           stopMic();
           void publishMedia().catch(fail);
         } else stopMic();
-        notice = { text: `mute:${String(data.by || "")}`, at: Date.now() };
-        for (const listener of [...listeners]) listener();
+        say(`mute:${String(data.by || "")}`);
         return;
       case "broadcast": {
         const b: Broadcast = { id: rid(), name: String(data.name || ""), text: String(data.text || ""), at: Number(data.at) || Date.now() };
@@ -857,10 +860,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       // A recording request ended or a recording started: the state shows it;
       // a "no" or a failure is noted (never who said no).
       case "recording":
-        if (data.outcome === "declined" || data.outcome === "expired" || data.outcome === "failed") {
-          notice = { text: `recording:${String(data.outcome)}`, at: Date.now() };
-          for (const listener of [...listeners]) listener();
-        }
+        if (data.outcome === "declined" || data.outcome === "expired" || data.outcome === "failed") say(`recording:${String(data.outcome)}`);
         return;
     }
   }
@@ -1230,6 +1230,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   }
 
   async function join(consent = false) {
+    window.addEventListener("pagehide", onPageHide);
     try {
       let joined: Joined;
       try {
@@ -1243,13 +1244,16 @@ export function startCallSession(context: CallContext, self: { id: string; name:
           const options = (Array.isArray(failed.data.options) ? failed.data.options : []).filter((o): o is "add" | "transfer" => o === "add" || o === "transfer");
           return set({ status: "choose", error: (e as Error).message, deviceChoice: { devices: Number(failed.data.devices) || 2, options: options.length ? options : ["transfer"] } });
         }
+        // No answer: the server may have this tab in the call all the same.
+        // A page reloaded meanwhile comes by here, too, where the browser
+        // drops the request before it says "pagehide".
+        if (how && isTransient(e)) keepPlace(place, client);
         throw e;
       }
       // Closed while the answer was on its way: the server has this tab in the call.
       if (ended) return void sayLeft(joined.call.id);
       callId = joined.call.id;
       lastRun = Date.now();
-      window.addEventListener("pagehide", onPageHide);
       // The id the others know this tab by (older servers: the account's).
       const peer = joined.me?.device ?? self.id;
       const added = !!joined.me?.added;
@@ -1414,12 +1418,13 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       if (ended) return;
       try {
         await saveOwnBackground(file);
+        // The one before did not work, this one does.
+        if (notice?.text === "effect:picture") notice = null;
         set({ ownBackground: true });
         await applyEffect({ kind: "image", image: "own" }, true);
       } catch (e) {
         console.warn("Call: own background", (e as Error)?.message || e);
-        notice = { text: "effect:picture", at: Date.now() };
-        for (const listener of [...listeners]) listener();
+        say("effect:picture");
       }
     },
     removeOwnBackground: async () => {

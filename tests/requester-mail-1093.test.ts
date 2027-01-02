@@ -101,6 +101,14 @@ const comments = async (as: Identity, rowId: string) => ((await pageData(as, des
 const { id: deskAddress } = await save({ pageId: desk, label: "Support", senders: ["@customer.test", "boss@partner.test"], replies: true });
 const deskToken = await tokenOf(deskAddress);
 
+test("a mail's HTML part as text is decoded once", async () => {
+  const { mailPlainText } = await import("../lib/requester-mail");
+  const text = (html: string) => mailPlainText({ text: "", html });
+  assert.equal(text("<p>a &lt;b&gt; &amp; &quot;c&quot;</p>"), 'a <b> & "c"');
+  // Written out by the sender, as in an answer about HTML.
+  assert.equal(text("<p>Write &amp;lt;b&amp;gt; for bold</p>"), "Write &lt;b&gt; for bold");
+});
+
 test("turning replies on picks the requester property – an e-mail property “Anfragende Person”, created when missing; databases only", async () => {
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", desk))!.fields) as { id: string; name: string; type: string }[];
   const field = fields.find((f) => f.type === "email")!;
@@ -211,8 +219,18 @@ test("replies: rights, mentions, a requester address, header injection and limit
   const m = (await flush())[0];
   assert.doesNotMatch(m.subject, /[\r\n]/);
   assert.equal(m.to, "lee@customer.test");
+  // A person or a linked record as the title stays inside (#2081).
+  const stored = (await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", desk))!.fields;
+  const number = (await one<{ number: number }>("SELECT number FROM rows WHERE id=?", crlf))!.number;
+  for (const [type, value] of [["person", editor.id], ["relation", [rowId]]] as const) {
+    await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([{ id: "by", name: "Wer", type, relationPage: desk }, ...JSON.parse(stored)]), desk);
+    await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "Hi", by: value, [config.field.id]: "lee@customer.test" }), crlf);
+    await create(editor, { action: "comment.create", pageId: desk, rowId: crlf, kind: "external_reply", body: type });
+    assert.equal((await flush())[0].subject, `[SD-${number}] Deine Anfrage`);
+  }
+  await run("UPDATE databases SET fields=? WHERE page_id=?", stored, desk);
   // Per record and hour.
-  for (let i = 0; i < requester.REPLIES_PER_RECORD_HOUR - 1; i++) await create(editor, { action: "comment.create", pageId: desk, rowId: crlf, kind: "external_reply", body: `r${i}` });
+  for (let i = 0; i < requester.REPLIES_PER_RECORD_HOUR - 3; i++) await create(editor, { action: "comment.create", pageId: desk, rowId: crlf, kind: "external_reply", body: `r${i}` });
   assert.equal((await failure(() => command(editor, { action: "comment.create", pageId: desk, rowId: crlf, kind: "external_reply", body: "too many" }))).status, 429);
   await flush();
   assert.equal(englishMessage(requester.REPLY_MENTIONS), "Replies to requesters can't mention people or pages – they go outside.");

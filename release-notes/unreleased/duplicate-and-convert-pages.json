@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "„Duplizieren“ einer offenen Seite nimmt jetzt auch die zuletzt getippten Worte mit. Bisher konnten sie in der Kopie fehlen. Seiten lassen sich wieder in einen Eintrag umwandeln, auch wenn ältere Versionen nur den Text enthalten.",
+  "en": "Duplicating an open page now takes the last words you typed along. Until now, they could be missing from the copy. Pages can be turned into a record again, even when older versions hold only their text.",
+  "fr": "La duplication d’une page ouverte reprend maintenant aussi les derniers mots saisis. Jusqu’ici, ils pouvaient manquer dans la copie. Les pages peuvent de nouveau être converties en entrée, même si d’anciennes versions ne contiennent que leur texte.",
+  "zh": "复制已打开的页面时，现在也会包含刚刚输入的内容。此前副本中可能会缺少这些内容。即使旧版本只包含文本，页面也能再次转换为条目。"
+}

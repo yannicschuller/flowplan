@@ -12,7 +12,8 @@
 // renews the participant in the database every SEEN_EVERY_MS only (a write
 // moves the read memo and the live signal's comparison, lib/db.ts). A tab
 // that closes leaves at once (components/calls/call-session.ts sends the
-// leave); one that vanished (a crash, no network) drops out after STALE_MS.
+// leave); one that vanished (a crash, no network) drops out after STALE_MS,
+// one that never opened its stream after CONFIRM_MS.
 // A tab whose stream ended opens it again and first hears the call as it is
 // now (followCall).
 //
@@ -73,6 +74,11 @@ import type { CallExtrasView } from "./call-features";
 export const KEEPALIVE_MS = 15_000;
 export const SEEN_EVERY_MS = 30_000;
 export const STALE_MS = 70_000;
+// A place whose tab never opened its stream (a page reloaded or closed while
+// it joined) is gone after this long already: a join counts as last seen
+// that much earlier, and the stream's first keepalive renews it.
+export const CONFIRM_MS = 30_000;
+const joinedSeen = (now: number) => now - (STALE_MS - CONFIRM_MS);
 // Who was last seen before this time counts as gone. A server that was away
 // (an update) saw nobody: whoever was in a call until shortly before gets
 // STALE_MS from the start on to come back (their tabs open the stream again,
@@ -666,7 +672,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
         clientId,
         peer,
         now,
-        now,
+        joinedSeen(now),
       );
       return { row, replaced: null, fresh: false, speaker: existing.speaker > 0, moderator: !!existing.moderator, room: Number(existing.room) || 0, device: peer as string | null };
     }
@@ -678,7 +684,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
       user.id,
       clientId,
       now,
-      now,
+      joinedSeen(now),
       speaker,
       moderator,
     );

@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ArrowRight, ArrowsLeftRight, CopySimple, LineSegment, PaintBucket, Scribble, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
+import { useToolbarKeys } from "../toolbar-keys";
 import { fadeAtEnd } from "../scroll-fade";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
 import { pageAnchors, toFreehand, withShape } from "@/lib/ink/geometry";
@@ -192,6 +193,8 @@ export function ShapeEditor({
     const k = r.width / (size.width || 1);
     return { left: r.left + bounds.x * k, top: r.top + bounds.y * k, right: r.left + (bounds.x + bounds.w) * k, bottom: r.top + (bounds.y + bounds.h) * k };
   }, [bounds.x, bounds.y, bounds.w, bounds.h, size.width]);
+  const toolbarKeys = useToolbarKeys();
+  useEffect(() => toolbarKeys(bar.current), [toolbarKeys]);
   // For its place in the middle of the shape, as far as the sheet has room.
   useLayoutEffect(() => {
     const el = bar.current;

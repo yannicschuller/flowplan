@@ -20,6 +20,7 @@ import { FolderTargetDialog } from "./folder-target-dialog";
 import { onFileReplaced } from "./file-content";
 import { openFileVersions, uploadFileVersion } from "./file-versions";
 import { FileNameField } from "./file-name-field";
+import { useToolbarKeys } from "./toolbar-keys";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowsMerge,
@@ -104,6 +105,7 @@ export function MediaLibrary({
     [notice, setNotice] = useState(""),
     [reload, setReload] = useState(0);
   const requested = useRef(0);
+  const selectionKeys = useToolbarKeys<HTMLDivElement>();
   // A file's menu (#796): right click, a long press on touch screens or
   // Shift+F10 / the context menu key.
   const { menu, setMenu, menuHandlers } = useItemMenu<MediaItem>();
@@ -349,7 +351,7 @@ export function MediaLibrary({
         </p>
       )}
       {selected.size > 0 && (
-        <div className="media-selection-bar" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
+        <div ref={selectionKeys} className="media-selection-bar" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
           <span>{selected.size} {t("ausgewählt", "selected")}</span>
           {selected.size < selectable.length && (
             <button className="text-button" onClick={() => setSelected(new Set(selectable.map((i) => i.id)))}>

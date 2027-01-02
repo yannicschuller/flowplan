@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { menuLevel } from "./page-top-bar";
+import { walksBar } from "./toolbar-keys";
 
 // Text sizes, error colours, focus rings and the "almost full" colour in
 // light and dark (#748 #753 #754 #757 #758 #763 #766 #772, #739): the
@@ -285,6 +286,8 @@ test("presentation: the controls clear the bottom safe area; the overview lists 
   await expect(text).toBeVisible({ timeout: 20_000 });
   await text.click();
   await page.keyboard.type("Folie eins");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("## Folie zwei");
   // A phone's home indicator, as the browser reports it there.
   // (Through the CSSOM: the CSP allows no inline style sheet.)
   await page.evaluate(() => document.documentElement.style.setProperty("--safe-bottom", "34px"));
@@ -294,6 +297,20 @@ test("presentation: the controls clear the bottom safe area; the overview lists 
   const controls = page.locator(".presentation-controls");
   await expect(controls).toBeVisible();
   expect(await controls.evaluate((el) => getComputedStyle(el).bottom)).toBe("52px");
+  // The controls are one Tab stop; there the arrow keys are theirs, not the slides'.
+  await page.keyboard.press("Tab");
+  await walksBar(controls);
+  // On the last slide "Nächste Folie" is off but keeps the focus: one more
+  // press opened the presenter view beside it.
+  const forward = controls.getByRole("button", { name: "Nächste Folie" });
+  await forward.click();
+  await expect(controls).toContainText("Folie 2 von 2");
+  await expect(forward).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Space");
+  await expect(forward).toBeFocused();
+  expect(page.context().pages()).toHaveLength(1);
+  await page.keyboard.press("ArrowLeft");
+  await expect(controls).toContainText("Folie 1 von 2");
   await page.keyboard.press("Escape");
   await expect(controls).toHaveCount(0);
 

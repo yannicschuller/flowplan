@@ -7,7 +7,7 @@
 // actions: reply, reply all, forward, archive, delete, flag, unread, move,
 // and handing the mail to Flowplan (task, page, record, reference) and to
 // the AI, both only on a click.
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { loadView } from "../load-view";
 import {
@@ -41,6 +41,7 @@ import { useLocale, useT } from "../i18n";
 import { useLocalFileViewer } from "../local-file-viewer";
 import { layerHost } from "../layer-host";
 import { fadeAtEnd } from "../scroll-fade";
+import { useToolbarKeys } from "../toolbar-keys";
 import { downloadBlob } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { ListSkeleton } from "../skeleton";
@@ -62,6 +63,8 @@ const mayHaveExtras = (mail: ParsedMail) =>
   mail.headers.some((h) => h.key.toLowerCase() === "list-unsubscribe") || mail.attachments.some((a) => /^text\/calendar\b/i.test(a.mimeType) || /\.ics$/i.test(a.filename ?? ""));
 
 const formatBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+// Fields one writes in.
+const WRITING = ':is(input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"])';
 const who = (a: { name?: string; address: string } | null | undefined) => (a ? (a.name ? `${a.name} <${a.address}>` : a.address) : "");
 
 function base64(bytes: Uint8Array) {
@@ -119,6 +122,14 @@ export function MailReader({
   const [menu, setMenu] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
   const wasOpen = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const barKeys = useToolbarKeys<HTMLDivElement>();
+  const bar = useCallback(
+    (el: HTMLDivElement | null) => {
+      const offs = [fadeAtEnd(el), barKeys(el)];
+      return () => offs.forEach((off) => off?.());
+    },
+    [barKeys],
+  );
   const ownId = useId();
   const headingId = embedded ? ownId : "mail-reader-subject";
   const { account, folder, uid } = envelope;
@@ -135,7 +146,8 @@ export function MailReader({
       .then((parsed) => {
         if (!live) return;
         setMail(parsed);
-        if (focusOnLoad) requestAnimationFrame(() => heading.current?.focus({ preventScroll: !embedded }));
+        // Not out of a field someone writes in meanwhile (the search, a new mail).
+        if (focusOnLoad) requestAnimationFrame(() => document.activeElement?.matches(WRITING) || heading.current?.focus({ preventScroll: !embedded }));
       })
       .catch((e) => live && setError(e));
     return () => {
@@ -262,7 +274,7 @@ export function MailReader({
   return (
     <article className={`mail-reader${embedded ? " mail-reader-embedded" : ""}`} aria-labelledby={headingId}>
       {embedded && head}
-      <div className="mail-reader-bar" ref={fadeAtEnd} role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
+      <div className="mail-reader-bar" ref={bar} role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
         {onBack && <IconButton className="mail-reader-back" label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
         {onEdit && (
           <Button size="sm" variant="primary" icon={<PencilSimple size={16} />} shortcut="↵" aria-keyshortcuts="Enter" disabled={!mail} onClick={() => mail && onEdit(mail)}>

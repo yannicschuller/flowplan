@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellLabel } from "../lib/cell-label";
+import { cellLabel, linkedTitle, namedTitle } from "../lib/cell-label";
+import { databaseGroups } from "../lib/database-groups";
+import { recordNames } from "../lib/rollup-records";
 import { formatFieldDate, formatFieldNumber } from "../lib/field-format";
-import type { Field } from "../lib/types";
+import type { Field, Row } from "../lib/types";
 
 // The timeline's labels beside a bar (components/database-timeline.tsx via
 // database-view's valueText): a person property showed the raw user id
@@ -31,6 +33,35 @@ test("related records by title, sprints and files by name", () => {
   assert.equal(cellLabel(rel, ["r1", "r2", "gone"], { related }), "Druckerei, Untitled, Not available");
   assert.equal(cellLabel(field({ id: "sp", type: "sprint" }), "s1", { sprints: [{ id: "s1", name: "Sprint 4" }] }), "Sprint 4");
   assert.equal(cellLabel(field({ id: "f", type: "files" }), ["/api/files/abc"], { files: [{ url: "/api/files/abc", name: "plan.pdf" }] }), "plan.pdf");
+});
+
+test("a linked record titled by a person is called by the name wherever it is named (#2081)", () => {
+  const rel = field({ id: "rel", type: "relation", relationPage: "team" });
+  const team = [field({ id: "who", type: "person" }), field({ id: "mail", type: "email" })];
+  const related = { team: [{ id: "r1", cells: { who: anna } }, { id: "r2", cells: { who: [ben] } }, { id: "r3", cells: {} }] as unknown as Row[] };
+  const ctx = { fields: [rel], related, schemas: { team }, members };
+  assert.equal(cellLabel(rel, ["r1", "r2", "r3"], ctx), "Anna Schmidt, Ben Ito, Untitled");
+  // The choices of a picker, a filter's words, a board's columns.
+  assert.equal(linkedTitle(related.team[0], "team", ctx), "Anna Schmidt");
+  const id = "0f0e0d0c-0b0a-4908-8706-050403020100";
+  const one = { ...ctx, related: { team: [{ id, cells: { who: anna } } as unknown as Row] } };
+  assert.equal(recordNames("rel", one, (_de, en) => en)(id), "Anna Schmidt");
+  const rows = [{ id: "a", cells: { rel: ["r1"] } }] as unknown as Row[];
+  assert.deepEqual(databaseGroups(rows, rel, related, members, (_de, en) => en, ctx).filter((g) => g.rows.length).map((g) => g.label), ["Anna Schmidt"]);
+  // A title that is a linked record, and one that links to itself.
+  const calls = [field({ id: "title", type: "relation", relationPage: "team" })];
+  assert.equal(linkedTitle({ cells: { title: ["r1"] } }, "calls", { ...ctx, schemas: { team, calls } }), "Anna Schmidt");
+  const loop = [field({ id: "title", type: "relation", relationPage: "loop" })];
+  const self = { id: "l", cells: { title: ["l"] } };
+  assert.equal(typeof linkedTitle(self, "loop", { related: { loop: [self] as unknown as Row[] }, schemas: { loop } }), "string");
+});
+
+test("a title in a file: people by name, dates and numbers as stored", () => {
+  const who = [field({ id: "title", type: "person" })];
+  assert.equal(namedTitle({ title: anna }, who, { members }), "Anna Schmidt");
+  assert.equal(namedTitle({ title: anna }, who), "", "without members no id");
+  assert.equal(namedTitle({ title: "2026-12-01" }, [field({ id: "title", type: "date" })]), "2026-12-01");
+  assert.equal(namedTitle({ title: "Angebot" }, undefined), "Angebot");
 });
 
 test("selects as their labels, dates and numbers formatted, checkboxes named", () => {

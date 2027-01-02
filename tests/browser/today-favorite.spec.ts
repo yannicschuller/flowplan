@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { menuLevel, openPageMenu, phoneTopBar } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel, openPageMenu, phoneTopBar } from "./page-top-bar";
 
 // Issue #537: a journal's "Heute" link as a favourite of its own –
 // "<Journal> – Heute" in the sidebar's favourites opens the day of the date
@@ -58,7 +58,7 @@ test("a journal's Heute favourite: added from the page menu, opens today's day, 
   await openPageMenu(page);
   await menuLevel(page);
   await expect(actions.getByRole("menuitem", { name: "Heute aus Favoriten entfernen", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await leaveMenuLevel(page);
 
   // Both at once: the journal's favourite, then its "Heute" right after it.
   await s.command({ action: "favorite", pageId: s.journalId, value: true });

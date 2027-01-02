@@ -13,7 +13,8 @@ import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { Select } from "../select";
 import { BoardColorPicker } from "./board-color-picker";
 
-export function PenOptions({ settings, onChange }: { settings: PenSettings; onChange: (next: PenSettings) => void }) {
+// `ink`: a colour as the bar shows it, so that black can be seen in the dark.
+export function PenOptions({ settings, ink, onChange }: { settings: PenSettings; ink: (color: string) => string; onChange: (next: PenSettings) => void }) {
   const t = useT();
   const mode = settings.mode;
   const style = settings[mode];
@@ -32,7 +33,7 @@ export function PenOptions({ settings, onChange }: { settings: PenSettings; onCh
           <button
             key={c}
             className={`wb-swatch line${style.color === c ? " active" : ""}`}
-            style={{ borderColor: c }}
+            style={{ borderColor: ink(c) }}
             aria-label={highlighter ? t(`Textmarkerfarbe ${colorName(c, t)}`, `Highlighter colour ${colorName(c, t)}`) : t(`Stiftfarbe ${colorName(c, t)}`, `Pen colour ${colorName(c, t)}`)}
             aria-pressed={style.color === c}
             onClick={() => set({ color: c })}

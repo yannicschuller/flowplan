@@ -314,6 +314,13 @@ test("the agenda's month: one month's entries and marks, within the permissions"
   const [broken] = await data(owner, [{ id: "m", kind: "calendar", config: { display: "month", month: "2031-13" } }]);
   assert.equal(broken.ok, false);
   assert.equal(broken.status, 400);
+  // Calendars that are gone take none of the ten places (#2081): the views
+  // here were deleted.
+  const gone = Array.from({ length: 12 }, (_, i) => ({ pageId: mine, viewId: `gone-${i}` }));
+  assert.deepEqual((await month(owner, { month: "2031-04", sources: [...gone, ...sources] })).items.map((i) => i.title), ["April fool"]);
+  // Nor those the person cannot read.
+  const hidden = Array.from({ length: 12 }, () => ({ pageId: mine, viewId: "cal" }));
+  assert.deepEqual((await month(member, { month: "2031-04", sources: [...hidden, ...sources] })).items.map((i) => i.title), ["April fool"]);
   // The list display is unchanged by it.
   const [list] = await data(owner, [{ id: "l", kind: "calendar", config: { sources } }]);
   assert.equal((list.data as { display?: string }).display, undefined);

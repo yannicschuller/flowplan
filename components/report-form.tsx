@@ -3,8 +3,9 @@
 // It works without JavaScript as a plain form (POST /api/report, then the
 // confirmation); with it, it sends JSON, keeps what was typed on a refusal
 // and makes name and e-mail optional only for the CSAM reason.
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useT } from "./i18n";
+import { Select } from "./select";
 import { serverMessage } from "@/lib/server-message";
 import { anonymousReason, isReportReason, REPORT_LIMITS, REPORT_REASON_TEXTS, REPORT_REASONS } from "@/lib/content-report-reasons";
 
@@ -17,6 +18,27 @@ export function ReportForm({ target, url, error: initialError = "" }: { target: 
   const [error, setError] = useState(initialError);
   const [done, setDone] = useState<{ reference: string; mailed: boolean } | null>(null);
   const optional = isReportReason(reason) && anonymousReason(reason);
+  // The form also works without scripts: until they run, the reason is the
+  // browser's own list (app/globals.css), then the one of the app, with what
+  // was chosen meanwhile.
+  const plain = useRef<HTMLSelectElement>(null);
+  const [scripted, setScripted] = useState(false);
+  useEffect(() => {
+    setReason(plain.current?.value ?? "");
+    setScripted(true);
+  }, []);
+  const reasons = (
+    <>
+      <option value="" disabled>
+        {t("Bitte wählen", "Please choose")}
+      </option>
+      {REPORT_REASONS.map((r) => (
+        <option key={r} value={r}>
+          {t(REPORT_REASON_TEXTS[r].de, REPORT_REASON_TEXTS[r].en)}
+        </option>
+      ))}
+    </>
+  );
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -56,17 +78,15 @@ export function ReportForm({ target, url, error: initialError = "" }: { target: 
       {Object.entries(target).map(([key, value]) => value && <input key={key} type="hidden" name={key} value={value} />)}
       <label>
         {t("Grund", "Reason")}
-        {/* The browser's own list, not components/select.tsx: this form also works without scripts. */}
-        <select name="reason" required value={reason} onChange={(e) => setReason(e.target.value)}>
-          <option value="" disabled>
-            {t("Bitte wählen", "Please choose")}
-          </option>
-          {REPORT_REASONS.map((r) => (
-            <option key={r} value={r}>
-              {t(REPORT_REASON_TEXTS[r].de, REPORT_REASON_TEXTS[r].en)}
-            </option>
-          ))}
-        </select>
+        {scripted ? (
+          <Select name="reason" required value={reason} onChange={(e) => setReason(e.target.value)}>
+            {reasons}
+          </Select>
+        ) : (
+          <select ref={plain} name="reason" required defaultValue="">
+            {reasons}
+          </select>
+        )}
       </label>
       <label>
         {t("Was ist an dem Inhalt nicht in Ordnung?", "What is wrong with the content?")}

@@ -11,6 +11,7 @@ import { videoAllowed } from "@/lib/calls/limits";
 import { BACKGROUNDS, sameEffect, type Background, type VideoEffect } from "@/lib/calls/video-effects";
 import { useT } from "../i18n";
 import { SettingsBlock, SettingsGroup, SettingsToggle } from "../settings-dialog";
+import { noticeText, useNoticeRole } from "./call-extras";
 import type { CallSession, SessionView } from "./call-session";
 import { BACKGROUND_URL } from "./effects";
 import { readOwnBackground, screenSupported } from "./media";
@@ -54,6 +55,12 @@ export function CallBackgroundSettings({ view, session }: { view: SessionView; s
     );
   };
   const notice = view.effectNotice;
+  // A picture chosen here that could not be used: said at its button, the
+  // call's own notice lies behind the dialog.
+  const [since] = useState(() => Date.now());
+  const last = session.notice();
+  const refused = last?.text === "effect:picture" && last.at >= since ? last : null;
+  const role = useNoticeRole(refused);
   return (
     <div data-effect-pipeline={view.effectPipeline ?? "off"}>
       <SettingsGroup title={t("Hintergrund", "Background")}>
@@ -86,6 +93,11 @@ export function CallBackgroundSettings({ view, session }: { view: SessionView; s
               </button>
             )}
           </div>
+          {refused && (
+            <p key={refused.at} className="call-hint warn" role={role}>
+              {noticeText(t, refused.text)}
+            </p>
+          )}
           <p className="call-hint subtle">{t("Dein eigenes Bild bleibt auf diesem Gerät – es wird nicht hochgeladen.", "Your own picture stays on this device – it is not uploaded.")}</p>
           {view.cam && view.effectPipeline === "native" && <p className="call-hint subtle">{t("Deine Kamera zeichnet den Hintergrund selbst weich.", "Your camera blurs the background itself.")}</p>}
           {notice === "unavailable" && (

@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { menuLevel } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel } from "./page-top-bar";
 
 // Card actions and deck options of flashcards (#811): in the focus mode by
 // key (desktop) or from the card menu (phone) – bury, flag, card info,
@@ -116,8 +116,7 @@ test("card actions in the focus mode by key or menu, with undo and the card info
   await focus.getByRole("button", { name: "Kartenaktionen" }).click();
   await menuLevel(page, "Markierung");
   await expect(page.getByRole("menuitemcheckbox", { name: /^Grün/ })).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  await leaveMenuLevel(page, "Markierung");
   await expect(focus).toBeVisible();
 
   // The card info: state and history, above the session; Escape closes only it.
@@ -192,6 +191,56 @@ test("Z right after a rating takes it back, also while the rating is still being
   await expect(focus.locator(".study-focus-count.new b")).toHaveText("3");
 });
 
+test("a rating right after a flag counts, and Z twice takes back two, while the first is still being saved", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "keys");
+  const { pageId } = await deck(page, `Schnell hintereinander ${Date.now()}`);
+  await page.goto(`/#page=${pageId}`);
+  await page.getByRole("button", { name: "Lernen starten" }).click();
+  const focus = page.getByRole("dialog", { name: /^Lernen: / });
+  const front = focus.locator(".study-front");
+  await expect(front).toContainText("hola");
+  // Holds the next command of this kind until `go`.
+  const hold = async (kind: string) => {
+    let asked = () => {},
+      go = () => {};
+    const sent = new Promise<void>((resolve) => (asked = resolve)),
+      released = new Promise<void>((resolve) => (go = resolve));
+    let held = false;
+    await page.route("**/api/command", async (route) => {
+      if (!held && route.request().postDataJSON()?.action === kind) {
+        held = true;
+        asked();
+        await released;
+      }
+      await route.fallback();
+    });
+    return { sent, go };
+  };
+  await page.keyboard.press("Space");
+  await expect(focus.getByRole("button", { name: /^Gut/ })).toBeVisible();
+  const flag = await hold("study.card");
+  await page.keyboard.press("Control+3");
+  await flag.sent;
+  await page.keyboard.press("4");
+  await expect(front).toContainText("hola");
+  flag.go();
+  await expect(front).toContainText("perro");
+  await page.keyboard.press("Space");
+  await expect(focus.getByRole("button", { name: /^Gut/ })).toBeVisible();
+  await page.keyboard.press("4");
+  await expect(front).toContainText("gato");
+  await expect(focus.locator(".study-focus-count.new b")).toHaveText("1");
+  const undo = await hold("study.undo");
+  await page.keyboard.press("z");
+  await undo.sent;
+  await page.keyboard.press("z");
+  undo.go();
+  await expect(front).toContainText("hola");
+  await expect(focus.locator(".study-focus-count.new b")).toHaveText("3");
+  // The flag, given before the rating, is still there.
+  await expect(focus.locator(".study-card-flag.flag-3")).toBeVisible();
+});
+
 test("the card list: filter, a row action, a bulk action and undo; deck options", async ({ page }, info) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
@@ -210,10 +259,12 @@ test("the card list: filter, a row action, a bulk action and undo; deck options"
   await page.getByRole("button", { name: "Kartenliste", exact: true }).click();
   const list = page.getByRole("dialog", { name: "Kartenliste" });
   await expect(list.locator(".study-list-table tbody tr")).toHaveCount(3);
-  // "Spalten" is as high as the search field, and in the table "…" stands in its row's first line.
+  // "Spalten" and the choice before it are as high as the search field (#2081), and in the table "…" stands in its row's first line.
   const box = async (locator: Locator) => (await locator.boundingBox())!;
   const columns = await box(list.getByRole("button", { name: "Spalten wählen" }));
-  expect(Math.abs(columns.height - (await box(list.getByRole("searchbox"))).height)).toBeLessThanOrEqual(1);
+  const search = await box(list.getByRole("searchbox"));
+  expect(Math.abs(columns.height - search.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await box(list.locator(".study-list-filter .fp-select"))).height - search.height)).toBeLessThanOrEqual(1);
   if (info.project.name === "desktop") {
     const line = await box(list.locator(".study-list-front").first()),
       dots = await box(list.locator(".study-list-actions button").first());

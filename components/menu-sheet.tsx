@@ -10,11 +10,12 @@
 // keys stay Radix's. The sheet is a dialog with the menu in it: a title and
 // a close button are no entries of a menu (screen readers count those).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { forwardRef, lazy, Suspense, useCallback, useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { createContext, forwardRef, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode, type RefObject } from "react";
 import { loadView } from "./load-view";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { phoneChunk } from "@/lib/phone-chunk";
+import { wholeMenu } from "@/lib/menu-sheet";
 
 // The sheet's parts (title, grab handle, swiping, the lifted finger) load
 // once the screen is a phone's: desktop pages keep them out of their
@@ -105,13 +106,80 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
   );
 });
 
+// Pointing at a submenu's entry opens it a moment later (a timer of Radix's),
+// and a click at once; but the timer runs on, and one Escape within that moment
+// closed the submenu only for it to open again by itself. So what opens it has
+// to come after it was last closed: pointing at its entry, a click or a key.
+const AskedFor = createContext<RefObject<boolean> | null>(null);
+
+/** Radix's DropdownMenu.Sub, with a MenuSubTrigger and a MenuSubContent. */
+export function MenuSub({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const asked = useRef(false);
+  return (
+    <AskedFor.Provider value={asked}>
+      <Dropdown.Sub
+        open={open}
+        onOpenChange={(next) => {
+          if (next && !asked.current) return;
+          asked.current = false;
+          setOpen(next);
+        }}
+      >
+        {children}
+      </Dropdown.Sub>
+    </AskedFor.Provider>
+  );
+}
+
+/** Radix's DropdownMenu.SubTrigger: the entry that opens a MenuSub. */
+export function MenuSubTrigger({ onPointerMove, onClick, onKeyDown, ...props }: ComponentPropsWithoutRef<typeof Dropdown.SubTrigger>) {
+  const asked = useContext(AskedFor);
+  const ask = () => {
+    if (asked) asked.current = true;
+  };
+  return (
+    <Dropdown.SubTrigger
+      {...props}
+      onPointerMove={(event) => {
+        ask();
+        onPointerMove?.(event);
+      }}
+      onClick={(event) => {
+        ask();
+        onClick?.(event);
+      }}
+      onKeyDown={(event) => {
+        // Escape has closed it by now, with the focus still on the entry.
+        if (event.key !== "Escape") ask();
+        onKeyDown?.(event);
+      }}
+    />
+  );
+}
+
 type SubContentProps = ComponentPropsWithoutRef<typeof Dropdown.SubContent> & Extra;
 
 /** Radix's DropdownMenu.SubContent. A submenu stays Radix's popover beside
  *  its entry on phones too, over the menu's sheet: a second sheet on top
- *  broke Radix's pointer grace between the entry and its submenu. */
-export const MenuSubContent = forwardRef<HTMLDivElement, SubContentProps>(function MenuSubContent({ sheetTitle: _title, head: _head, ...props }, ref) {
+ *  broke Radix's pointer grace between the entry and its submenu.
+ *  Escape closes it alone and goes back to its entry, as in our own menus;
+ *  Radix would close the whole menu. */
+export function MenuSubContent({ sheetTitle: _title, head: _head, onEscapeKeyDown, ...props }: SubContentProps) {
   void _title;
   void _head;
-  return <Dropdown.SubContent {...props} ref={ref} />;
-});
+  const level = useRef<HTMLDivElement>(null);
+  return (
+    <Dropdown.SubContent
+      {...props}
+      ref={level}
+      onEscapeKeyDown={(event) => {
+        onEscapeKeyDown?.(event);
+        if (event.defaultPrevented || wholeMenu.has(event)) return;
+        event.preventDefault();
+        // What Left does, Radix's own way of closing one level.
+        level.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", code: "ArrowLeft", bubbles: true, cancelable: true }));
+      }}
+    />
+  );
+}

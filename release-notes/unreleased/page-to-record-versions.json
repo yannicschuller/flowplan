@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Seiten lassen sich wieder in einen Eintrag umwandeln, auch wenn ältere Versionen nur den Text enthalten",
-  "en": "Pages can be turned into a record again, even when older versions hold only their text",
-  "fr": "Les pages peuvent de nouveau être converties en entrée, même si d’anciennes versions ne contiennent que leur texte",
-  "zh": "即使旧版本只包含文本，页面也能再次转换为条目",
-  "issues": []
-}

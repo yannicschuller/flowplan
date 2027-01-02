@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowsIn, Blueprint, DownloadSimple, MagnifyingGlassMinus, MagnifyingGlassPlus, Moon, Ruler, Stack, Sun, Trash, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { useToolbarKeys } from "../toolbar-keys";
 import { DownloadStatus } from "../download-status";
 import type { Progress } from "@/lib/progress-fetch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -30,6 +31,7 @@ const prefersDark = () => typeof document !== "undefined" && document.documentEl
 
 export default function DrawingViewerDialog({ src, title, format, onClose }: { src: string; title: string; format: "dxf" | "dwg"; onClose: () => void }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const keyHints = useKeyboardHints();
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -132,7 +134,7 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
           </button>
         </span>
       </header>
-      <div className="viewer3d-tools" role="toolbar" aria-label={t("Zeichnungsansicht", "Drawing view")}>
+      <div ref={toolbarKeys} className="viewer3d-tools" role="toolbar" aria-label={t("Zeichnungsansicht", "Drawing view")}>
         <button type="button" className="viewer3d-tool" disabled={!ready} onClick={() => view()?.fit()} aria-label={t("Einpassen", "Fit to view")} title={t("Ganze Zeichnung zeigen", "Show the whole drawing") + keyHints.suffix("0")}>
           <ArrowsIn size={18} />
         </button>

@@ -125,6 +125,33 @@ function rollupLabel(field: Field, value: unknown, ctx: CellLabelContext, t: (de
 export function cellLabel(field: Field, value: unknown, ctx: CellLabelContext = {}): string {
   return labelOf(field, value, ctx, 0);
 }
+// A record's title in files and lists that are read again (exports, their
+// import, search): people and linked records by name, the rest as stored.
+const BY_NAME = new Set<Field["type"]>(["person", "created_by", "updated_by", "relation"]);
+export function namedTitle(cells: Record<string, unknown>, fields: readonly Field[] | undefined, ctx: CellLabelContext = {}): string {
+  const first = fields?.[0];
+  const value = cells[first?.id ?? "title"];
+  return first && BY_NAME.has(first.type) ? cellLabel(first, value, { ...ctx, fields }) : cellText(value);
+}
+// A linked record by its title: the first property of its database, whatever
+// its id – and its type: people by name, a date as the table shows it, never
+// what the cell stores (#2081). "" for an empty title.
+const AS_WRITTEN = new Set<Field["type"]>(["text", "url", "email", "phone"]);
+export function linkedTitle(target: { cells: Record<string, unknown> }, databaseId: string | undefined, ctx: CellLabelContext = {}, depth = 0): string {
+  const fields = ctx.schemas?.[databaseId || ""];
+  const first = fields?.[0];
+  const value = first ? target.cells[first.id] : undefined;
+  if (!first || value === undefined || value === null) return cellText(target.cells.title);
+  // Titled by a linked record, and so on (also in a circle: no name).
+  return AS_WRITTEN.has(first.type) ? cellText(value) : depth > 5 ? "" : labelOf(first, value, { ...ctx, fields }, depth + 1);
+}
+// What linkedTitle() needs for the records of a database read as a page
+// (GET /api/pages/{id}), also for those titled by a linked record.
+export type DatabasePage = { database: { fields: Field[] }; rows: { id: string; cells: Record<string, unknown>; role?: string }[]; related?: CellLabelContext["related"]; relatedSchemas?: CellLabelContext["schemas"] };
+export const pageTitles = (databaseId: string, data: DatabasePage): Pick<CellLabelContext, "related" | "schemas"> => ({
+  related: { ...data.related, [databaseId]: data.rows },
+  schemas: { ...data.relatedSchemas, [databaseId]: data.database.fields },
+});
 function labelOf(field: Field, value: unknown, ctx: CellLabelContext, depth: number): string {
   const t = ctx.t || ((_de: string, en: string) => en);
   if (isEmptyValue(value, field.type)) return "";
@@ -148,8 +175,7 @@ function typeLabel(field: Field, value: unknown, ctx: CellLabelContext, t: (de: 
         .filter((id): id is string => typeof id === "string" && !!id)
         .map((id) => {
           const target = ctx.related?.[field.relationPage || ""]?.find((r) => r.id === id);
-          // Named by the first property of its database, whatever its id.
-          return target ? cellText(target.cells[ctx.schemas?.[field.relationPage || ""]?.[0]?.id ?? "title"] ?? target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available");
+          return target ? linkedTitle(target, field.relationPage, ctx, depth) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available");
         })
         .join(", ");
     case "sprint":
@@ -198,5 +224,10 @@ function typeLabel(field: Field, value: unknown, ctx: CellLabelContext, t: (de: 
     case "id":
     case "aliases":
       return displayText(field, value, ctx.zone, ctx.hours, tag);
+    default:
+      return unknownType(field.type, value);
   }
 }
+// A type this version does not know (an old or newer database): as it is
+// written. `never`: every type of the code has its case above.
+const unknownType = (_type: never, value: unknown) => cellText(value);

@@ -22,6 +22,7 @@ import { serverMessage } from "@/lib/server-message";
 import type { CreatedFilePage, FilePagePlace } from "@/lib/file-page-uploads";
 import type { SheetPreview } from "@/lib/sheet-files";
 import { sheetRecords } from "@/lib/sheet-records";
+import { postOnce } from "@/lib/upload-retry";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 
@@ -172,13 +173,13 @@ export default function SheetRecordsImport({
 
 type Answer = { id?: string; title?: string; sheets?: string[] };
 
-async function sendSheet(file: File, place: FilePagePlace, sheet?: number): Promise<Answer> {
+async function sendSheet(file: File, place: FilePagePlace, signal: AbortSignal, deleted: (pageId: unknown) => boolean, sheet?: number): Promise<Answer> {
   const body = new FormData();
   body.set("spaceId", place.spaceId);
   if (place.parentId) body.set("parentId", place.parentId);
   if (sheet !== undefined) body.set("sheet", String(sheet));
   body.set("file", file);
-  const response = await fetch("/api/import/sheet-database", { method: "POST", body });
+  const response = await postOnce("/api/import/sheet-database", body, { signal, gone: (made) => deleted(made.id) });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(serverMessage(result.error) || "Upload failed.");
   return result as Answer;
@@ -187,12 +188,15 @@ async function sendSheet(file: File, place: FilePagePlace, sheet?: number): Prom
 export function SheetDatabaseUpload({
   files,
   place,
+  deleted,
   onCreated,
   onDone,
   onError,
 }: {
   files: File[];
   place: FilePagePlace;
+  // Whether this tab knows that a page was deleted (components/import-wizard.tsx).
+  deleted: (pageId: unknown) => boolean;
   // A database was made (the caller shows and opens it).
   onCreated: (page: CreatedFilePage) => void;
   // Every file is through (made, refused or cancelled).
@@ -204,6 +208,8 @@ export function SheetDatabaseUpload({
   // The sheets of the current workbook, once the server asks which one.
   const [sheets, setSheets] = useState<string[] | null>(null);
   const file = files[index];
+  // Cancelled, the file is not sent again.
+  const passed = useRef<AbortSignal | null>(null);
   const latest = useRef({ onCreated, onDone, onError });
   latest.current = { onCreated, onDone, onError };
   const next = () => {
@@ -218,10 +224,11 @@ export function SheetDatabaseUpload({
       latest.current.onDone();
       return;
     }
-    let current = true;
-    sendSheet(file, place)
+    const controller = new AbortController();
+    const signal = (passed.current = controller.signal);
+    sendSheet(file, place, signal, deleted)
       .then((answer) => {
-        if (!current) return;
+        if (signal.aborted) return;
         if (answer.sheets) setSheets(answer.sheets);
         else {
           created(answer);
@@ -229,13 +236,11 @@ export function SheetDatabaseUpload({
         }
       })
       .catch((e) => {
-        if (!current) return;
+        if (signal.aborted) return;
         latest.current.onError((e as Error).message);
         next();
       });
-    return () => {
-      current = false;
-    };
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
   if (!file) return null;
@@ -251,12 +256,13 @@ export function SheetDatabaseUpload({
       )}
       onClose={next}
       onChoose={async (sheet) => {
+        const signal = passed.current!;
         try {
-          created(await sendSheet(file, place, sheet));
+          created(await sendSheet(file, place, signal, deleted, sheet));
         } catch (e) {
-          onError((e as Error).message);
+          if (!signal.aborted) onError((e as Error).message);
         }
-        next();
+        if (!signal.aborted) next();
       }}
     />
   );

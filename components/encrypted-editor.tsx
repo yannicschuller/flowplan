@@ -33,6 +33,7 @@ import Collaboration from "@tiptap/extension-collaboration";
 import { RemoteSelection } from "@/lib/remote-selection";
 import { TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { SharedTable } from "@/lib/table-repair";
+import { WideTables } from "@/lib/wide-tables-editor";
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
 import * as Y from "yjs";
 import {
@@ -237,6 +238,7 @@ export default function EncryptedEditor({
         FlowTaskItem.configure({ nested: true, translate: t, onStatusMenu: (pos, anchor, state) => setStatusMenu({ task: holdNode(state, pos), anchor }) }),
         Highlight,
         SharedTable.configure({ resizable: false }),
+        WideTables,
         TableRow,
         TableHeader,
         TableCell,

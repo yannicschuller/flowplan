@@ -1,0 +1,11 @@
+{
+  "section": "fixes",
+  "de": "Handy und Tablet: Zeilen in Menüs und Listen bleiben nach dem Scrollen nicht mehr grau hinterlegt. Meldungen verschwinden wieder von selbst, auch wenn sie dort erscheinen, wo du gerade getippt hast.",
+  "en": "Phones and tablets: rows in menus and lists no longer stay grey after scrolling. Messages go away by themselves again, also when they appear where you have just tapped.",
+  "fr": "Téléphone et tablette : les lignes des menus et des listes ne restent plus grisées après le défilement. Les messages disparaissent de nouveau d’eux-mêmes, même s’ils apparaissent là où vous venez d’appuyer.",
+  "zh": "手机和平板：滚动后，菜单和列表中的行不再保持灰色背景。提示消息会再次自动消失，即使它出现在你刚刚点按的位置。",
+  "issues": [
+    2029,
+    2077
+  ]
+}

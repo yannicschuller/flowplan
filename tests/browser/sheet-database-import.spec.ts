@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Route } from "@playwright/test";
 import { ZipFile } from "yazl";
 
 // Spreadsheets as databases, part two (#779): "Datei hochladen …" in "Neue
@@ -201,4 +201,107 @@ test("import with headers the database does not have: the mapping step, new prop
   ]);
   await expect(page.getByText("Strom").first()).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// The server has it, but its answer never arrives (#2081): the page sends the
+// same request again, and nothing is there twice.
+test("an import whose answer gets lost is there once: records in a database, a file as a new one", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const { boot, command } = await signIn(page);
+  const stamp = `${info.project.name.replace(/\W/g, "")}${Date.now()}`;
+  const database = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Vorrat ${stamp}`, kind: "database", databaseKind: "empty" })).id;
+  const keys: Record<string, (string | undefined)[]> = { rows: [], file: [] };
+  const loseFirst = async (route: Route, sent: (string | undefined)[]) => {
+    sent.push(route.request().headers()["idempotency-key"]);
+    if (sent.length > 1) return route.fallback();
+    await route.fetch();
+    await route.abort("connectionreset");
+  };
+  await page.route("**/api/command", (route) => (route.request().postData()?.includes('"rows.import"') ? loseFirst(route, keys.rows) : route.fallback()));
+  await page.route("**/api/import/sheet-database", (route) => loseFirst(route, keys.file));
+  await page.goto(`/#page=${database}`);
+  await dismissWelcome(page);
+  await expect(page.getByRole("button", { name: "Importieren", exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles({ name: "vorrat.csv", mimeType: "text/csv", buffer: Buffer.from("Artikel;Menge\nReis;2\nLinsen;5\n") });
+  const mapping = page.getByRole("dialog", { name: "Spalten zuordnen" });
+  await mapping.getByRole("button", { name: "Importieren" }).click({ timeout: 20_000 });
+  await expect(mapping).toBeHidden({ timeout: 20_000 });
+  // While it waits for the next try, the progress is shown, also for a small file.
+  await expect(page.getByRole("dialog", { name: "Import läuft" })).toBeHidden({ timeout: 20_000 });
+  expect((await pageData(page, database)).rows.map((r) => r.cells.title).sort()).toEqual(["Linsen", "Reis"]);
+  expect((await pageData(page, database)).database.fields).toHaveLength(2);
+  expect(keys.rows).toHaveLength(2);
+  expect(keys.rows[0]).toBeTruthy();
+  expect(keys.rows[1]).toBe(keys.rows[0]);
+
+  await page.goto("/#new");
+  const dialog = page.getByRole("dialog", { name: "Neue Seite" });
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("radio", { name: "Datenbank", exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Datei hochladen …" }).click();
+  await (await chooser).setFiles({ name: `Keller ${stamp}.csv`, mimeType: "text/csv", buffer: Buffer.from("Artikel;Menge\nWein;12\n") });
+  await expect(page.getByText("Wein").first()).toBeVisible({ timeout: 20_000 });
+  const pages = (await (await page.request.get("/api/bootstrap")).json()).pages as { title: string }[];
+  expect(pages.filter((p) => p.title === `Keller ${stamp}`)).toHaveLength(1);
+  expect(keys.file).toHaveLength(2);
+  expect(keys.file[1]).toBe(keys.file[0]);
+});
+
+test("an import that broke off goes on with the rest when the file is imported again, and can be cancelled while the server is away", async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const { boot, command } = await signIn(page);
+  const database = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Rest ${info.project.name}${Date.now()}`, kind: "database", databaseKind: "empty" })).id;
+  // The records of each batch sent, and what becomes of the next ones.
+  const sent: number[] = [];
+  const fates: ("through" | "refused")[] = [];
+  let away = false;
+  await page.route("**/api/command", async (route) => {
+    const body = route.request().postDataJSON() as { action?: string; rows?: unknown[] } | null;
+    if (body?.action !== "rows.import") return route.fallback();
+    if (away) return route.abort("connectionreset");
+    sent.push(body.rows!.length);
+    if (fates.shift() === "refused") return route.fulfill({ status: 500, json: { error: "Serverfehler" } });
+    return route.fallback();
+  });
+  await page.goto(`/#page=${database}`);
+  await dismissWelcome(page);
+  await expect(page.getByRole("button", { name: "Importieren", exact: true })).toBeVisible({ timeout: 20_000 });
+  const mapping = page.getByRole("dialog", { name: "Spalten zuordnen" });
+  const progress = page.getByRole("dialog", { name: "Import läuft" });
+  const choose = async (name: string, text: string) => {
+    await page.locator('input[type=file][accept*=".csv"]').setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+    await mapping.getByRole("button", { name: "Importieren" }).click({ timeout: 20_000 });
+  };
+  const large = `Artikel;Menge\n${Array.from({ length: 5003 }, (_, i) => `Artikel ${i};${i}`).join("\n")}\n`;
+  fates.push("through", "refused");
+  await choose("gross.csv", large);
+  await expect(page.getByText("Import gestoppt: 5.000 von 5.003 Einträgen sind importiert.").first()).toBeVisible({ timeout: 60_000 });
+  await expect(progress).toBeHidden();
+  // Asked first how it goes on: cancelled, nothing is sent.
+  const question = page.getByRole("alertdialog");
+  await choose("gross.csv", large);
+  await expect(question).toContainText("Dieser Import ist schon einmal abgebrochen.", { timeout: 20_000 });
+  await question.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(question).toBeHidden();
+  await mapping.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  expect(sent).toEqual([5000, 3]);
+  await choose("gross.csv", large);
+  await question.getByRole("button", { name: "Nur den Rest" }).click({ timeout: 20_000 });
+  // The 5,000 that were in are not sent once more, and are not new.
+  await expect(page.getByText(/(^|[^.\d])3 Einträge importiert\./).first()).toBeVisible({ timeout: 60_000 });
+  expect(sent).toEqual([5000, 3, 3]);
+
+  // The server is away: said so, and Cancel ends the waiting.
+  sent.length = 0;
+  away = true;
+  await choose("klein.csv", "Artikel;Menge\nReis;2\nLinsen;5\n");
+  await expect(progress).toContainText("Keine Verbindung zum Server.", { timeout: 20_000 });
+  await progress.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(progress).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByText("Import abgebrochen: 0 von 2 Einträgen sind importiert.").first()).toBeVisible();
+  away = false;
+  await choose("klein.csv", "Artikel;Menge\nReis;2\nLinsen;5\n");
+  await expect(mapping).toBeHidden({ timeout: 20_000 });
+  await expect.poll(() => sent).toEqual([2]);
 });

@@ -38,6 +38,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { useToolbarKeys } from "./toolbar-keys";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem } from "./block-menu";
 import { editCaption } from "./block-captions-view";
 import { imageAlign } from "@/lib/document-schema";
@@ -134,6 +135,7 @@ export function ImageTools({
   onAi?: (pos: number) => void;
 }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const layer = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<Shown | null>(null);
   const [menu, setMenu] = useState<{ image: HeldNode | null; anchor: DOMRect; button: HTMLElement; kind?: "rotate" } | null>(null);
@@ -320,6 +322,7 @@ export function ImageTools({
     <div ref={layer} className="image-tools-layer">
       {shown && box && origin && box.width > 60 && (
         <div
+          ref={toolbarKeys}
           className="image-tools"
           role="toolbar"
           onClickCapture={(event) => {

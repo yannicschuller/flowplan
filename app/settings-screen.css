@@ -53,7 +53,7 @@
   }
 }
 .sv-scope button[aria-selected="true"] {
-  background: var(--bg);
+  background: var(--raised);
   color: var(--blue);
   box-shadow: 0 1px 3px var(--shade-12);
 }

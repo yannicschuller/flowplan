@@ -13,7 +13,7 @@ import { hiddenRowIds } from "./row-access";
 import { requireRow } from "./row-documents";
 import { requireUnlocked } from "./journal-extras";
 import { assertFieldsWritable, hiddenFieldsFor } from "./field-access";
-import { cellText } from "./cell-text";
+import { recordTitle } from "./record-title";
 import type { Field, Identity, Page } from "./types";
 import { markLiveActivity } from "./live-activity-queue";
 
@@ -288,7 +288,7 @@ export async function timeReport(user: Identity, pageId: string, weeks = 8) {
     first.getTime(),
   )).filter((e) => !hidden.has(e.row_id) && !hiddenFields.has(e.field_id));
   const fields = await fieldsOf(pageId);
-  const title = fields[0];
+  const names = new Map<string, string>();
   const weekKeys = Array.from({ length: weeks }, (_, i) => {
     const d = new Date(first);
     d.setDate(d.getDate() + 7 * i);
@@ -306,7 +306,7 @@ export async function timeReport(user: Identity, pageId: string, weeks = 8) {
     const cells = JSON.parse(e.cells);
     const field = fields.find((f) => f.id === e.field_id);
     const estimate = field?.estimateField ? Number(cells[field.estimateField]) : NaN;
-    const record = records.get(e.row_id) || { title: cellText(cells[title?.id || "title"]), seconds: 0, estimate: Number.isFinite(estimate) ? estimate * 3600 : null };
+    const record = records.get(e.row_id) || { title: await recordTitle(fields, cells, undefined, { reader: user, names }), seconds: 0, estimate: Number.isFinite(estimate) ? estimate * 3600 : null };
     record.seconds += s;
     records.set(e.row_id, record);
   }

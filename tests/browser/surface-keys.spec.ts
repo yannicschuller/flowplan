@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
+import { walksBar } from "./toolbar-keys";
 
 // Surfaces with the keyboard and for screen readers (#2026): the calendar's
 // hours, a chart's points and the journal's year are one Tab stop each with
@@ -250,6 +251,87 @@ test("notebook: a selection, a picture and a shape get their size and rotation a
   await expect.poll(async () => (await read(id)).notebook.sheets[0].ink.pages[surface].find((i: { id: string }) => i.id === "arrow").shape.pts, { timeout: 15_000 }).toEqual([60, 500, 210, 500]);
 });
 
+test("notebook: the arrow keys go along a bar that has the focus, and move what is selected from the sheet", async ({ page }) => {
+  const { create, read, command } = await setup(page);
+  const id = await create("notebook", "Leisten");
+  await command({ action: "notebook.sheet.add", pageId: id, count: 1 });
+  const surface = (await read(id)).notebook.sheets[0].id as string;
+  const doc = {
+    format: "flowplan-ink", version: 1, unit: "pt",
+    pages: {
+      [surface]: [
+        { id: "text", type: "text", color: "#1f1f1f", size: 20, x: 60, y: 60, text: "Zellen" },
+        { id: "heart", type: "image", sticker: "heart", x: 60, y: 160, w: 80, h: 40 },
+        { id: "box", type: "pen", color: "#1f1f1f", width: 2, shape: { kind: "rect", box: [160, 350, 200, 100, 0] }, points: [60, 300, 0.5, 260, 300, 0.5, 260, 400, 0.5, 60, 400, 0.5, 60, 300, 0.5] },
+      ],
+    },
+  };
+  expect((await page.request.post(`/api/pages/${id}/ink?surface=${surface}`, { headers: { origin }, data: { base: 0, doc } })).ok()).toBe(true);
+  await page.goto(`/#page=${id}`);
+  const sheet = page.locator(".notebook-sheet").first();
+  const text = sheet.locator(".ink-strokes text");
+  await expect(text).toHaveCount(1, { timeout: 30_000 });
+  const bar = (name: string) => page.getByRole("toolbar", { name, exact: true });
+  await page.keyboard.press("Tab");
+
+  // The writing tools: Right only goes on, Down and Up choose in the group.
+  const tools = bar("Schreibwerkzeuge"),
+    tool = (name: string) => tools.getByRole("radio", { name, exact: true });
+  await walksBar(tools);
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await expect(tool("Textmarker")).toBeFocused();
+  await expect(tool("Stift")).toBeChecked();
+  await page.keyboard.press("ArrowDown");
+  await expect(tool("Radierer")).toBeChecked();
+  await page.keyboard.press("ArrowUp");
+  await expect(tool("Textmarker")).toBeChecked();
+  await walksBar(bar("Notizbuch"));
+
+  // The bar of a text, a sticker and a shape.
+  await sheet.focus();
+  await page.keyboard.press("l");
+  const before = Number(await text.getAttribute("x"));
+  for (const name of ["Auswahl", "Sticker", "Form bearbeiten"]) {
+    await sheet.focus();
+    await page.keyboard.press("Enter");
+    await walksBar(bar(name));
+    await expect(text).toHaveAttribute("x", String(before));
+  }
+  await sheet.focus();
+  await page.keyboard.press("Enter");
+  await expect(bar("Auswahl")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => Number(await text.getAttribute("x"))).toBeCloseTo(before + 1, 1);
+  await page.keyboard.press("Escape");
+
+  await bar("Notizbuch").getByRole("button", { name: "Klebeband" }).press("Enter");
+  await walksBar(bar("Klebeband"));
+  await bar("Klebeband").getByRole("button", { name: "Fertig" }).press("Enter");
+
+  // The overview's bar for chosen sheets.
+  await page.getByRole("button", { name: "Alle Blätter und Inhalt" }).press("Enter");
+  const overview = page.getByRole("dialog", { name: "Seitenübersicht" });
+  await overview.getByRole("button", { name: "Auswählen" }).press("Enter");
+  const chosen = overview.getByRole("toolbar", { name: "Auswahl" });
+  await chosen.getByRole("button", { name: "Alle", exact: true }).press("Enter");
+  await expect(chosen.getByText("2 ausgewählt")).toBeVisible();
+  await walksBar(chosen);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(overview).toHaveCount(0);
+
+  // Presenting: from the sheet they turn it, in the bar they go along it.
+  await page.getByRole("button", { name: "Präsentieren" }).press("Enter");
+  const show = page.locator(".notebook-presentation"),
+    count = show.locator(".notebook-presentation-count");
+  await expect(count).toHaveText("1 / 2");
+  await page.keyboard.press("ArrowRight");
+  await expect(count).toHaveText("2 / 2");
+  await walksBar(show.getByRole("toolbar", { name: "Präsentation" }));
+  await expect(count).toHaveText("2 / 2");
+});
+
 test("notebook: the overview's tools are in the Tab order, the menu key opens a sheet's menu", async ({ page }) => {
   const { create, command } = await setup(page);
   const id = await create("notebook", "Übersicht");
@@ -271,6 +353,13 @@ test("notebook: the overview's tools are in the Tab order, the menu key opens a 
   await more.press("ArrowRight");
   const level = overview.getByRole("menu", { name: "Mehr", exact: true });
   await expect(level.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(level).toHaveCount(0);
+  await expect(more).toBeFocused();
+  // Opened by pointing at it, with the focus still on its entry: the same.
+  await more.hover();
+  await expect(level).toBeVisible();
+  await expect(more).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(level).toHaveCount(0);
   await expect(more).toBeFocused();

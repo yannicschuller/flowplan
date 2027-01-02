@@ -116,6 +116,12 @@
   grid-column: 1;
   margin-right: 0;
 }
+/* Finger-sized there as a task's (above). */
+@container main (max-width: 700px) {
+  .my-tasks-compact .my-tasks-group li.my-record > input[type="checkbox"] {
+    margin-right: -4px;
+  }
+}
 .my-tasks-compact .my-tasks-group li.my-record > .my-record-main {
   grid-row: 1 / 3;
   grid-column: 2 / -2;

@@ -9,7 +9,6 @@ import { relatedForQuery } from "./related-data";
 import { computedCells } from "./database";
 import { databaseSettings } from "./database-settings";
 import { ct } from "./content-locale";
-import { cellText } from "./cell-text";
 import type { CellLabelContext } from "./cell-label";
 import {
   MAX_TEXT,
@@ -61,14 +60,9 @@ export async function eventDecor(user: Identity, page: Page, fields: Field[], vi
   if (used.some((f) => f.type === "relation" || f.type === "rollup" || f.type === "formula")) {
     ({ related, relatedSchemas: schemas } = await relatedForQuery(user, page, fields, wanted));
     ctx.schemas = schemas;
-    ctx.related = Object.fromEntries(
-      Object.entries(related).map(([pid, rows]) => {
-        const key = schemas[pid]?.[0]?.id || "title";
-        return [pid, rows.map((r) => ({ id: r.id, cells: { title: cellText(r.cells[key]) } }))];
-      }),
-    );
+    ctx.related = related;
   }
-  if (used.some((f) => PEOPLE.has(f.type)))
+  if (used.some((f) => PEOPLE.has(f.type)) || Object.values(schemas).some((list) => list[0] && PEOPLE.has(list[0].type)))
     ctx.members = await all<{ id: string; name: string }>(
       "SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=?",
       page.workspace_id,

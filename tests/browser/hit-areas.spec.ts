@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { reachOf } from "./hit-reach";
 import { openShare } from "./page-top-bar";
 import { press } from "./phone-bar";
 import { boardInsert } from "./whiteboard-ui";
@@ -384,26 +385,6 @@ async function drawnSizes(page: Page) {
 // #1612: the switches (38 × 22 px) and a feature card's arrow in Settings, and
 // the (i) beside a label in the share dialog, measured by what a finger hits –
 // and nothing drawn larger for it.
-const reachOf = (el: Element) => {
-  el.scrollIntoView({ block: "center" });
-  const r = el.getBoundingClientRect();
-  const x = r.left + r.width / 2,
-    y = r.top + r.height / 2;
-  const reach = (dx: number, dy: number) => {
-    let n = 0;
-    const hits = (by: number) => {
-      const px = x + dx * by,
-        py = y + dy * by;
-      // The screen's edge ends no target, as in smallTargets.
-      if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return true;
-      const at = document.elementFromPoint(px, py);
-      return !!at && (at === el || el.contains(at));
-    };
-    while (n < 60 && hits(n + 1)) n++;
-    return n;
-  };
-  return { drawn: `${Math.round(r.width)}×${Math.round(r.height)}`, width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 };
-};
 test("switches, arrows and info buttons reach 44 × 44 px on a phone", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "A phone's touch targets.");
   test.setTimeout(120_000);
@@ -502,7 +483,7 @@ test("icons, colours, table handles and a meeting's people reach 44 × 44 px on 
   expect(found, found.join("\n")).toEqual([]);
 });
 
-test("a whiteboard's stamps reach 44 × 44 px on a phone, the shape library cuts no name", async ({ page }, info) => {
+test("a whiteboard's stamps, shape sets and icon colours reach 44 × 44 px on a phone, the shape library cuts no name", async ({ page, browserName }, info) => {
   test.skip(info.project.name !== "mobile", "A phone's touch targets.");
   test.setTimeout(90_000);
   await setup(page);
@@ -512,14 +493,58 @@ test("a whiteboard's stamps reach 44 × 44 px on a phone, the shape library cuts
   const board = page.locator(".whiteboard");
   await boardInsert(board, "Stempel");
   await expect(board.locator(".wb-stamp-choice").first()).toBeVisible();
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const still = () => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  await still();
   const found = report("stamps", await smallTargets(page, ".wb-shape-menu"));
-  expect(found, found.join("\n")).toEqual([]);
   await board.getByRole("button", { name: "Form", exact: true }).tap();
   await board.getByRole("menuitem", { name: "Weitere Formen …" }).tap();
   const names = page.locator(".wb-lib-shape span");
   await expect(names.first()).toBeVisible();
   expect(await names.evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1).map((el) => el.textContent))).toEqual([]);
+  await still();
+  found.push(...report("shape sets", await smallTargets(page, ".wb-lib-sets")));
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".wb-lib-sets")).toHaveCount(0);
+
+  await boardInsert(board, "Bilder und Symbole suchen");
+  await press(page.getByRole("dialog", { name: "Bilder und Symbole" }).getByRole("tab", { name: "Symbole" }));
+  await expect(page.locator(".wb-icon-colors button").first()).toBeVisible();
+  await still();
+  found.push(...report("icon colours", await smallTargets(page, ".wb-icon-colors")));
+  expect(found, found.join("\n")).toEqual([]);
+  // In a contrast theme a colour to choose stays that colour.
+  if (browserName !== "chromium") return;
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(page.locator(".wb-icon-colors button").first()).toHaveCSS("forced-color-adjust", "none");
+});
+
+test("a notebook's table of contents and search reach 44 × 44 px on a phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "A phone's touch targets.");
+  test.setTimeout(90_000);
+  await setup(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const { id } = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "notebook", title: `Inhalt ${Date.now()}` });
+  const { notebook } = await (await page.request.get(`/api/pages/${id}`)).json();
+  const sheetId = notebook.sheets[0].id as string;
+  await command(page, { action: "notebook.sheet.meta", pageId: id, sheetIds: [sheetId], title: "Zellteilung" });
+  const title = "Zellteilung und Zellatmung";
+  for (const level of [0, 1, 2]) await command(page, { action: "notebook.outline.add", pageId: id, sheetId, title: `${title} ${level}`, level });
+  await page.goto(`/#page=${id}`);
+  await expect(page.locator(".notebook-sheet")).toHaveCount(1, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Alle Blätter und Inhalt" }).tap();
+  const overview = page.getByRole("dialog", { name: "Seitenübersicht" });
+  const search = overview.getByRole("searchbox", { name: "Im Notizbuch suchen" });
+  await search.fill("Zellteilung");
+  await expect(overview.getByText("1 von 1")).toBeVisible();
+  expect((await search.boundingBox())!.height).toBeGreaterThanOrEqual(43);
+  const found = report("search", await smallTargets(page, ".notebook-search-count"));
+  await press(overview.getByRole("tab", { name: "Inhalt" }));
+  const titles = overview.locator(".notebook-outline-title");
+  await expect(titles).toHaveCount(3);
+  found.push(...report("contents", await smallTargets(page, ".notebook-outline")));
+  expect(found, found.join("\n")).toEqual([]);
+  // The tools leave the title its room, also on the lowest level.
+  expect(await titles.evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
 });
 
 test("a survey, the sign-in page and the chat reach 44 × 44 px on a phone", async ({ page, browser }, info) => {
@@ -564,11 +589,51 @@ test("a survey, the sign-in page and the chat reach 44 × 44 px on a phone", asy
   const { id: workspaceId } = await command(page, { action: "workspace.create", name: "Chat für Finger" });
   await command(page, { action: "workspace.modules", workspaceId, turnOn: ["chat"] });
   const { channels } = await (await page.request.get(`/api/chat/channels?workspace=${workspaceId}`)).json();
-  await page.goto(`/#chat/${channels.find((c: { general: boolean }) => c.general).id}`);
+  const general = channels.find((c: { general: boolean }) => c.general).id;
+  await page.goto(`/#chat/${general}`);
   await expect(page.locator(".chat-composer textarea").first()).toBeEnabled({ timeout: 60_000 });
   found.push(...report("chat", await smallTargets(page, ".chat-header")), ...report("chat", await smallTargets(page, ".chat-composer-bar")));
   // Still one row: the tools that do not fit scroll sideways.
   expect((await page.locator(".chat-composer-bar").boundingBox())!.height).toBeLessThan(60);
+
+  // #2081: a message's reactions, the emojis to choose from, and the × of a
+  // picture and a file before sending. The picture itself still opens.
+  const messageId = randomUUID();
+  await command(page, { action: "chat.send", channelId: general, messageId, text: "Wer bringt Kaffee mit?" });
+  for (const emoji of ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏"]) await command(page, { action: "chat.react", messageId, emoji, on: true });
+  const message = page.locator("[data-chat-message]").filter({ hasText: "Kaffee" });
+  await expect(message.locator(".reaction-button")).toHaveCount(7, { timeout: 30_000 });
+  found.push(...report("reactions", await smallTargets(page, ".reactions")));
+  for (const smiley of [message.getByRole("button", { name: "Reaktion hinzufügen" }), message.getByRole("button", { name: "Reagieren", exact: true })]) {
+    // The tools come with a press on the message.
+    await message.locator(".chat-message-text").tap();
+    await smiley.tap();
+    const picker = message.getByRole("group", { name: "Emoji wählen" });
+    await expect(picker).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+    const box = (await picker.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    for (const emoji of await picker.getByRole("button").all()) {
+      const { width, height } = await emoji.evaluate(reachOf);
+      expect(Math.min(width, height), `${await emoji.getAttribute("aria-label")}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
+    }
+    await smiley.tap();
+    await expect(picker).toHaveCount(0);
+  }
+  await page.locator(".chat-composer textarea").first().evaluate((el) => {
+    const data = new DataTransfer();
+    const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    for (const name of ["eins.png", "zwei.png"]) data.items.add(new File([png], name, { type: "image/png" }));
+    data.items.add(new File(["Text"], "notiz.txt", { type: "text/plain" }));
+    el.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+  });
+  const attached = page.locator(".chat-composer-files");
+  await expect(attached.getByRole("button", { name: /entfernen$/ })).toHaveCount(3, { timeout: 30_000 });
+  for (const target of [...(await attached.getByRole("button", { name: /entfernen$/ }).all()), ...(await attached.getByRole("link").all())]) {
+    const { width, height } = await target.evaluate(reachOf);
+    expect(Math.min(width, height), `${await target.getAttribute("aria-label")}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
+  }
   expect(found, found.join("\n")).toEqual([]);
 });
 
@@ -670,6 +735,85 @@ test("the ✕ of a tag, an option and a saved view reaches 44 × 44 px on touch 
   await command(page, { action: "page.delete", pageId: id });
 });
 
+// #2081: links in lists – a sub-space's pages, sub-pages, a day's appointments.
+test("the lists of sub-spaces and sub-pages and a journal day's bar reach 44 × 44 px on a phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "A phone's touch targets.");
+  test.setTimeout(150_000);
+  await setup(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const workspaceId = boot.workspace.id as string;
+  const spaceId = boot.spaces[0].id as string;
+  const found: string[] = [];
+
+  // A sub-space with pages (one title shorter than a finger is wide), one of
+  // them pinned, and a sub-space of its own.
+  const { id: handbook } = await command(page, { action: "space.create", workspaceId, name: "Handbuch", parentId: spaceId });
+  const { id: inner } = await command(page, { action: "space.create", workspaceId, name: "Technik", parentId: handbook });
+  const ids: string[] = [];
+  for (const title of ["IT", "Urlaub", "Onboarding"]) ids.push((await command(page, { action: "page.create", workspaceId, spaceId: handbook, kind: "document", title })).id);
+  for (const title of ["VPN", "Drucker einrichten"]) await command(page, { action: "page.create", workspaceId, spaceId: inner, kind: "document", title });
+  await command(page, { action: "space.overview", workspaceId, spaceId: handbook, pinned: [ids[2]] });
+  await page.goto(`/#space/${handbook}`);
+  await expect(page.locator(".subspace-page-list .subspace-link")).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.locator(".subspace-card .subspace-link")).toHaveCount(2);
+  await expect(page.locator(".subspace-recent .subspace-link").first()).toBeVisible();
+  for (const scope of [".subspace-pinned", ".subspace-wiki"]) found.push(...report("sub-space", await smallTargets(page, scope)));
+  await page.getByRole("button", { name: "Liste", exact: true }).tap();
+  await expect(page.locator(".subspace-table .subspace-link")).toHaveCount(4);
+  found.push(...report("sub-space as a list", await smallTargets(page, ".subspace-table")));
+
+  // Sub-pages of a page and of a record.
+  await command(page, { action: "page.create", workspaceId, spaceId: handbook, parentId: ids[0], kind: "document", title: "Zugänge" });
+  await page.goto(`/#page=${ids[0]}`);
+  await expect(page.locator(".subpages").getByRole("button", { name: "Zugänge" })).toBeVisible({ timeout: 30_000 });
+  found.push(...report("sub-pages", await smallTargets(page, ".subpages")));
+  const db = await command(page, { action: "page.create", workspaceId, spaceId, kind: "database", databaseKind: "empty", title: "Projekte" });
+  const row = await command(page, { action: "row.create", pageId: db.id, cells: { title: "Relaunch" } });
+  await command(page, { action: "page.create", workspaceId, spaceId, parentId: db.id, parentRowId: row.id, kind: "document", title: "Besprechung" });
+  await page.goto(`/#page=${db.id}&row=${row.id}`);
+  await expect(page.locator(".record-subpages .record-subpage")).toHaveCount(1, { timeout: 30_000 });
+  found.push(...report("sub-pages of a record", await smallTargets(page, ".record-subpages")));
+
+  // A journal day with trackers, a place on the map and two appointments.
+  const journal = await command(page, { action: "page.create", workspaceId, spaceId, kind: "journal", title: "Tagebuch" });
+  await command(page, {
+    action: "journal.settings",
+    pageId: journal.id,
+    trackers: [
+      { id: "mood", name: "Stimmung", kind: "mood" },
+      { id: "sport", name: "Sport", kind: "check" },
+    ],
+  });
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const { dayId } = await command(page, { action: "journal.roll", workspaceId, pageId: journal.id, date: today, write: true });
+  await command(page, { action: "journal.entry", pageId: dayId, entry: { place: "Hamburg", lat: 53.55, lon: 9.99 } });
+  const calendar = await command(page, { action: "page.create", workspaceId, spaceId, kind: "database", title: "Termine" });
+  await command(page, {
+    action: "database.update",
+    pageId: calendar.id,
+    version: (await (await page.request.get(`/api/pages/${calendar.id}`)).json()).database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "start", name: "Datum", type: "date" },
+    ],
+    views: [{ id: "calendar", name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "start" }],
+  });
+  for (const title of ["Zahnarzt", "Designsystem dokumentieren und abstimmen"]) await command(page, { action: "row.create", pageId: calendar.id, cells: { title, start: today } });
+  await page.goto(`/#page=${dayId}`);
+  const bar = page.locator(".journal-daybar");
+  const events = bar.locator(".journal-daybar-events li > a:not(.meeting-note-link)");
+  await expect(events).toHaveCount(2, { timeout: 30_000 });
+  await expect(bar.getByRole("link", { name: "Karte" })).toBeVisible();
+  found.push(...report("day bar", await smallTargets(page, ".journal-daybar")));
+  // (Links without a class in a list count as running text above.)
+  for (const link of await events.all()) {
+    const { width, height } = await link.evaluate(reachOf);
+    expect(Math.min(width, height), `${await link.textContent()}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
+  }
+  expect(found, found.join("\n")).toEqual([]);
+});
+
 test("on a touch screen of desktop width the controls keep their drawn sizes", async ({ browser }, info) => {
   test.skip(info.project.name !== "mobile", "The test sets its own viewports.");
   test.setTimeout(180_000);
@@ -709,4 +853,87 @@ test("on a touch screen of desktop width the controls keep their drawn sizes", a
   };
   const differing = both.filter((key) => !same(mouse[key], finger[key])).map((key) => `${key}: ${mouse[key]} with a mouse, ${finger[key]} on touch`);
   expect(differing, differing.join("\n")).toEqual([]);
+});
+
+// #2081: small controls of databases, tasks and the search.
+test("a timeline's outline, a month's days, a related record and a search filter reach 44 × 44 px on a phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "A phone's touch targets.");
+  test.setTimeout(150_000);
+  // A fixed day: the month's days and the entry on one of them.
+  await page.clock.setFixedTime(new Date("2031-03-12T10:00:00+01:00"));
+  const { db } = await setup(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const before = (await (await page.request.get(`/api/pages/${db.id}`)).json()).database;
+  const view = { filters: [], sorts: [], dateField: "start" };
+  await command(page, {
+    action: "database.update",
+    pageId: db.id,
+    version: before.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "start", name: "Beginn", type: "date" },
+      { id: "parent", name: "Übergeordnet", type: "relation", relationPage: db.id },
+      { id: "about", name: "Gehört zu", type: "relation", relationPage: db.id },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"] },
+      { id: "who", name: "Person", type: "person" },
+    ],
+    views: [
+      { ...view, id: "plan", name: "Plan", type: "timeline", timeline: { scale: "month", showWeekends: true, range: "fit", hierarchyField: "parent" } },
+      { ...view, id: "month", name: "Monat", type: "calendar", calendar: { mode: "month", timeZone: "Europe/Berlin" } },
+      { ...view, id: "board", name: "Board", type: "board", groupBy: "status" },
+    ],
+  });
+  const title = `Ab ${Date.now()}`;
+  const parent = await command(page, { action: "row.create", pageId: db.id, cells: { title: "Bau", start: "2031-03-12" } });
+  const other = await command(page, { action: "row.create", pageId: db.id, cells: { title: "B", start: "2031-03-12", parent: [parent.id] } });
+  // A task of mine without a date, which belongs to both.
+  await command(page, { action: "row.create", pageId: db.id, cells: { title, status: "Offen", who: boot.user.id, about: [parent.id, other.id] } });
+  const check = async (targets: Locator, count: number) => {
+    for (const target of (await targets.all()).slice(0, count)) {
+      const name = (await target.getAttribute("aria-label")) || (await target.innerText());
+      const { width, height } = await target.evaluate(reachOf);
+      expect(Math.min(width, height), `${name}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
+    }
+  };
+
+  await page.goto(`/#page=${db.id}&view=plan`);
+  const outline = page.locator(".timeline-outline-all button");
+  await expect(outline).toHaveCount(2, { timeout: 30_000 });
+  await check(outline, 2);
+
+  await page.goto("about:blank");
+  await page.goto(`/#page=${db.id}&view=month`);
+  const days = page.locator(".calendar-grid.compact .calendar-day > button:first-child");
+  await expect(days.first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.calendar-grid .calendar-day[data-day="2031-03-12"] .calendar-chip')).toHaveCount(2);
+  await check(days, 42);
+
+  // The two records a task belongs to, side by side.
+  await page.goto("about:blank");
+  await page.goto("/#tasks");
+  const related = page.locator(".my-tasks-group li.my-record", { hasText: title }).locator(".my-task-props .relation-links a");
+  await expect(related).toHaveCount(2, { timeout: 30_000 });
+  await check(related, 2);
+
+  // Two tags typed into the search.
+  const tags = ["bdfgh", "cklmn"].map((t) => `${t}${Date.now().toString(36)}`);
+  const ids: string[] = [];
+  for (const name of tags) ids.push((await command(page, { action: "tag.save", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, name })).id);
+  await page.goto("about:blank");
+  await page.goto("/#home");
+  const input = page.getByLabel("Suchen oder Befehl");
+  await expect(async () => {
+    if (!(await input.isVisible())) await page.keyboard.press("ControlOrMeta+k");
+    await expect(input).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  await input.fill(tags.map((name) => `#${name} `).join(""));
+  const removes = page.locator(".search-token-remove");
+  await expect(removes).toHaveCount(2);
+  // The sheet has slid in; a search's spinner may still turn.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
+  await check(removes, 2);
+  await removes.first().tap();
+  await expect(input).toHaveValue(new RegExp(`^#${tags[1]}`));
+  for (const tagId of ids) await command(page, { action: "tag.delete", workspaceId: boot.workspace.id, tagId });
+  await command(page, { action: "page.delete", pageId: db.id });
 });

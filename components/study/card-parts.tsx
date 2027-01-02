@@ -11,6 +11,7 @@ import { Check, X as Cross } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { InlineText } from "../inline-text";
 import { ReadOnlyDocument } from "../read-only-document";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { parseClozeText } from "@/lib/study-cloze";
 import { seededRank } from "@/lib/study-queue";
 import type { DiffPart, TypedResult } from "@/lib/study-compare";
@@ -131,6 +132,7 @@ export function ChoiceOptions({
   onPick: (index: number) => void;
 }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const answered = picked !== null;
   return (
     <div className="study-choices" role="group" aria-label={t("Antwortmöglichkeiten", "Answer options")}>
@@ -142,14 +144,14 @@ export function ChoiceOptions({
             type="button"
             className={`button study-choice${state}`}
             disabled={answered}
-            aria-keyshortcuts={CHOICE_KEYS[position]}
+            aria-keyshortcuts={keyHints.aria(CHOICE_KEYS[position])}
             onClick={(e) => {
               e.stopPropagation();
               onPick(index);
             }}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <kbd>{CHOICE_KEYS[position]}</kbd>
+            {keyHints.keys(CHOICE_KEYS[position]) && <kbd>{CHOICE_KEYS[position]}</kbd>}
             <span>{options[index]}</span>
             {/* Right and wrong not by colour alone: a mark and its word. */}
             {answered && index === correct && (

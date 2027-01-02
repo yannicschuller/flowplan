@@ -4,7 +4,7 @@ import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
-import { RECORD, boardItems, button, chatChannel, dialog, documentReady, editor, loaded, menu, menuEntry, secondLevel, waitDialog } from "./helpers";
+import { RECORD, boardItems, button, chatChannel, dialog, documentReady, editor, loaded, menu, menuEntry, secondLevel, waitDialog, wholeBootstrap } from "./helpers";
 import type { Device, Scene, SceneContext } from "./types";
 import { whiteboardToolScenes } from "./scenes/whiteboard";
 import { notebookScenes } from "./scenes/notebook";
@@ -12,6 +12,7 @@ import { aiScenes } from "./scenes/ai";
 import { recordScenes } from "./scenes/records";
 import { fileScenes } from "./scenes/files";
 import { accountScenes } from "./scenes/account";
+import { chatScenes } from "./scenes/chat";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
 import { CALM_START_HIDDEN } from "../../lib/feature-modules";
@@ -1078,12 +1079,19 @@ async function openMore(page: Page, name = "More") {
 // unread messages, one muted for good and one for an hour. Only the answer
 // says so, the seeded workspace stays as it is.
 async function routeMutedChats(page: Page, ctx: SceneContext) {
+  let more: Record<string, unknown>[] = [];
   await page.route("**/api/chat/channels?*", async (route) => {
     const response = await route.fetch();
-    const data = (await response.json()) as { channels: Record<string, unknown>[] };
+    const data = (await response.json()) as { channels: Record<string, unknown>[]; order?: unknown[] };
+    // Asked again for single ones: these are still there.
+    if (data.order) {
+      data.order.push(...more.map((c) => [c.id, c.lastSeq, c.readSeq]));
+      return await route.fulfill({ response, json: data });
+    }
     const like = data.channels.find((c) => c.spaceId === ctx.ids.spaceId)!;
     const channel = (n: number, name: string, over: Record<string, unknown>) => ({ ...like, id: `00000000-0000-4000-8000-00000000209${n}`, general: false, name, unread: 3, mentions: 0, notify: "all", ...over });
-    data.channels.push(channel(1, "launch", {}), channel(2, "lunch", { notify: "muted" }), channel(3, "support", { mutedUntil: FIXED_TIME.getTime() + 3_600_000 }));
+    more = [channel(1, "launch", {}), channel(2, "lunch", { notify: "muted" }), channel(3, "support", { mutedUntil: FIXED_TIME.getTime() + 3_600_000 })];
+    data.channels.push(...more);
     await route.fulfill({ response, json: data });
   });
 }
@@ -1918,6 +1926,32 @@ const officeScenes: Scene[] = [
     steps: async (page, ctx) =>
       await ownSlidesScene(page, ctx, "Renovation (own slides)"),
   },
+  // What is chosen on a slide has its tools in the second bar: a text, a table.
+  {
+    id: "office-own-slides-text",
+    group: "Pages",
+    title: "Flowplan's own presentation editor: the tools of a text",
+    covers: ["components/office/slides/tools.tsx", "app/office-slides.css"],
+    steps: async (page, ctx) => {
+      await ownSlidesScene(page, ctx, "Renovation (own slide text)");
+      await page.locator(".os-slide-button").nth(1).click();
+      await page.locator(".os-room").getByText("Tiles in February", { exact: true }).first().click();
+      await button(page.getByRole("toolbar", { name: "Formatting", exact: true }), "Bulleted list").waitFor();
+    },
+  },
+  {
+    id: "office-own-slides-table",
+    group: "Pages",
+    title: "Flowplan's own presentation editor: the tools of a table",
+    covers: ["components/office/slides/tools.tsx", "app/office-slides.css"],
+    steps: async (page, ctx) => {
+      await ownSlidesScene(page, ctx, "Renovation (own slide table)");
+      await page.locator(".os-slide-button").nth(2).click();
+      await page.locator(".os-room").getByText("Worktop", { exact: true }).first().click();
+      await button(page.getByRole("toolbar", { name: "Formatting", exact: true }), "Rows").click();
+      await page.getByRole("menuitem", { name: "Insert row below", exact: true }).waitFor();
+    },
+  },
   {
     id: "office-own-slides-present",
     group: "Pages",
@@ -2718,10 +2752,7 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
   // The first bootstrap comes with the page (rendered on the server); the
   // start page loads it again, through this route.
   await page.route("**/api/bootstrap?*", async (route) => {
-    const headers = { ...route.request().headers() };
-    delete headers["if-none-match"];
-    // The whole page list, not what changed in it (lib/page-list.ts).
-    const response = await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
+    const response = await wholeBootstrap(route);
     if (!response.ok()) return route.fulfill({ response });
     const boot = (await response.json()) as Boot;
     await route.fulfill({ response, json: { ...boot, ...(typeof patch === "function" ? patch(boot) : patch) } });
@@ -3670,14 +3701,9 @@ const pages: Scene[] = [
           cancel: () => undefined,
         },
       };`);
-      // A page and so a call of its own: the other variants' calls still run.
-      const pageId = await ctx.fixture({ title: "Weekly meeting" });
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
-      await ctx.open(`#page=${pageId}`);
-      // Phones do not show the button (they join from a meeting or a chat).
-      await page.locator(".call-start").first().dispatchEvent("click");
+      // A page and so a call of its own: the other variants' calls may still run.
+      await openSentCall(page, ctx);
       const panel = page.locator(".side-panel-call");
-      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
       await panel.getByRole("tab", { name: /^(Tools|Werkzeuge)$/ }).click();
       await panel.locator(".call-caption-device").waitFor();
       await panel.getByRole("checkbox", { name: /Live captions for everyone|Live-Untertitel für alle/ }).click();
@@ -3714,13 +3740,8 @@ const pages: Scene[] = [
     covers: ["components/calls/call-settings.tsx", "components/calls/call-panel.tsx", "components/calls/call-media-settings.tsx", "components/calls/call-view-controls.tsx", "app/calls.css", "app/call-view.css"],
     realTime: true,
     steps: async (page, ctx) => {
-      const pageId = await ctx.fixture({ title: "Weekly meeting" });
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
-      await ctx.open(`#page=${pageId}`);
-      // Phones do not show the button (they join from a meeting or a chat).
-      await page.locator(".call-start").first().dispatchEvent("click");
+      await openSentCall(page, ctx);
       const panel = page.locator(".side-panel-call");
-      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
       await panel.getByRole("button", { name: /^(More|Mehr)$/ }).click();
       await page.getByRole("menuitem", { name: /^(Devices and settings|Geräte und Einstellungen)$/ }).click();
       const dialog = page.getByRole("dialog", { name: /^(Devices and settings|Geräte und Einstellungen)$/ });
@@ -3771,13 +3792,8 @@ const pages: Scene[] = [
     covers: ["components/calls/call-panel.tsx", "app/calls.css"],
     realTime: true,
     steps: async (page, ctx) => {
-      const pageId = await ctx.fixture({ title: "Weekly meeting" });
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
-      await ctx.open(`#page=${pageId}`);
-      // Phones do not show the button (they join from a meeting or a chat).
-      await page.locator(".call-start").first().dispatchEvent("click");
+      await openSentCall(page, ctx);
       const panel = page.locator(".side-panel-call");
-      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
       await panel.getByRole("button", { name: /^(React or raise your hand|Reagieren oder Hand heben)$/ }).click();
       await page.getByRole("menuitem", { name: /^(Raise hand|Hand heben)$/ }).waitFor();
     },
@@ -5165,6 +5181,8 @@ const pages: Scene[] = [
         const [answer] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/admin/backups") && r.request().method() === "POST"), verify.click()]);
         if (answer.ok()) break;
       }
+      // This check's own result, not the last one's, which the page still shows.
+      await page.locator("#backup-list .sftp-progress").first().waitFor();
       await page.locator(".backup-job.ok, .backup-job.error").first().waitFor({ timeout: 30_000 });
     },
   },
@@ -5173,7 +5191,7 @@ const pages: Scene[] = [
     id: "admin-backup-running",
     group: "Admin",
     title: "Backups – a run going on",
-    covers: ["components/settings/admin/backup-run.tsx", "components/settings/admin/storage.tsx"],
+    covers: ["components/settings/admin/backup-run.tsx", "components/settings/admin/storage.tsx", "app/backup-restore.css"],
     steps: async (page, ctx) => {
       await page.route("**/api/admin/backups?job=1", async (route) => {
         const response = await route.fetch();
@@ -7672,6 +7690,32 @@ const databaseScenes: Scene[] = [
       await dialog(page, "Values that can't be read").getByRole("button", { name: "Import without these values" }).waitFor({ timeout: 15_000 });
     },
   },
+  // The same file after an import that broke off (#2081): only the rest, or
+  // everything again? The server's answers are made up, nothing is imported.
+  {
+    id: "database-import-again",
+    group: "Databases",
+    title: "Import: only the rest, or everything again",
+    covers: ["components/import-again.ts", "components/confirm-dialog.tsx", "components/import-mapping.tsx"],
+    path: dbPath,
+    steps: async (page) => {
+      let batches = 0;
+      await page.route("**/api/command", async (route) => {
+        if (!route.request().postData()?.includes('"rows.import"')) return route.fallback();
+        if (++batches === 1) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ imported: 5000 }) });
+        return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "The server failed." }) });
+      });
+      const text = `Item,Amount\n${Array.from({ length: 5003 }, (_, i) => `Item ${i + 1},${i + 1}`).join("\n")}\n`;
+      const choose = async () => {
+        await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({ name: "Expenses.csv", mimeType: "text/csv", buffer: Buffer.from(text) });
+        await dialog(page, "Match the columns").getByRole("button", { name: "Import" }).click({ timeout: 15_000 });
+      };
+      await choose();
+      await page.getByText("Import stopped: 5,000 of 5,003 records were imported.").first().waitFor({ timeout: 30_000 });
+      await choose();
+      await page.getByRole("button", { name: "Only the rest" }).waitFor({ timeout: 15_000 });
+    },
+  },
   // Into a database with records (#1175): update existing ones by a key
   // column, with the preview of what is updated, added and skipped.
   {
@@ -7740,7 +7784,7 @@ const databaseScenes: Scene[] = [
     id: "contacts-carddav",
     group: "Databases",
     title: "Contacts: subscribe as address book (CardDAV)",
-    covers: ["components/contacts.tsx"],
+    covers: ["components/contacts.tsx", "app/contacts.css"],
     steps: async (page, ctx) => {
       const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Address book" });
       await ctx.open(`#page=${id}`);
@@ -7799,7 +7843,7 @@ const databaseScenes: Scene[] = [
     id: "database-filter-not-a-number",
     group: "Databases",
     title: "Filter: not a number",
-    covers: ["components/number-text-input.tsx", "components/database-filter-editor.tsx"],
+    covers: ["components/number-text-input.tsx", "components/database-filter-editor.tsx", "components/database-toolbar.tsx"],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Quotes" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -10700,6 +10744,7 @@ const whiteboardScenes: Scene[] = [
   ...(
     [
       ["media", "Search images and icons", "Images and symbols", "components/whiteboard/media-search.tsx"],
+      ["media-icons", "Search images and icons", "Icons and their colours", "components/whiteboard/media-search.tsx"],
       ["embed", "Embed", "Embed", "components/whiteboard/embed-dialog.tsx"],
       ["mermaid", "Import Mermaid/PlantUML …", "Import Mermaid/PlantUML", "components/whiteboard/diagram-panels.tsx"],
       ["racks", "Racks", "Racks and devices", "components/whiteboard/rack-panels.tsx"],
@@ -10718,6 +10763,7 @@ const whiteboardScenes: Scene[] = [
         await boardInsert(page, name);
         // Stamps and emoji open a panel at the rail, the others a dialog.
         if (id !== "stamp" && id !== "emoji") await page.getByRole("dialog").last().waitFor();
+        if (id === "media-icons") await page.getByRole("tab", { name: "Icons", exact: true }).click();
       },
     }),
   ),
@@ -11903,6 +11949,27 @@ const dialogScenes: Scene[] = [
       await page.getByText("312 of 1,240 pages").waitFor();
     },
   },
+  // On a phone the same message keeps off the entries of an open sheet.
+  {
+    id: "toast-over-sheet",
+    group: "Dialogs",
+    title: "Toast: above the open menu on a phone",
+    covers: ["components/toast.tsx"],
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/command",
+        async (route) => {
+          if (route.request().postDataJSON()?.action !== "page.duplicate") return await route.fallback();
+        },
+      );
+      await editorWith(page, ctx, RICH_HTML, "Team handbook");
+      await pageAction(page, "Duplicate");
+      await page.getByRole("status").filter({ hasText: "Duplicating …" }).waitFor();
+      await button(page, "Page actions").click();
+      await menu(page).first().waitFor();
+    },
+  },
   // A record restored meanwhile: the others come back, the toast names why
   // one did not.
   {
@@ -12242,9 +12309,7 @@ const dialogScenes: Scene[] = [
       await page.route(
         (url) => url.pathname === "/api/bootstrap",
         async (route) => {
-          // The whole list, not what changed in it (lib/page-list.ts).
-          const { "if-none-match": _tag, ...headers } = route.request().headers();
-          const response = await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
+          const response = await wholeBootstrap(route);
           const data = await response.json();
           const like = data.pages?.find((p: { parent_id: string | null; kind: string }) => !p.parent_id && p.kind === "document");
           if (like) for (let i = 0; i < 640; i++) data.pages.push({ ...like, id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, title: `Protocol ${i + 1}`, icon: "", position: 1000 + i });
@@ -12265,7 +12330,7 @@ const dialogScenes: Scene[] = [
     id: "subspace-overview",
     group: "Pages",
     title: "Overview of a sub-space with separate access",
-    covers: ["components/subspace-overview.tsx"],
+    covers: ["components/subspace-overview.tsx", "app/subspaces.css"],
     steps: async (page, ctx) => {
       const { workspaceId, spaceId } = ctx.ids;
       const id = (await ctx.command({ action: "space.create", workspaceId, name: `Purchasing ${ctx.variant.id}`, parentId: spaceId, private: true })).id as string;
@@ -12665,7 +12730,7 @@ const dialogScenes: Scene[] = [
       id: `notebook-size-${id}`,
       group: "Dialogs",
       title: id === "menu" ? "Notebook: More, over a selection" : "Notebook: size and rotation of a selection",
-      covers: id === "menu" ? ["components/ink/ink-size-menu.tsx", "components/ink/ink-selection-bar.tsx"] : ["components/size-dialog.tsx"],
+      covers: id === "menu" ? ["components/ink/ink-size-menu.tsx", "components/ink/ink-selection-bar.tsx", "components/ink/menu-placement.ts"] : ["components/size-dialog.tsx"],
       steps: async (page, ctx) => {
         const notebook = await ctx.fixture({ kind: "notebook", title: "Biology" });
         await ctx.open(`#page=${notebook}`);
@@ -12694,7 +12759,7 @@ const dialogScenes: Scene[] = [
       id: `notebook-size-${id}`,
       group: "Dialogs",
       title: id === "arrow" ? "Notebook: length and rotation of an arrow" : `Notebook: More, over a ${id}`,
-      covers: { picture: ["components/ink/ink-picture.tsx"], shape: ["components/ink/shape-editor.tsx"], arrow: ["components/size-dialog.tsx", "components/ink/ink-size-menu.tsx"] }[id],
+      covers: { picture: ["components/ink/ink-picture.tsx", "components/ink/menu-placement.ts"], shape: ["components/ink/shape-editor.tsx"], arrow: ["components/size-dialog.tsx", "components/ink/ink-size-menu.tsx"] }[id],
       steps: async (page, ctx) => {
         const notebook = await ctx.fixture({ kind: "notebook", title: "Biology" });
         const surface = (await (await ctx.api.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id as string;
@@ -12998,13 +13063,22 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-drive": ["components/settings/user/drive.tsx", "app/network-drive.css"],
 };
 
-// A page's call of its own, joined.
+// A page's call of its own, joined. Left again once the picture is taken:
+// closing the window alone leaves it open for a while, and later scenes show
+// its page with a call going on.
 async function openSentCall(page: Page, ctx: SceneContext) {
   const pageId = await ctx.fixture({ title: "Weekly meeting" });
   await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
   await ctx.open(`#page=${pageId}`);
   // Phones do not show the button (they join from a meeting or a chat).
   await page.locator(".call-start").first().dispatchEvent("click");
+  ctx.later(async () => {
+    const leave = page.locator(".side-panel-call .call-toolbar .call-control.leave");
+    // Never joined (the scene failed before): nothing to end.
+    if (!(await leave.count())) return;
+    // Not a click: a dialog, a sheet or a menu of the scene may lie over it.
+    await Promise.all([page.waitForResponse((r) => r.url().includes("/api/calls/leave")), leave.dispatchEvent("click")]);
+  });
   await page.locator(".side-panel-call").getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
 }
 // Paired displays (#1473): one online with a playlist and a schedule, one
@@ -13372,6 +13446,12 @@ const PRESENTED =
   '<h1>Quarterly review</h1><p>Where we stand, and what comes next.</p><aside data-callout="note"><p>Welcome everyone, thank Ben for the numbers.</p></aside>' +
   '<h1>Numbers</h1><ul><li><p>12 new customers</p></li><li><p>€62,000 in open offers</p></li></ul><aside data-callout="note"><p>Pause here for questions.</p></aside>' +
   "<h1>Outlook</h1><p>Two hires in spring.</p>";
+// One account presents in all scenes, side by side: without its own runs named
+// (`ends`), the server neither asks about the others' nor ends them.
+const besideOthers = (route: Route) => {
+  const { ends: _ends, ...data } = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
+  return route.request().method() === "POST" ? { postData: JSON.stringify(data) } : {};
+};
 async function onDisplay(page: Page, ctx: SceneContext) {
   const display = await fakeDisplay(ctx.api, ctx.origin, ctx.ids.workspaceId, "Meeting room Alster");
   // Not those of the scenes beside this one.
@@ -13380,6 +13460,7 @@ async function onDisplay(page: Page, ctx: SceneContext) {
     const { displays } = (await answer.json()) as { displays: { id: string }[] };
     await route.fulfill({ response: answer, json: { displays: displays.filter((d) => d.id === display.id) } });
   });
+  await page.route("**/api/displays/present", (route) => route.continue(besideOthers(route)));
   const pageId = await ctx.fixture({ title: "Quarterly review", html: PRESENTED });
   await ctx.open(`#page=${pageId}`);
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:show-on-display", { detail: { pageId: id } })), pageId);
@@ -13457,7 +13538,7 @@ const presentScenes: Scene[] = [
       let real = "";
       await page.route(/\/api\/displays\/present(\/|$)/, async (route) => {
         if (route.request().url().endsWith("/events")) return await route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" });
-        const answer = await route.fetch({ url: route.request().url().replace(fixed, real) });
+        const answer = await route.fetch({ url: route.request().url().replace(fixed, real), ...(real ? {} : besideOthers(route)) });
         const text = await answer.text();
         if (!real) real = (JSON.parse(text) as { id?: string }).id ?? "";
         await route.fulfill({ response: answer, body: real ? text.replaceAll(real, fixed) : text });
@@ -13997,6 +14078,38 @@ const publicScenes: Scene[] = [
       const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).page.public_token as string;
       await ctx.open(`/share/${token}?view=v4`);
       await page.locator(".checklist-done summary").waitFor();
+    },
+  },
+  // The app's timeline, read-only (#390): bars, a milestone at the end and
+  // the arrows between them.
+  {
+    id: "public-timeline",
+    group: "Public",
+    title: "Published database, a timeline with links shown",
+    signedOut: true,
+    covers: ["components/public-timeline.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Autumn fair" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "start", name: "Start", type: "date" },
+          { id: "end", name: "End", type: "date" },
+          { id: "after", name: "After", type: "relation", relationPage: db },
+        ],
+        views: [{ id: "plan", name: "Plan", type: "timeline", filters: [], sorts: [], dateField: "start", endDateField: "end", timeline: { scale: "month", range: { from: "2026-10-01", to: "2026-10-31" }, showWeekends: true, dependencyField: "after" } }],
+      });
+      let before: string[] = [];
+      for (const [title, start, end] of [["Book the hall", "2026-10-02", "2026-10-07"], ["Invite the stands", "2026-10-08", "2026-10-14"], ["Print the posters", "2026-10-15", "2026-10-21"], ["Opening", "2026-10-26", "2026-10-26"]])
+        before = [(await ctx.command({ action: "row.create", pageId: db, cells: { title, start, end, after: before } })).id as string];
+      await ctx.command({ action: "page.publish", pageId: db, enabled: true });
+      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).page.public_token as string;
+      await ctx.open(`/share/${token}?view=plan`);
+      await page.locator(".public-timeline-app .timeline-range").first().waitFor();
     },
   },
   { id: "share-link", group: "Public", title: "Share link (editor)", covers: ["components/public-parts.tsx", "components/shared-interactions.tsx"], path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
@@ -16036,9 +16149,7 @@ async function withTheme(page: Page, ctx: SceneContext, id: string, theme: Theme
     formattingToolbar: switchesOf(theme.switches).formattingToolbar === "on-demand" ? "hide" : "show",
   };
   await page.route("**/api/bootstrap?*", async (route) => {
-    const headers = { ...route.request().headers() };
-    delete headers["if-none-match"];
-    const response = await route.fetch({ headers });
+    const response = await wholeBootstrap(route);
     if (!response.ok()) return route.fulfill({ response });
     await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
   });
@@ -16112,9 +16223,7 @@ const themeScenes: Scene[] = [
     covers: ["components/settings/user/theme-editor.tsx", "components/settings/user/theme-preview.tsx"],
     steps: async (page, ctx) => {
       await page.route("**/api/bootstrap?*", async (route) => {
-        const headers = { ...route.request().headers() };
-        delete headers["if-none-match"];
-        const response = await route.fetch({ headers });
+        const response = await wholeBootstrap(route);
         if (!response.ok()) return route.fulfill({ response });
         await route.fulfill({ response, json: { ...(await response.json()), look: { theme: { fonts: { ui: "lora", display: "eb-garamond" } }, fonts: [] } } });
       });
@@ -16378,4 +16487,5 @@ export const SCENES: Scene[] = [
   ...recordScenes,
   ...fileScenes,
   ...accountScenes,
+  ...chatScenes,
 ];

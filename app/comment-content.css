@@ -692,7 +692,7 @@
   background: var(--blue);
   color: var(--on-accent);
 }
-.comment-composer.compact :is(.comment-input-hint, .inline-comment-error, .comment-files, .comment-link-cards) {
+.comment-composer.compact :is(.comment-input-hint, .inline-comment-error, .comment-files, .comment-uploads, .comment-link-cards) {
   padding-left: 0;
   padding-right: 0;
 }

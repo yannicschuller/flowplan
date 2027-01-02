@@ -101,7 +101,10 @@ test("focus ring, cell selection, raised segment and avatars have dark values (#
     assert.ok(contrast(token(light, "avatar-text"), token(light, `avatar-tint-${i}`)) >= 4.5, `light avatar ${i}`);
     assert.ok(contrast(token(dark, "avatar-text"), token(dark, `avatar-tint-${i}`)) >= 4.5, `dark avatar ${i}`);
   }
-  for (const [file, text] of stylesheets()) assert.ok(!text.replace(/--raised: #3a3842;/, "").includes("#3a3842"), `${file}: the segment colour is --raised`);
+  // From the theme's own colours: a fixed one disappears in dark themes with
+  // another background (#2081).
+  assert.match(token(dark, "raised"), /^color-mix\(in srgb, var\(--text\) \d+%, var\(--hover\)\)$/);
+  for (const [file, text] of stylesheets()) assert.ok(!text.includes("#3a3842"), `${file}: the segment colour is --raised`);
 });
 
 test("the primary button's hover is --accent-strong and only with a mouse (#692)", () => {

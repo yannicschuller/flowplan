@@ -21,6 +21,7 @@ Pens, eraser, shapes, lasso, pictures and audio in a notebook – and the keyboa
 | ++⌘ S++ | Save now |
 | <kbd>Enter</kbd> (sheet focused) | Text: open a text box; lasso: select the next item, with ++⇧++ the one before; tape: stick a strip {since=0.18.0} |
 | Arrow keys (link or tape focused) | Move it, faster while held; with ++⇧++ change its size {since=0.18.0} |
+| <kbd>←</kbd> / <kbd>→</kbd> (bar focused) | To the previous / next button; <kbd>↑</kbd> and <kbd>↓</kbd> choose the tool, colour and width {since=0.18.0} |
 
 On Windows and Linux use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd> and <kbd>Alt</kbd> instead of <kbd>⌥</kbd>. On an iPad with a keyboard the same shortcuts apply.
 

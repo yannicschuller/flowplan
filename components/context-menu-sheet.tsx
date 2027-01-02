@@ -54,6 +54,12 @@ export function ContextMenuSheet({ title, description, items, className = "", on
       open
       title={level?.label ?? title}
       onClose={onClose}
+      // So does Escape.
+      onEscapeKeyDown={(event) => {
+        if (!level) return;
+        event.preventDefault();
+        setOpen(null);
+      }}
       className={`context-menu-sheet ${className}`.trim()}
       onCloseAutoFocus={(event) => {
         if (!opener) return;

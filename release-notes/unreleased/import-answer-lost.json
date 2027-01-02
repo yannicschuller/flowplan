@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Reißt beim Importieren die Verbindung ab, versucht Flowplan es weiter. Bricht der Import doch ab, siehst du, wie weit er kam. Importierst du dieselbe Datei noch einmal, wählst du: nur den Rest oder alles noch einmal.",
+  "en": "If the connection drops during an import, Flowplan keeps trying. If the import still breaks off, you see how far it got. Import the same file again and you choose: only the rest, or everything again.",
+  "fr": "Si la connexion est coupée pendant un import, Flowplan réessaie. Si l’import s’interrompt quand même, vous voyez jusqu’où il est allé. En important à nouveau le même fichier, vous choisissez : seulement le reste ou tout à nouveau.",
+  "zh": "导入过程中连接中断时，Flowplan 会继续尝试。如果导入仍然中止，会显示已完成到哪里。再次导入同一文件时，你可以选择：只导入剩余部分，或全部重新导入。",
+  "issues": [
+    2081
+  ]
+}

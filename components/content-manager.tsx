@@ -12,6 +12,7 @@ import { Archive, ArrowCounterClockwise, CalendarCheck, CalendarX, ClockCounterC
 import { useLocale, useT } from "./i18n";
 import { Select } from "./select";
 import { LoadFailed } from "./load-state";
+import { useToolbarKeys } from "./toolbar-keys";
 import { api, PageIcon } from "./ui";
 import { SettingsDialog, SettingsGroup, SettingsRow, SettingsSection, type SettingsSectionItem } from "./settings-dialog";
 import { localeTag } from "@/lib/i18n";
@@ -79,6 +80,7 @@ export default function ContentManager({
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const actionKeys = useToolbarKeys<HTMLDivElement>();
   const [ownerId, setOwnerId] = useState("");
   const [reviewAt, setReviewAt] = useState("");
   const space = spaces.find((s) => s.id === spaceId);
@@ -211,7 +213,7 @@ export default function ContentManager({
   // The actions for the chosen pages: a bar at the dialog's foot while
   // something is chosen.
   const actions = selected.size > 0 && (
-    <div className="content-manager-bulk" role="toolbar" aria-label={t("Aktionen für die Auswahl", "Actions for the selection")}>
+    <div ref={actionKeys} className="content-manager-bulk" role="toolbar" aria-label={t("Aktionen für die Auswahl", "Actions for the selection")}>
       <span className="content-manager-chosen">{t(`${selected.size} ausgewählt`, `${selected.size} selected`)}</span>
       {filter === "archived" ? (
         <button type="button" className="button compact" disabled={!selected.size || busy} onClick={() => void bulk("unarchive")}>

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openView } from "./database-controls";
 
 // Public forms with the keyboard (#712, #716): the file picker opens from a
 // real button and announces the chosen files; a failed send marks the
@@ -119,4 +120,65 @@ test("public survey: the title takes the focus after the welcome, a failed send 
   expect(await invalid.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await visitor.close();
   expect(errors).toEqual([]);
+});
+
+// The button goes with the thank-you screen (#2081).
+test("in the app: “Weitere Antwort” goes into the first field of the new answer", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Keyboard only.");
+  const { command, boot } = await setup(page);
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Noch eine ${Date.now()}`, kind: "database" });
+  await command({ action: "form.update", pageId: db.id, enabled: true, internal: true, anonymous: false });
+  await page.goto(`/#page=${db.id}`);
+  await openView(page, "Formular");
+  const form = page.locator(".form-preview .form-flow");
+  const name = form.getByRole("textbox").first();
+  await name.fill("Kim");
+  await form.getByRole("button", { name: "Antwort senden" }).click();
+  await expect(page.getByRole("heading", { name: "Vielen Dank!" })).toBeFocused();
+  await page.getByRole("button", { name: "Weitere Antwort", exact: true }).press("Enter");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("");
+});
+
+// The dialog that confirms a step (#2081), as an account that only has SSO
+// sees it: the methods are answered here.
+test("two different new passwords: the dialog marks the second field and puts the focus there", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Keyboard only.");
+  await setup(page);
+  await page.route("**/api/auth/sign-in-methods", (route) =>
+    route.fulfill({
+      json: {
+        local: true,
+        password: false,
+        ldap: false,
+        identities: 1,
+        passkeys: 0,
+        totp: false,
+        ssoConfigured: false,
+        ssoOnly: false,
+        linkedSsoOnly: false,
+        list: [],
+        confirm: { password: false, code: false, passkey: false, recent: true, recentOk: true },
+      },
+    }),
+  );
+  let asked = 0;
+  await page.route("**/api/auth/password-set", (route) => (asked++, route.abort()));
+  await page.goto("/#settings/account");
+  await page.getByRole("button", { name: "Passwort festlegen …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Passwort festlegen", exact: true });
+  await dialog.locator('input[name="next"]').fill("ganz-neues-passwort");
+  const repeat = dialog.locator('input[name="repeat"]');
+  await expect(repeat).not.toHaveAttribute("aria-invalid", "true");
+  await repeat.fill("ein-anderes-passwort");
+  await dialog.getByRole("button", { name: "Passwort festlegen", exact: true }).press("Enter");
+  await expect(repeat).toBeFocused();
+  await expect(repeat).toHaveAttribute("aria-invalid", "true");
+  await expect(repeat).toHaveAccessibleDescription("Die beiden Passwörter sind nicht gleich.");
+  expect(asked).toBe(0);
+  // The same twice is sent and no longer marked.
+  await repeat.fill("ganz-neues-passwort");
+  await repeat.press("Enter");
+  await expect.poll(() => asked).toBe(1);
+  await expect(repeat).not.toHaveAttribute("aria-invalid", "true");
 });

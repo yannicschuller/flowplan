@@ -9,7 +9,7 @@
 // Desktop never renders any of this: the view asks only in the phone layout
 // (lib/phone-media.ts).
 import { showDescription } from "./description-tip";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   ArrowRight,
@@ -36,10 +36,12 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { focusOpener } from "./focus-after";
 import { useRegisterPhoneNew } from "./phone-new-action";
 import { Modal, api } from "./ui";
 import { RecordMenu, useRecordMenu, type RecordMenuActions, type RecordMenuEntry } from "./record-menu";
 import { ScrollFade } from "./scroll-fade";
+import { useToolbarKeys } from "./toolbar-keys";
 import { ContextMenuSheet } from "./context-menu-sheet";
 import { addBackCloser } from "@/lib/app-back";
 import { haptic } from "@/lib/haptics";
@@ -251,6 +253,7 @@ export function PhoneCard({
   buttons?: ReactNode;
 }) {
   const t = useT();
+  const about = useId();
   const wrap = useRef<HTMLDivElement>(null),
     card = useRef<HTMLDivElement>(null);
   // How far the card slides open: as wide as its actions.
@@ -422,11 +425,11 @@ export function PhoneCard({
           }
         }}
       >
-        <button
-          type="button"
-          className="phone-card-main"
-          aria-pressed={selecting ? selected : undefined}
-          onClick={() => {
+        {/* The title is the button, the links of the chips stand beside it
+            (#2081); a tap on the rest of the card is one on it. */}
+        <div
+          className="phone-card-main opener-area"
+          onClick={(e) => {
             if (swallowClick.current) {
               swallowClick.current = false;
               return;
@@ -436,6 +439,7 @@ export function PhoneCard({
               settle(0);
               return;
             }
+            focusOpener(e);
             if (selecting) onSelect(!selected);
             else onOpen();
           }}
@@ -448,11 +452,17 @@ export function PhoneCard({
           <span className="phone-card-body">
             <strong className="phone-card-title">
               {icon}
-              {title}
+              <button type="button" className="card-opener" aria-pressed={selecting ? selected : undefined} aria-describedby={chips.length > 0 ? about : undefined}>
+                {title}
+              </button>
             </strong>
-            {chips.length > 0 && <span className="phone-card-chips">{chips}</span>}
+            {chips.length > 0 && (
+              <span className="phone-card-chips" id={about}>
+                {chips}
+              </span>
+            )}
           </span>
-        </button>
+        </div>
         <Dropdown.Root open={menu} onOpenChange={setMenu}>
           <Dropdown.Trigger asChild>
             <button
@@ -592,8 +602,9 @@ export function PhoneToolSheet({
   onClose: () => void;
   query: string;
   onQuery: (query: string) => void;
-  // "Zurücksetzen" at the foot of the sort and group sheets (the filter
-  // sheet has its own, components/database-toolbar.tsx).
+  // At the foot of the sort sheet ("Alle entfernen", as on the desktop) and
+  // the group sheet ("Zurücksetzen"); the filter sheet has its own
+  // (components/database-toolbar.tsx).
   onReset?: () => void;
   children: ReactNode;
 }) {
@@ -643,7 +654,7 @@ export function PhoneToolSheet({
             <div className="phone-sheet-footer">
               {onReset && (
                 <button type="button" className="button" onClick={onReset}>
-                  {t("Zurücksetzen", "Reset")}
+                  {sheet === "sort" ? t("Alle entfernen", "Remove all") : t("Zurücksetzen", "Reset")}
                 </button>
               )}
               <button type="button" className="button primary" onClick={onClose}>
@@ -722,6 +733,7 @@ export function PhoneTools({
   const bar = useRef<HTMLDivElement>(null),
     mark = useRef<HTMLDivElement>(null);
   const hidden = useHideOnScroll(bar, mark);
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const chipRow = useRef<HTMLDivElement>(null);
   const pressChip = useLongPress((id) => onViewMenu?.(id));
   // The current view's chip in sight.
@@ -776,7 +788,7 @@ export function PhoneTools({
           )}
         </div>
       </ScrollFade>
-      <div className="phone-tool-bar" role="toolbar" aria-label={t("Werkzeuge der Ansicht", "View tools")}>
+      <div ref={toolbarKeys} className="phone-tool-bar" role="toolbar" aria-label={t("Werkzeuge der Ansicht", "View tools")}>
       <div className="phone-tool-row">
         {!without.includes("search") && tool("search", <MagnifyingGlass size={17} />, query ? t(`„${query}“`, `“${query}”`) : t("Suchen", "Search"), !!query)}
         {tool("filter", <Funnel size={17} />, t("Filter", "Filter||noun"), active.filter)}
@@ -1040,13 +1052,14 @@ export function PhoneSelectBar({
   onClear: () => void;
 }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const [open, setOpen] = useState<BulkField | null>(null);
   const [value, setValue] = useState<unknown>(undefined);
   const icons = { status: <CheckCircle size={18} />, person: <User size={18} />, date: <CalendarBlank size={18} /> };
   const labels = { status: t("Status", "Status"), person: t("Person", "Person"), date: t("Datum", "Date") };
   return (
     <>
-      <div className="phone-select-bar" role="toolbar" aria-label={t("Ausgewählte Einträge", "Selected records")}>
+      <div ref={toolbarKeys} className="phone-select-bar" role="toolbar" aria-label={t("Ausgewählte Einträge", "Selected records")}>
         <button type="button" className="icon-button" aria-label={t("Auswahl aufheben", "Clear selection")} onClick={onClear}>
           <X size={18} />
         </button>
@@ -1215,7 +1228,19 @@ export function PhoneRecordMenu({ title, quick, actions }: { title: string; quic
         <DotsThree size={22} weight="bold" />
       </button>
       {open && (
-        <Modal sheet open title={more ? t("Mehr", "More") : title} onClose={close} className="phone-action-sheet">
+        <Modal
+          sheet
+          open
+          title={more ? t("Mehr", "More") : title}
+          onClose={close}
+          // Escape as well.
+          onEscapeKeyDown={(event) => {
+            if (!more) return;
+            event.preventDefault();
+            setMore(false);
+          }}
+          className="phone-action-sheet"
+        >
           {more ? (
             <>
               {level(false, <CaretLeft />, t("Zurück", "Back"))}

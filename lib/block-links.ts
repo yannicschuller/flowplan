@@ -8,13 +8,13 @@ import * as Y from "yjs";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { updateYFragment, yDocToProsemirrorJSON } from "y-prosemirror";
+import { recordTitle } from "./record-title";
 import { all, one, run, sql } from "./db";
 import { HttpError } from "./auth";
 import { pageRole, requirePage } from "./permissions";
 import { journalLocked } from "./journal-extras";
 import { isEncryptedPage, PLAINTEXT_REFUSED } from "./e2ee-server";
 import { requireRow } from "./row-documents";
-import { cellText } from "./cell-text";
 import { cleanHtml, htmlState, stateHtml, htmlJson } from "./document-server";
 import { rewriteSchema } from "./document-rewrite";
 import { documentKey, documentChanged, publishDocumentUpdate } from "./document-live";
@@ -32,7 +32,7 @@ async function readableDocument(user: Identity, pageId: string, rowId?: string |
     const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
     const cells = typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells;
     const html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? (String(row.content || "").startsWith("<") ? String(row.content) : "");
-    return { page, title: cellText(cells?.[fields[0]?.id || "title"]) || "", html: await labelsFor(user, html) };
+    return { page, title: await recordTitle(fields, cells ?? {}, undefined, { reader: user }), html: await labelsFor(user, html) };
   }
   const page = await requirePage(user, pageId);
   const html = page.kind === "document" && !(await journalLocked(user, page)) ? (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "" : "";

@@ -85,3 +85,18 @@ export function placeDockBar(
   }
   return null;
 }
+
+// Which separators of the bar part nothing: one at the start or the end of a
+// line of the wrapped bar, and one beside another. `parts`: what the bar
+// shows, in order, by its place.
+export function idleSeparators<P extends { separator: boolean; top: number; bottom: number }>(parts: readonly P[]): Set<P> {
+  const idle = new Set<P>();
+  parts.forEach((part, i) => {
+    if (!part.separator) return;
+    const before = parts[i - 1],
+      after = parts.slice(i + 1).find((p) => !p.separator);
+    const beside = (p?: P) => !!p && !p.separator && p.top < part.bottom && p.bottom > part.top;
+    if (!beside(before) || !beside(after)) idle.add(part);
+  });
+  return idle;
+}

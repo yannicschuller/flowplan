@@ -100,10 +100,15 @@ test("after a click on a tool the arrow keys move the selection, in a presentati
   await expect.poll(async () => (await ink("line")).points[0], { timeout: 15_000 }).toBe(61);
   await page.keyboard.press("Delete");
   await expect.poll(async () => await ink("line"), { timeout: 15_000 }).toBeUndefined();
-  // By keyboard they choose the tool.
+  // By keyboard they are the bar's: Right goes on, Down chooses the next tool.
   await page.keyboard.press("Tab");
   await lasso.focus();
   await page.keyboard.press("ArrowRight");
+  await expect(tools.getByRole("radio", { name: "Formen" })).toBeFocused();
+  await expect(lasso).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(lasso).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(lasso).toHaveAttribute("aria-checked", "false");
 });
 
@@ -129,6 +134,25 @@ test("a presentation goes on by key after its tools and arrows were clicked", as
   await expect(count).toHaveText("2 / 5");
   await page.keyboard.press("Space");
   await expect(count).toHaveText("3 / 5");
+  // On the last sheet "Nächstes Blatt" is off but keeps the focus: one more
+  // press pressed "Präsentation beenden" beside it.
+  const next = show.getByRole("button", { name: "Nächstes Blatt" });
+  await next.click();
+  await expect(count).toHaveText("4 / 5");
+  await page.keyboard.press("Space");
+  await expect(count).toHaveText("5 / 5");
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(count).toHaveText("5 / 5");
+  await page.keyboard.press("ArrowLeft");
+  await expect(count).toHaveText("4 / 5");
+  // By keyboard alone as well.
+  await page.keyboard.press("Tab");
+  await next.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
+  await expect(count).toHaveText("5 / 5");
+  await expect(next).toBeFocused();
 });
 
 test("a press beside the size dialog of a picture and a shape closes it", async ({ page }, info) => {

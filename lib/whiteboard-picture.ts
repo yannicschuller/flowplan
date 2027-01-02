@@ -7,7 +7,6 @@
 // widths, emoji are left out.
 import { database, rows } from "./api";
 import { HttpError } from "./auth";
-import { cellText } from "./cell-text";
 import { ct } from "./content-locale";
 import { boardImage, drawnOnce, drawSvg, stampOf } from "./displays/render/picture";
 import { svgSize } from "./displays/render/svg";
@@ -16,10 +15,11 @@ import { recordWord } from "./export-content";
 import { readableFile } from "./file-access";
 import { requireUnlocked } from "./journal-extras";
 import { requirePage } from "./permissions";
+import { recordTitle } from "./record-title";
 import { withLookups } from "./resolve-ahead";
 import { visibleRows } from "./row-access";
 import type { MediaFile } from "./displays/render/access";
-import type { Identity, Page } from "./types";
+import type { Field, Identity, Page } from "./types";
 import { whiteboardSvg, type WhiteboardSvgContext } from "./whiteboard-svg";
 import type { WhiteboardItem } from "./whiteboard-model";
 
@@ -70,14 +70,14 @@ export async function boardPicture(user: Identity, items: WhiteboardItem[], opti
     }
     return found;
   };
-  const tables = new Map<string, Promise<{ title: string; first: string; rows: Awaited<ReturnType<typeof rows>> } | null>>();
+  const tables = new Map<string, Promise<{ title: string; fields: Field[]; rows: Awaited<ReturnType<typeof rows>> } | null>>();
   const table = (id: string) => {
     let found = tables.get(id);
     if (!found) {
       found = (async () => {
         const page = await readable(id);
         if (page?.kind !== "database") return null;
-        return { title: page.title, first: (await database(id)).fields[0]?.id || "title", rows: await visibleRows(user, page, await rows(id)) };
+        return { title: page.title, fields: (await database(id)).fields, rows: await visibleRows(user, page, await rows(id)) };
       })();
       tables.set(id, found);
     }
@@ -102,7 +102,8 @@ export async function boardPicture(user: Identity, items: WhiteboardItem[], opti
         record: async (databaseId, rowId) => {
           const of = await table(databaseId);
           const row = of?.rows.find((r) => r.id === rowId);
-          return of && row ? { title: cellText(row.cells[of.first]) || recordWord(), database: of.title, icon: row.icon } : null;
+          // Titled by a linked record: never by a private one, the picture is handed on.
+          return of && row ? { title: (await recordTitle(of.fields, row.cells, undefined, { reader: user, channel: true })) || recordWord(), database: of.title, icon: row.icon } : null;
         },
         label: ct,
       },

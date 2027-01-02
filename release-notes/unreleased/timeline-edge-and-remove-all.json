@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Zeitleiste: Ein Klick auf den Rand eines Balkens öffnet den Eintrag. Am Handy heißt der Knopf, der alle Filter oder Sortierungen löscht, jetzt „Alle entfernen“ wie am Computer, und die Liste der Eigenschaftstypen steht ganz da.",
+  "en": "Timeline: a click on the edge of a bar opens the record. On phones, the button that deletes all filters or sorts is now called “Remove all”, as on the computer, and the list of property types is shown in full.",
+  "fr": "Chronologie : un clic sur le bord d’une barre ouvre l’entrée. Sur téléphone, le bouton qui supprime tous les filtres ou tris s’appelle maintenant « Tout supprimer », comme sur ordinateur, et la liste des types de propriété est affichée en entier.",
+  "zh": "时间线：点击条形的边缘即可打开记录。在手机上，删除所有筛选或排序的按钮现在与电脑上一样叫“全部移除”，属性类型列表也会完整显示。",
+  "issues": [
+    2081
+  ]
+}

@@ -239,6 +239,7 @@
   }
 }
 .timeline-outline-toggle {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -246,6 +247,12 @@
   border-radius: var(--radius-xs);
   color: var(--secondary);
   font-size: var(--text-sm);
+}
+/* 24 px to hit with a mouse, into the gaps beside it. */
+.timeline-outline-toggle::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - 24px) / 2));
 }
 @media (hover: hover) {
   .timeline-outline-toggle:hover {
@@ -309,14 +316,35 @@
   align-items: center;
   gap: 4px;
 }
+/* What the two buttons leave; "Record" is longer in other languages. */
+.timeline-heading > strong > span:first-child:not(.timeline-unschedule-hint) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .timeline-outline-all {
   display: inline-flex;
+  flex: none;
   margin-left: auto;
   font-weight: 400;
 }
 .timeline-outline-all .icon-button {
   width: 26px;
   height: 26px;
+}
+@media (pointer: coarse) {
+  /* "Expand all" and "Collapse all" (#2081): as high as the axis beside
+     them, which keeps its height. */
+  .timeline-outline-all .icon-button {
+    position: relative;
+    width: var(--control-touch);
+  }
+  .timeline-outline-all .icon-button::after {
+    content: "";
+    position: absolute;
+    inset: -9px 0;
+  }
 }
 /* Opening and closing (useOutline): the row's height runs to or from 0. */
 .timeline-entry[data-folding] {
@@ -382,6 +410,15 @@
 .timeline-range.summary.label-left .timeline-range-label {
   right: calc(100% + var(--timeline-label-gap));
 }
+/* A title on the side where arrows end: next to their line, which ends in
+   the middle of the bar (lib/timeline-scale.ts labelBesideArrows). */
+.timeline-range:is(.label-above, .label-below) .timeline-range-label {
+  top: 50%;
+  translate: 0 -100%;
+}
+.timeline-range.label-below .timeline-range-label {
+  translate: 0 0;
+}
 /* The parent's own stored dates, when they differ. */
 .timeline-baseline {
   position: absolute;
@@ -420,8 +457,12 @@
   border: 0;
   box-shadow: none;
 }
+/* In the dark the option's light line colour (app/vocabulary.css). */
 .timeline-range.milestone.colored::before {
-  background: color-mix(in srgb, var(--opt-fg) 70%, var(--opt-bg));
+  background: var(--opt-line, color-mix(in srgb, var(--opt-fg) 70%, var(--opt-bg)));
+}
+.timeline-range.milestone.colored.critical::before {
+  box-shadow: 0 0 0 2px var(--paint-red-60-3);
 }
 
 /* ---- the hint on links other links imply ---- */

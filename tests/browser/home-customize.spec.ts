@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { movesWithArrows } from "./bar-keys";
 
 // The personal start page (components/home): customizing it – add, remove,
 // reorder, resize and configure widgets –, the layout surviving a reload,
@@ -24,6 +25,7 @@ test("customize the start page and tick off a task from it", async ({ page }, in
   const bar = page.getByRole("toolbar", { name: "Startseite anpassen" });
   await expect(bar).toBeVisible();
   await expect(page.getByRole("button", { name: "Begrüßung verschieben" })).toBeVisible();
+  await movesWithArrows(bar, "Widget hinzufügen", "Darstellung");
 
   // The header's colours have names and move with the arrow keys (#2024).
   await bar.getByRole("button", { name: "Darstellung" }).click();

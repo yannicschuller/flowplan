@@ -11,15 +11,36 @@
   box-shadow: 0 16px 40px var(--shade-35);
   overscroll-behavior: contain;
   font-size: var(--text-base);
-  /* A shade at the lower edge while the panel goes on below it. */
-  --panel-bg: var(--bg);
-  background:
-    linear-gradient(var(--panel-bg), var(--panel-bg)) bottom / 100% 16px no-repeat local,
-    linear-gradient(to top, var(--shade-16), transparent) bottom / 100% 16px no-repeat scroll,
-    var(--panel-bg);
+  scroll-timeline: --ink-panel block;
 }
 [data-theme="dark"] .ink-menu.ink-panel {
-  --panel-bg: var(--surface);
+  background: var(--surface);
+}
+/* A shade at the lower edge while the panel goes on below it: over what
+   stands there, and gone at the end. Without scroll-driven animations, and
+   where nothing scrolls, there is none. */
+.ink-menu.ink-panel::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: block;
+  height: 16px;
+  margin-top: -16px;
+  background: linear-gradient(to top, var(--shade-16), transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: ink-panel-shade linear both;
+  animation-timeline: --ink-panel;
+  animation-range: calc(100% - 16px) 100%;
+}
+@keyframes ink-panel-shade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 .ink-panel:focus {
   outline: none;
@@ -303,12 +324,16 @@
   margin: 0;
   padding: 0;
 }
-[data-theme="dark"] .ink-panel .ink-swatch {
+[data-theme="dark"] :is(.ink-swatch, .color-picker-preview) {
   box-shadow: inset 0 0 0 1px var(--light-20);
 }
-.ink-panel .ink-swatch.active,
-.ink-panel-rainbow[aria-expanded="true"] {
+.ink-panel .ink-swatch.active {
   outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+/* Its picker is open: a quieter ring than the chosen colour's. */
+.ink-panel-rainbow[aria-expanded="true"]:not(:focus-visible) {
+  outline: 2px solid var(--muted);
   outline-offset: 2px;
 }
 .ink-panel-swatch-sep {
@@ -629,6 +654,9 @@
   background: none;
   box-shadow: none;
 }
+.ink-sheet > .ink-menu.ink-panel::after {
+  content: none;
+}
 .ink-sheet .ink-panel :is(.ink-panel-sec, .ink-panel-sec-head, .ink-panel-setting, .ink-panel-more, .ink-panel-fills) {
   padding-inline: 0;
 }
@@ -811,7 +839,6 @@
   outline-offset: 1px;
 }
 [data-theme="dark"] .notebook-paper-dialog .segmented label[data-active="true"] {
-  background: var(--raised);
   box-shadow: 0 1px 2px var(--shade-40);
 }
 .paper-dialog-ori {

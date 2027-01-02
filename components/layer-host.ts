@@ -1,3 +1,5 @@
+"use client";
+import { type RefObject, useEffect, useRef } from "react";
 import type { EditorView } from "@tiptap/pm/view";
 import { isFollowing } from "@/lib/following";
 
@@ -32,10 +34,18 @@ export function openModal(): HTMLElement | null {
 // menu still takes it.
 const layerEscapes = new WeakSet<Event>();
 export function keepDialogForLayer(dialog: Element | null, event: KeyboardEvent) {
-  const layer = (event.target as Element | null)?.closest?.("[data-layer]");
+  const layer = pressedIn(event)?.closest?.("[data-layer]");
   if (!dialog || !layer || !dialog.contains(layer)) return;
   event.preventDefault();
   layerEscapes.add(event);
+}
+// In a text the key's target is the whole text: where the caret is counts, a
+// block of it may cover the dialog (a meeting as a full page).
+function pressedIn(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null;
+  const caret = target?.isContentEditable ? target.ownerDocument.getSelection()?.anchorNode : null;
+  if (!caret || !target!.contains(caret)) return target;
+  return caret.nodeType === 1 ? (caret as Element) : caret.parentElement;
 }
 // Whether Escape was left to the menu (it is defaultPrevented all the same).
 export function escapeForLayer(event: Event) {
@@ -66,4 +76,24 @@ export function takeTextEscape(view: () => EditorView | null | undefined, open: 
     text.someProp("handleDOMEvents", (on) => void on.keydown?.call(null as never, text, event));
     return !!text.someProp("handleKeyDown", (handle) => handle.call(null as never, text, event) || undefined);
   });
+}
+
+// What lies over the app and takes the keys first (a presentation, a study
+// session) leaves those of its text alone: Enter, Space and a press on a link
+// or a button, also one that is a piece of the text (a mentioned person, a
+// vocabulary term), and the keys of the card such a button opens in it.
+export const PRESSABLE = 'a, button, [role="button"]';
+export function forCard(root: Element | null, event: KeyboardEvent) {
+  return event.key === "Escape" ? !!root?.querySelector(".link-preview") : !!(event.target as Element | null)?.closest?.(".link-preview");
+}
+// The press beside such a card only closes it: whether one was open when the
+// last press began. Heard on the window, before the card hears it and is gone.
+export function useCardPress(root: RefObject<Element | null>) {
+  const open = useRef(false);
+  useEffect(() => {
+    const down = () => void (open.current = !!root.current?.querySelector(".link-preview"));
+    window.addEventListener("pointerdown", down, true);
+    return () => window.removeEventListener("pointerdown", down, true);
+  }, [root]);
+  return open;
 }

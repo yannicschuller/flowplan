@@ -10,6 +10,7 @@
 import { createContext, memo, useContext, useEffect, useRef, useState } from "react";
 import { ArrowsClockwise, Check, CopySimple, Crop, DropHalf, SelectionBackground, SelectionForeground, Sticker, Trash } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { useToolbarKeys } from "../toolbar-keys";
 import { fadeAtEnd } from "../scroll-fade";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
 import {
@@ -117,6 +118,7 @@ export function ImageFrame({
   src?: (file: string) => string;
 }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const shared = useFileSrc();
   const src = given ?? shared;
   const [cropping, setCropping] = useState(false);
@@ -244,6 +246,7 @@ export function ImageFrame({
       {!dragging && (
         <div className="ink-image-bar-row" style={bar}>
           <div
+            ref={toolbarKeys}
             className="ink-ui ink-selection-bar ink-image-bar"
             role="toolbar"
             aria-label={label}

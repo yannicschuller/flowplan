@@ -275,6 +275,7 @@
   cursor: grab;
 }
 .study-card[class*="swipe-"] {
+  z-index: 1;
   transition: border-color 120ms, background-color 120ms;
   background: color-mix(in srgb, var(--rating) 12%, var(--surface));
 }
@@ -382,7 +383,9 @@
   .study-focus-main > .study-card {
     margin-bottom: 0;
   }
+  /* Over the card's shadow, which reaches this far. */
   .study-focus-main > .study-card ~ .study-answer-bar {
+    position: relative;
     margin-bottom: auto;
   }
 }
@@ -1307,8 +1310,9 @@
   padding: 6px 4px;
   border-bottom: 1px solid var(--border);
 }
-.study-deck-list li.done {
-  opacity: 0.72;
+/* Nothing left today: quieter, still readable. */
+.study-deck-list li.done .study-deck-name {
+  color: var(--secondary);
 }
 .study-deck-name {
   display: flex;
@@ -1661,11 +1665,6 @@ polyline.occlusion-draft {
   .occlusion-mode {
     gap: 0;
   }
-}
-/* The browser leaves 3 px above a radio button only, which put the circle
-   below the middle of its text. */
-.occlusion-mode input {
-  margin-block: 0;
 }
 .occlusion-mode legend {
   padding: 0 4px;
@@ -2210,8 +2209,9 @@ body:has(.modal.study-over) .modal-overlay {
   flex: 1 1 200px;
   min-width: 0;
 }
-/* "Columns": as high as the fields beside it, its arrow as small as theirs. */
-.study-list-tools > .button {
+/* "Columns" and the search: as high as the choice beside them, its arrow as
+   small as theirs. */
+.study-list-tools > :is(.button, .study-list-search) {
   align-self: stretch;
 }
 .study-list-tools > .button > svg + svg {
@@ -2219,7 +2219,8 @@ body:has(.modal.study-over) .modal-overlay {
   height: 13px;
 }
 @media (pointer: coarse) {
-  .study-list-tools > .button {
+  .study-list-tools > :is(.button, .study-list-search),
+  .study-list-filter .fp-select {
     min-height: var(--control-touch);
   }
 }

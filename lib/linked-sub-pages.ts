@@ -1,4 +1,4 @@
-import { cellText } from "./cell-text";
+import { linkedTitle, type CellLabelContext } from "./cell-label";
 import type { LinkedPages } from "./linked-pages";
 import type { SubpageListPref } from "./page-layout-prefs";
 
@@ -24,6 +24,8 @@ export function linkedSubPageGroups(
   // "Unterseiten-Liste" (#1283) counts for them as for sub-pages.
   pref: SubpageListPref,
   linked: Pick<LinkedPages, "rows">,
+  // What a title that is no text needs: the related databases' properties, the people.
+  names: CellLabelContext = {},
 ): LinkedSubPageGroup[] {
   if (pref === "hide") return [];
   return properties.flatMap((f) => {
@@ -33,7 +35,7 @@ export function linkedSubPageGroups(
     const records = [...new Set(value)].flatMap((id) => {
       const target = related[pageId]?.find((r) => r.id === id);
       if (!target || (pref === "unlinked" && linked.rows.has(target.id.toLowerCase()))) return [];
-      return [{ id: target.id, icon: target.icon || "", title: cellText(target.cells.title) }];
+      return [{ id: target.id, icon: target.icon || "", title: linkedTitle(target, pageId, names) }];
     });
     return records.length ? [{ id: f.id, name: f.name, pageId, records }] : [];
   });

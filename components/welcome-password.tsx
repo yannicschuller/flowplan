@@ -8,17 +8,22 @@ import { AuthScreen, authRequest, type AuthFrame } from "./auth-screen";
 import { useT } from "./i18n";
 import { AppProfilesLink } from "./app-profiles-link";
 import { PasswordField } from "./password-input";
+import { invalid } from "@/lib/field-error";
 
 export default function WelcomePassword({ token, account, ...frame }: AuthFrame & { token: string; account: { name: string; email: string } | null }) {
   const t = useT();
   const [busy, setBusy] = useState(false),
+    [differ, setDiffer] = useState(false),
     [message, setMessage] = useState("");
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const password = String(form.get("password") || "");
-    if (password !== String(form.get("repeat") || "")) {
+    const differing = password !== String(form.get("repeat") || "");
+    setDiffer(differing);
+    if (differing) {
       setMessage(t("Die beiden Passwörter sind nicht gleich.", "The two passwords differ."));
+      event.currentTarget.querySelector<HTMLInputElement>('[name="repeat"]')?.focus();
       return;
     }
     setBusy(true);
@@ -74,14 +79,14 @@ export default function WelcomePassword({ token, account, ...frame }: AuthFrame 
     >
       <form method="post" action="/api/auth/no-script" className="login-form" onSubmit={submit}>
         {message && (
-          <div role="alert" className="error">
+          <div id="welcome-error" role="alert" className="error">
             {message}
           </div>
         )}
         {/* For password managers: the account the password belongs to. */}
         <input type="email" name="email" autoComplete="username" value={account.email} readOnly hidden />
         <PasswordField label={t("Passwort", "Password")} hint={t("Mindestens 10 Zeichen.", "At least 10 characters.")} name="password" autoComplete="new-password" required minLength={10} maxLength={200} />
-        <PasswordField label={t("Passwort wiederholen", "Repeat password")} name="repeat" autoComplete="new-password" required minLength={10} maxLength={200} />
+        <PasswordField label={t("Passwort wiederholen", "Repeat password")} name="repeat" {...invalid("welcome-error", differ)} autoComplete="new-password" required minLength={10} maxLength={200} />
         <button className="button primary wide" disabled={busy}>
           {busy ? <SpinnerGap className="spin" aria-hidden /> : null}
           {t("Passwort festlegen und anmelden", "Set password and sign in")}

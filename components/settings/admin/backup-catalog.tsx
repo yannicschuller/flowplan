@@ -89,7 +89,8 @@ function whereText(where: TargetWhere, t: ReturnType<typeof useT>) {
 const seconds = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.floor(ms / 60_000)}:${String(Math.round((ms % 60_000) / 1000)).padStart(2, "0")} min`);
 
 export function BackupCatalog({ data, onChange, onError }: { data: AdminData; onChange: () => Promise<void>; onError: (message: string) => void }) {
-  const { catalog, setCatalog, load, loading } = useCatalog(onError, data.backup.last?.at);
+  // Listed again after every run, the SFTP target's own as well.
+  const { catalog, setCatalog, load, loading } = useCatalog(onError, `${data.backup.last?.at} ${data.backup.sftp?.last?.at}`);
   const changed = useRef(onChange);
   useEffect(() => {
     changed.current = onChange;

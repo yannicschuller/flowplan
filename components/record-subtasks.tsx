@@ -6,7 +6,7 @@ import { opensKeyboard } from "./dialog-focus";
 import { cellText } from "@/lib/cell-text";
 import { pageLocationHash } from "@/lib/page-location";
 import { doneRule, isDone } from "@/lib/database-settings-schema";
-import { parseTitleInput, titleDisplayText } from "@/lib/title-input";
+import { parseTitleInput } from "@/lib/title-input";
 import type { Database, Field, Row } from "@/lib/types";
 
 // The subtasks of a record (records whose parent it is), with their state
@@ -17,6 +17,7 @@ export function RecordSubtasks({
   rows,
   database,
   parent,
+  titleText,
   editable,
   act,
 }: {
@@ -24,6 +25,7 @@ export function RecordSubtasks({
   row: Row;
   rows: Row[];
   database: Database;
+  titleText: (row: Row) => string;
   parent: Field;
   editable: boolean;
   act: (b: Record<string, unknown>) => Promise<unknown>;
@@ -35,7 +37,7 @@ export function RecordSubtasks({
   const [error, setError] = useState("");
   const titleField = database.fields[0];
   // A title of another type than text (#529) reads as in the table.
-  const titleOf = (r: Row) => titleDisplayText(titleField, r.cells[titleField.id]) || t("Ohne Titel", "Untitled");
+  const titleOf = (r: Row) => titleText(r) || t("Ohne Titel", "Untitled");
   const rule = doneRule(database.fields, database.settings);
   const parentOf = (r: Row) => (Array.isArray(r.cells[parent.id]) ? (r.cells[parent.id] as string[])[0] : undefined);
   const children = rows.filter((r) => parentOf(r) === row.id);

@@ -2,7 +2,7 @@
 import { safeCollisionPadding } from "./safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { MenuSubContent } from "./menu-sheet";
+import { MenuSub, MenuSubContent, MenuSubTrigger } from "./menu-sheet";
 import * as Menu from "./page-menu";
 import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, TrafficSignal, LinkBreak, BookBookmark, PlugsConnected, Scales } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
@@ -160,13 +160,13 @@ export function DatabaseTools({
               {/* Terms marked in the workspace (#1799, lib/vocabulary.ts). */}
               {(editable || settings.vocabulary) && item(<BookBookmark />, t("Vokabular", "Vocabulary"), () => setPanel("vocabulary"), settings.vocabulary ? "✓" : undefined)}
               {colorChoices.length > 0 && (
-                <Dropdown.Sub>
-                  <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                <MenuSub>
+                  <MenuSubTrigger className="dropdown-item page-menu-sub-trigger">
                     <Palette />
                     <span>{t("Erwähnungen färben nach …", "Colour mentions by …")}</span>
                     {colorBy && <small className="dropdown-hint">{colorBy.name}</small>}
                     <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-                  </Dropdown.SubTrigger>
+                  </MenuSubTrigger>
                   <Dropdown.Portal>
                     <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                       <Dropdown.RadioGroup value={colorBy?.id ?? ""} onValueChange={(id) => colorMentions(id || null)}>
@@ -181,11 +181,11 @@ export function DatabaseTools({
                       </Dropdown.RadioGroup>
                     </MenuSubContent>
                   </Dropdown.Portal>
-                </Dropdown.Sub>
+                </MenuSub>
               )}
               {retentionShown && (
-                <Dropdown.Sub>
-                  <Dropdown.SubTrigger
+                <MenuSub>
+                  <MenuSubTrigger
                     className="dropdown-item page-menu-sub-trigger"
                     title={t(
                       "Gilt für Einträge, die per E-Mail kamen: so lange nach „Erledigt“ werden die Adresse der anfragenden Person und ihre Antwortadresse gelöscht. Gesendete E-Mails bleiben gesendet.",
@@ -196,7 +196,7 @@ export function DatabaseTools({
                     <span>{t("Adressen von Anfragenden löschen", "Delete requester addresses")}</span>
                     {retention && <small className="dropdown-hint">{t(`${retention} Tage`, `${retention} days`)}</small>}
                     <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-                  </Dropdown.SubTrigger>
+                  </MenuSubTrigger>
                   <Dropdown.Portal>
                     <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                       <Dropdown.RadioGroup
@@ -214,7 +214,7 @@ export function DatabaseTools({
                       </Dropdown.RadioGroup>
                     </MenuSubContent>
                   </Dropdown.Portal>
-                </Dropdown.Sub>
+                </MenuSub>
               )}
             </Menu.First>
           </Menu.Content>

@@ -14,7 +14,7 @@
 // gives text hints for titles and sentences, written for this device's
 // system (⌘ ⌥ ⇧ ⌃ on Apple devices, Ctrl/Alt/Shift elsewhere).
 import { useSyncExternalStore } from "react";
-import { activeKeymap, formatCombo, isMacPlatform, isSequence, shortcutHint, singleComboOff, type ShortcutAction } from "./keymap";
+import { activeKeymap, formatCombo, isMacPlatform, isSequence, shortcutHint, singleComboOff, subscribeKeymap, type ShortcutAction } from "./keymap";
 
 export type HintEnvironment = {
   // (hover: none) and (pointer: coarse): the main input is a finger.
@@ -133,9 +133,12 @@ export function keyboardHints(): KeyboardHints {
 // formats a combination ("Mod+Alt+E" → "⌥ ⌘ E" / "Ctrl + Alt + E", "" when
 // hidden); `suffix` the same in brackets for titles (" (⌘ Z)"); `action`
 // the current combination of a global action; `aria` writes a combination as
-// aria-keyshortcuts wants it, `ariaAction` that of a global action.
+// aria-keyshortcuts wants it, `ariaAction` that of a global action. None
+// names a single key that the person switched off (lib/keymap.ts).
 export function useKeyboardHints() {
   const hints = useSyncExternalStore(subscribe, () => state, () => SERVER);
+  // Own combinations and the switch for single keys: drawn again with them.
+  useSyncExternalStore(subscribeKeymap, activeKeymap, activeKeymap);
   const keys = (combo: string) => (hints.visible && combo && !singleComboOff(combo) ? formatCombo(combo, hints.mac) : "");
   const suffix = (combo: string) => {
     const text = keys(combo);
@@ -143,7 +146,7 @@ export function useKeyboardHints() {
   };
   // The person's own combination of a global action (lib/keymap.ts).
   const action = (name: ShortcutAction) => (hints.visible ? shortcutHint(name, hints.mac) : "");
-  const aria = (combo: string) => combo.replace(/Mod/g, hints.mac ? "Meta" : "Control").replace(/Ctrl/g, "Control");
+  const aria = (combo: string) => (singleComboOff(combo) ? undefined : combo.replace(/Mod/g, hints.mac ? "Meta" : "Control").replace(/Ctrl/g, "Control"));
   // None for a sequence: a space separates alternatives there.
   const ariaAction = (name: ShortcutAction) => {
     const combo = activeKeymap()[name].find((c) => !singleComboOff(c));

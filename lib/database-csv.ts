@@ -8,7 +8,7 @@
 import { personCell } from "./person-values";
 import Papa from "papaparse";
 import { CSV_FORMULA, cellText, csvImportText, csvListSplitter } from "./cell-text";
-import { rollupNames } from "./cell-label";
+import { namedTitle, rollupNames } from "./cell-label";
 import { validDateValue } from "./date-values";
 import { sqlTimestampToIso } from "./date-values";
 import { isTimestampType, stripUnit } from "./field-format";
@@ -43,7 +43,7 @@ export function viewCsvFields(view: Pick<View, "type">, fields: Field[], visible
 }
 
 const recordTitle = (ctx: CsvContext, database: string, row: Pick<Row, "cells">) =>
-  cellText(row.cells[ctx.relatedSchemas?.[database]?.[0]?.id || "title"]).trim();
+  namedTitle(row.cells, ctx.relatedSchemas?.[database] as Field[] | undefined, { members: ctx.members, related: ctx.related, schemas: ctx.relatedSchemas as Record<string, Field[]> | undefined }).trim();
 
 // What the names in one column stand for, shared by the export and the import:
 // a name stands for exactly one id; a name used twice stands for none, so an

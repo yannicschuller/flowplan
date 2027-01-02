@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Chat: Bei mehr als 50 ungelesenen Nachrichten steht die Linie „Neu“ über der ersten ungelesenen, und der Chat öffnet dort.",
-  "en": "Chat: with more than 50 unread messages, the “New” line stands above the first unread one, and the chat opens there.",
-  "fr": "Chat : avec plus de 50 messages non lus, la ligne « Nouveau » se trouve au-dessus du premier message non lu, et le chat s’ouvre à cet endroit.",
-  "zh": "聊天：未读消息超过 50 条时，“新消息”分隔线会显示在第一条未读消息上方，聊天也会从那里打开。",
-  "issues": []
-}

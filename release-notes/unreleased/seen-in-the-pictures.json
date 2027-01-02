@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Handy: Gruppen in Tabellen zeigen ihren ganzen Namen, der Hinweis zum privaten Modus verdeckt „Rückgängig“ nicht mehr, und die Uhrzeit läuft im Chat nicht mehr in den Text. Kontrastdesigns rahmen die geöffnete Seite, und Zeitleisten-Pfeile laufen nicht mehr durch Titel.",
+  "en": "Phones: groups in tables show their whole name, the banner of private mode no longer covers “Undo”, and in chats the time no longer runs into the text. Contrast themes frame the page that is open, and arrows in timelines no longer run through titles.",
+  "fr": "Téléphone : les groupes des tableaux affichent leur nom entier, le bandeau du mode privé ne couvre plus « Annuler » et l’heure ne déborde plus sur le texte du chat. Les thèmes contrastés encadrent la page ouverte et les flèches des chronologies ne traversent plus les titres.",
+  "zh": "手机：表格中的分组显示完整名称，私密模式的横幅不再遮挡“撤销”，聊天中的时间不再与文字重叠。高对比度主题会为当前打开的页面加上边框，时间线中的箭头不再穿过标题。",
+  "issues": [
+    2081
+  ]
+}

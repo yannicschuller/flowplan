@@ -9,6 +9,7 @@ import { parseRecognizedMap } from "../ink/recognized";
 import { all, one } from "../db";
 import { publicHiddenFieldIds } from "../field-access";
 import { ct } from "../content-locale";
+import { recordTitle as namedTitle } from "../record-title";
 import { ticketId } from "../ticket-ids";
 import type { Field, Page } from "../types";
 import { whiteboardSnapshotItems } from "../whiteboard";
@@ -89,8 +90,11 @@ export async function recordLines(fields: Field[], cells: Record<string, unknown
     .filter(Boolean);
 }
 
-export const recordTitle = (fields: Field[], cells: Record<string, unknown>) => {
-  const v = fields[0] ? cells[fields[0].id] : "";
+// People by name; a linked record stays unnamed (the AI may not read all
+// that the person may), never an id.
+export const recordTitle = async (fields: Field[], cells: Record<string, unknown>) => {
+  const named = fields[0]?.type === "person" || fields[0]?.type === "relation";
+  const v = named ? await namedTitle(fields, cells) : fields[0] ? cells[fields[0].id] : "";
   return (typeof v === "string" ? v : Array.isArray(v) ? v.join(", ") : v == null ? "" : String(v)).slice(0, 300) || ct("Ohne Titel", "Untitled");
 };
 
@@ -199,7 +203,7 @@ export async function sourceText(pageId: string, rowId?: string | null, names = 
   return {
     pageId,
     rowId,
-    title: recordTitle(fields, cells),
+    title: await recordTitle(fields, cells),
     pageTitle: page.title,
     kind: "row",
     chunks: [...(lines.length ? chunkParagraphs(lines.map((text) => ({ text }))) : []), ...body],
