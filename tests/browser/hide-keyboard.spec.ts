@@ -189,6 +189,10 @@ for (const at of ["nothing has the focus", "a button has the focus", "a picture 
       // Where the focus is now differs (in the text or nowhere): the button
       // closes the keyboard either way.
       await expect(editor.locator(".ProseMirror-selectednode")).toHaveCount(1);
+      // The tap brought the picture's tools up under the finger: it chooses
+      // the picture and none of them.
+      await expect(page.getByRole("toolbar", { name: "Bild", exact: true })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Bild markieren" })).toHaveCount(0);
     }
     await page.evaluate((at) => {
       if (at === "nothing has the focus") (document.activeElement as HTMLElement).blur();
@@ -215,19 +219,8 @@ for (const at of ["nothing has the focus", "a button has the focus", "a picture 
       await page.waitForTimeout(700);
       expect(await same!.evaluate((el) => el.isConnected)).toBe(true);
     }
-    // The toolbar may still be leaving, with the round button to follow: a tap
-    // in between would land on the picture's own menu. So first at rest.
-    const button = page.locator('button[title="Tastatur ausblenden"]:visible');
-    let before = "";
-    await expect
-      .poll(async () => {
-        const now = JSON.stringify(await button.boundingBox({ timeout: 300 }).catch(() => null));
-        const rests = now !== "null" && now === before;
-        before = now;
-        return rests;
-      }, { intervals: [500] })
-      .toBe(true);
-    await button.tap();
+    // The toolbar's button or the round one.
+    await page.locator('button[title="Tastatur ausblenden"]:visible').tap();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __handed: string[] }).__handed)).toEqual(["none"]);
     await expect(page.locator("[data-close-keyboard]")).toHaveCount(0);
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);

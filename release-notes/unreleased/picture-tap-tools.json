@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Auf dem Handy wählt ein Tipp auf den oberen Rand eines Bildes das Bild aus, statt gleich eines seiner Werkzeuge zu öffnen.",
+  "en": "On phones, tapping the top of a picture selects it instead of opening one of its tools right away.",
+  "fr": "Sur téléphone, toucher le haut d’une image la sélectionne au lieu d’ouvrir aussitôt l’un de ses outils.",
+  "zh": "在手机上点按图片顶部会选中图片，不再立即打开图片工具。"
+}
