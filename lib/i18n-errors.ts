@@ -2813,6 +2813,8 @@ const patterns: [RegExp, string][] = [
   [/^Das Feld „(.+)“ ist zu groß\.$/, "The field “$1” is too large."],
   [/^Das Feld „(.+)“ ist ungültig\.$/, "The field “$1” is invalid."],
   // Database properties through MCP (#912, lib/mcp-properties.ts).
+  [/^Die Option „(.+)“ gibt es in „(.+)“ nicht\.$/s, "“$2” has no option “$1”."],
+  [/^Den Abschnitt „(.+)“ gibt es in „(.+)“ nicht\. Vorhanden: (.*)\.$/s, "“$2” has no section “$1”. Its sections: $3."],
   [/^Die Eigenschaft „(.+)“ gibt es in dieser Datenbank nicht\. Vorhanden: (.*)\.$/s, "The property “$1” does not exist in this database. Its properties: $2."],
   [/^Die Eigenschaft „(.+)“ gibt es in der verknüpften Datenbank nicht\.$/, "The property “$1” does not exist in the linked database."],
   [/^Die Einstellung „(.+)“ passt nicht zum Typ „(.+)“\.$/, "The setting “$1” does not fit the type “$2”."],

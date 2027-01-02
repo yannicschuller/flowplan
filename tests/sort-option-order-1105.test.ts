@@ -9,7 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, Row, View } from "../lib/types";
 import { queryRows, rowComparator } from "../lib/database";
-import { compareOptionValues, dropIndex, moveOption, optionKey, optionPositions } from "../lib/option-order";
+import { compareOptionValues, optionKey, optionPositions } from "../lib/option-order";
+import { dropOption, placeOption, stepOption } from "../lib/option-sections";
 import { keepNameOrder, sortByOf } from "../lib/sort-by";
 import { sortByColumn } from "../lib/column-fit";
 import { view as viewSchema } from "../lib/database-schema";
@@ -143,16 +144,16 @@ test("the comparator gives the same order with and without a population (rank ca
 });
 
 test("moving an option: drag targets and keyboard steps", () => {
-  const o = ["A", "B", "C", "D"];
-  assert.deepEqual(moveOption(o, 0, 2), ["B", "C", "A", "D"]);
-  assert.deepEqual(moveOption(o, 3, 0), ["D", "A", "B", "C"]);
-  assert.equal(moveOption(o, 0, -1), null);
-  assert.equal(moveOption(o, 3, 4), null);
-  assert.equal(moveOption(o, 5, 0), null);
+  const o = { options: ["A", "B", "C", "D"], sections: [] };
+  assert.deepEqual(stepOption(o, "A", 1)?.options, ["B", "A", "C", "D"]);
+  assert.deepEqual(stepOption(o, "D", -1)?.options, ["A", "B", "D", "C"]);
+  assert.equal(stepOption(o, "A", -1), null);
+  assert.equal(stepOption(o, "D", 1), null);
+  assert.equal(stepOption(o, "X", -1), null);
   // A drop after C of A: A lands where C was.
-  assert.deepEqual(moveOption(o, 0, dropIndex(0, 2, "after")), ["B", "C", "A", "D"]);
-  assert.deepEqual(moveOption(o, 3, dropIndex(3, 1, "before")), ["A", "D", "B", "C"]);
-  assert.equal(moveOption(o, 1, dropIndex(1, 2, "before")), null);
+  assert.deepEqual(dropOption(o, "A", "C", "after")?.options, ["B", "C", "A", "D"]);
+  assert.deepEqual(dropOption(o, "D", "B", "before")?.options, ["A", "D", "B", "C"]);
+  assert.equal(dropOption(o, "B", "C", "before"), null);
 });
 
 test("sorts from before keep the names' order; the column menu and the schema keep `by`", () => {
@@ -251,7 +252,7 @@ test("the options' new order is saved with the property and the view follows it"
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), db);
   for (const value of ["Review", "Backlog", "Erledigt"]) await act({ action: "row.create", pageId: db, cells: { status: value } });
   const d = await database(db);
-  const reordered = d.fields.map((f) => (f.id === "status" ? { ...f, options: moveOption(f.options!, 3, 0)! } : f));
+  const reordered = d.fields.map((f) => (f.id === "status" ? { ...f, options: placeOption({ options: f.options!, sections: [] }, "Erledigt", null, 0)!.options } : f));
   // A viewer may not change the order.
   await assert.rejects(act({ action: "database.update", pageId: db, version: d.version, fields: reordered, views: d.views }, viewer));
   await act({ action: "database.update", pageId: db, version: d.version, fields: reordered, views: d.views });

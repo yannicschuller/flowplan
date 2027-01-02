@@ -87,6 +87,7 @@ import { tagLabel } from "@/lib/tag-paths";
 import { isTagField } from "@/lib/page-properties";
 import { convertsToOptions, optionsFromValues, plainValue } from "@/lib/select-conversion";
 import { cleanOptions, hasOwnSettings, mergesOf, optionRenames, type OptionRename } from "@/lib/option-renames";
+import { carrySections, cleanSections, orderBySections } from "@/lib/option-sections";
 import { OPTION_COLORS, carryColors, choiceChipClass, colorOptions, columnTint, hasOwnOptions, legacyOptionColor, optionColor, type OptionColor } from "@/lib/option-colors";
 import { foldOption } from "@/lib/option-search";
 import { SprintContext } from "./sprint-context";
@@ -9065,6 +9066,11 @@ function DatabaseViewBody({
               // Colours of the options left (#242); `{}` clears them.
               if (draft.optionColors)
                 draft.optionColors = Object.fromEntries(Object.entries(draft.optionColors).filter(([o]) => draft.options!.includes(o)));
+              // In the order shown, section by section (#2144).
+              if (draft.optionSections) {
+                draft.optionSections = cleanSections(draft.optionSections, draft.options);
+                draft.options = orderBySections(draft.options, draft.optionSections);
+              }
             }
             if (renames.length && carry === undefined) {
               setOptionConfirm(renames);
@@ -9381,7 +9387,8 @@ function DatabaseViewBody({
                   setFieldDraft((f) => {
                     const options = e.target.value.split(",").map((s) => s.trim());
                     // A renamed option keeps its colour while typing (#242).
-                    return { ...f, options, optionColors: carryColors(f.optionColors, optionRenames(f.options || [], options)) };
+                    const renamed = optionRenames(f.options || [], options);
+                    return { ...f, options, optionColors: carryColors(f.optionColors, renamed), optionSections: carrySections(f.optionSections, renamed, f.options) };
                   });
                 }}
               />
@@ -9410,14 +9417,16 @@ function DatabaseViewBody({
                 colors={preview}
                 onChange={(option, color) => setFieldDraft((f) => ({ ...f, optionColors: { ...preview, ...f.optionColors, [option]: color } }))}
                 onReplace={(colors) => setFieldDraft((f) => ({ ...f, optionColors: colors }))}
-                // The options' order (#1105): saved with the property, the
-                // text field shows it at once.
-                onReorder={
+                sections={cleanSections(fieldDraft.optionSections, options)}
+                // The options' order (#1105) and sections (#2144): saved with
+                // the property, the text field shows the order at once.
+                onArrange={
                   editable && allowFieldChanges && !schemaBusy
                     ? (next) => {
                         setOptionsText(null);
                         setOptionConfirm(null);
-                        setFieldDraft((f) => ({ ...f, options: next }));
+                        // An empty list removes the stored sections.
+                        setFieldDraft((f) => ({ ...f, options: next.options, optionSections: next.sections.length || f.optionSections ? next.sections : undefined }));
                       }
                     : undefined
                 }

@@ -27,6 +27,8 @@ import { chartConfigError, chartSchema, defaultChart } from "./database-chart";
 import { dateTypes, filterOperators, operatorsFor, usesMovingDate } from "./database-filters";
 import { relativeDateNames } from "./relative-dates";
 import { isMovingDate, MOVING_DATES } from "./moving-dates";
+import { hasOwnOptions } from "./option-colors";
+import { foldSectionName, isSectionValue, sectionValue } from "./option-sections";
 import { canGroupField } from "./database-groups";
 import { readableDatabase } from "./field-access";
 import { databaseSettings } from "./database-settings";
@@ -90,7 +92,7 @@ const condition = z.object({
   property: property.describe("Property name or ID"),
   op: z.enum(filterOperators).describe("Operator; which fit a property depends on its type (the error lists them)"),
   value: z.union([z.string().max(500), z.number(), z.boolean()]).optional().describe("The value: text, number, YYYY-MM-DD, an option, a person (e-mail or name), a record ID (a relation, or a rollup that lists records); for in_relative/not_in_relative a range such as today, this_week, past_days; date comparisons (eq, neq, before, after, on_or_before, on_or_after, between) also take a moving date, worked out anew every day: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end"),
-  values: z.array(z.string().max(500)).max(100).optional().describe("any_of, none_of, all_of: the values. On a multiselect with the tags as options a tag matches the tags below it too (\"Health\" matches \"Health/Skin/Eczema\"); eq/neq stay exact"),
+  values: z.array(z.string().max(500)).max(100).optional().describe("any_of, none_of, all_of: the values. On a multiselect with the tags as options a tag matches the tags below it too (\"Health\" matches \"Health/Skin/Eczema\"); eq/neq stay exact. On a select or multiselect with `optionSections`, \"@section:<name or id>\" (here or as `value` of eq/neq) stands for every option of that section, also those added later"),
   to: z.string().max(500).optional().describe("between: the upper bound (a moving date too)"),
   days: z.number().int().min(1).max(36600).optional().describe("past_days/next_days: the number of days"),
   timeZone: z.string().max(100).optional().describe("Relative dates: IANA time zone (default UTC)"),
@@ -308,6 +310,15 @@ function filterFrom(input: ConditionIn, ctx: Context): Filter {
     const wanted = fold(value);
     return ctx.members.find((m) => m.id === value || fold(m.email) === wanted || fold(m.name) === wanted)?.id ?? value;
   };
+  // A section of the options by name or id (#2144), stored by its id.
+  const choice = (value: string) => {
+    if (!isSectionValue(value) || !hasOwnOptions(field)) return value;
+    const key = value.slice(sectionValue("").length);
+    const section = field.optionSections?.find((s) => s.id === key) ?? field.optionSections?.find((s) => foldSectionName(s.name) === foldSectionName(key));
+    if (!section)
+      throw new HttpError(404, `Den Abschnitt „${key}“ gibt es in „${field.name}“ nicht. Vorhanden: ${(field.optionSections || []).map((s) => s.name).join(", ") || "–"}.`);
+    return sectionValue(section.id);
+  };
   const relative = input.op === "in_relative" || input.op === "not_in_relative";
   const value = input.value === undefined ? "" : String(input.value);
   if (relative && !Object.hasOwn(relativeDateNames, value))
@@ -319,8 +330,8 @@ function filterFrom(input: ConditionIn, ctx: Context): Filter {
   return {
     field: field.id,
     op: input.op,
-    value: person(value),
-    ...(input.values ? { values: input.values.map(person) } : {}),
+    value: choice(person(value)),
+    ...(input.values ? { values: input.values.map((v) => choice(person(v))) } : {}),
     ...(input.to !== undefined ? { to: input.to } : {}),
     ...(input.days !== undefined ? { days: input.days } : {}),
     ...(zoned ? { timeZone: input.timeZone || "UTC" } : input.timeZone ? { timeZone: input.timeZone } : {}),

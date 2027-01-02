@@ -217,6 +217,9 @@ export type Field = {
   // Colour per option (#242, lib/option-colors.ts); options without one
   // keep the look they had before.
   optionColors?: Record<string, import("./option-colors").OptionColor>;
+  // Named sections of the options (#2144, lib/option-sections.ts); `options`
+  // stays the list of all of them, in the order shown. Unset: none.
+  optionSections?: import("./option-sections").OptionSection[];
   formula?: string;
   relationPage?: string;
   // "relation": "Filter beim Auswählen" (#1709, lib/relation-default-filter.ts)

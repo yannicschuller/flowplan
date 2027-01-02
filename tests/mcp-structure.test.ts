@@ -168,6 +168,12 @@ test("#921: set_view creates a board grouped by a select property and a calendar
   const moving = await ok(benWrite, "set_view", { databaseId: db, view: board.view.id, filters: [{ property: date.name, op: "before", value: "@today" }] });
   assert.deepEqual(moving.view.filters, [{ property: date.name, op: "before", value: "@today", timeZone: "UTC" }]);
   await assert.rejects(ok(benWrite, "set_view", { databaseId: db, view: board.view.id, filters: [{ property: date.name, op: "eq", value: "@someday" }] }));
+  // A section of the options (#2144) by its name, stored by its id.
+  const open = await ok(benWrite, "update_property", { databaseId: db, property: select.name, optionSections: [{ name: "Offenes", options: [select.options![0]] }] });
+  const sectionId = (open as unknown as { property: Field }).property.optionSections![0].id;
+  const bySection = await ok(benWrite, "set_view", { databaseId: db, view: board.view.id, filters: [{ property: select.name, op: "any_of", values: ["@section:offenes"] }] });
+  assert.deepEqual(bySection.view.filters, [{ property: select.name, op: "any_of", values: [`@section:${sectionId}`] }]);
+  await refused(benWrite, "set_view", { databaseId: db, view: board.view.id, filters: [{ property: select.name, op: "eq", value: "@section:Nie" }] }, /Offenes/);
   const grouped = await ok(benWrite, "set_view", {
     databaseId: db,
     view: board.view.id,

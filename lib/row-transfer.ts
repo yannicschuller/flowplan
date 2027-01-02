@@ -34,6 +34,7 @@ import { readNumber } from "./table-database";
 import type { Field, Identity, Page, Row } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
 import { colorOptions, hasOwnOptions, optionColor } from "./option-colors";
+import { foldSectionName } from "./option-sections";
 import { localUpload, publishUpload } from "./storage";
 import { quotaCheckpoint } from "./instance-ops";
 
@@ -185,7 +186,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
     if (NOT_COPIED.has(f.type) || f.parent || hidden.has(f.id)) return;
     let to = match(f, targetFields, i === 0);
     if (!to && b.addMissing && !["relation", "time"].includes(f.type) && targetFields.length < 80) {
-      to = { id: `t${id().slice(0, 7)}`, name: f.name, type: f.type, ...(f.options ? { options: [...f.options] } : {}), ...(isTagField(f) ? { tagOptions: true } : {}), ...(f.optionColors ? { optionColors: { ...f.optionColors } } : {}), ...(f.format ? { format: f.format } : {}), ...(f.decimals !== undefined ? { decimals: f.decimals } : {}), ...(f.unit ? { unit: f.unit } : {}) };
+      to = { id: `t${id().slice(0, 7)}`, name: f.name, type: f.type, ...(f.options ? { options: [...f.options] } : {}), ...(isTagField(f) ? { tagOptions: true } : {}), ...(f.optionColors ? { optionColors: { ...f.optionColors } } : {}), ...(f.optionSections ? { optionSections: structuredClone(f.optionSections) } : {}), ...(f.format ? { format: f.format } : {}), ...(f.decimals !== undefined ? { decimals: f.decimals } : {}), ...(f.unit ? { unit: f.unit } : {}) };
       targetFields.push(to);
       // A copy looks like its source: its options count as known (#242).
       targetBefore.push(structuredClone(to));
@@ -206,6 +207,10 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
     // colorOptions gives it the next one.
     const color = optionColor(from, o);
     if (color && hasOwnOptions(f)) f.optionColors = { ...f.optionColors, [o]: color };
+    // …and goes into the section of the same name there (#2144).
+    const section = from.optionSections?.find((s) => s.options.includes(o));
+    const there = section && f.optionSections?.find((s) => foldSectionName(s.name) === foldSectionName(section.name));
+    if (there) f.optionSections = f.optionSections!.map((s) => (s === there ? { ...s, options: [...s.options, o] } : s));
     optionsAdded = true;
   };
   const rows = await mapAsync(b.rowIds, async (rid) => {

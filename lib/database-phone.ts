@@ -21,6 +21,7 @@ import { movingDateText } from "./moving-dates";
 import { isEmptyValue } from "./empty-value";
 import { isTagField } from "./page-properties";
 import { doneRule, type DatabaseSettings } from "./database-settings-schema";
+import { isSectionValue, sectionOf } from "./option-sections";
 import type { Field, FilterGroup, FilterNode, Row, View } from "./types";
 
 /** At most this many properties on a card (and in "Auf dem Handy zeigen"). */
@@ -281,10 +282,15 @@ function valueless(op: string, t: (de: string, en: string) => string): string | 
 }
 const NEGATED = new Set(["neq", "not_contains", "none_of"]);
 
+type ChipField = Pick<Field, "id" | "name" | "type"> & Partial<Pick<Field, "tagOptions" | "optionSections">>;
+// A whole section of the options as a value (#2144).
+const sectionText = (value: string, field: ChipField | undefined, t: (de: string, en: string) => string) =>
+  isSectionValue(value) ? (sectionOf(field, value)?.name ?? t("gelöschter Abschnitt", "deleted section")) : undefined;
+
 /** A filter chip's words: "Status: Offen", "Fällig: leer", "Person ≠ Ana". */
 export function filterChipText(
   chip: FilterChip,
-  fields: Pick<Field, "id" | "name" | "type">[],
+  fields: ChipField[],
   t: (de: string, en: string) => string,
   people: Pick<{ id: string; name: string }, "id" | "name">[] = [],
   // Names of other values that are stored as ids (a relation's records).
@@ -295,7 +301,7 @@ export function filterChipText(
   const c = chip.condition;
   const words = valueless(c.op, t);
   if (words) return `${name}: ${words}`;
-  const person = (v: string) => (usesMovingDate(c, field) && movingDateText(v, t)) || nameOf?.(v) || (field && ["person", "created_by", "updated_by"].includes(field.type) ? people.find((p) => p.id === v)?.name || v : v);
+  const person = (v: string) => (usesMovingDate(c, field) && movingDateText(v, t)) || sectionText(v, field, t) || nameOf?.(v) || (field && ["person", "created_by", "updated_by"].includes(field.type) ? people.find((p) => p.id === v)?.name || v : v);
   const values = (c.values?.length ? c.values : [c.value]).filter((v) => v !== undefined && v !== "").map(person);
   const shown = c.op === "between" && c.to ? `${person(c.value)} – ${person(c.to)}` : values.join(", ");
   const sign = NEGATED.has(c.op) ? " ≠ " : c.op === "gt" || c.op === "after" ? " > " : c.op === "lt" || c.op === "before" ? " < " : c.op === "gte" || c.op === "on_or_after" ? " ≥ " : c.op === "lte" || c.op === "on_or_before" ? " ≤ " : ": ";
@@ -366,7 +372,7 @@ function verb(op: string, t: (de: string, en: string) => string): string | null 
  */
 export function filterSentence(
   chip: FilterChip,
-  fields: Pick<Field, "id" | "name" | "type">[],
+  fields: ChipField[],
   t: (de: string, en: string) => string,
   people: Pick<{ id: string; name: string }, "id" | "name">[] = [],
   nameOf?: (value: string) => string | undefined,
@@ -377,7 +383,7 @@ export function filterSentence(
   const field = fields.find((f) => f.id === chip.field);
   const name = field?.name || t("gelöschte Eigenschaft", "deleted property");
   if (valueless(c.op, t)) return `${name} ${words}`;
-  const person = (v: string) => (usesMovingDate(c, field) && movingDateText(v, t)) || nameOf?.(v) || (field && ["person", "created_by", "updated_by"].includes(field.type) ? people.find((p) => p.id === v)?.name || v : v);
+  const person = (v: string) => (usesMovingDate(c, field) && movingDateText(v, t)) || sectionText(v, field, t) || nameOf?.(v) || (field && ["person", "created_by", "updated_by"].includes(field.type) ? people.find((p) => p.id === v)?.name || v : v);
   const values = (c.values?.length ? c.values : [c.value]).filter((v) => v !== undefined && v !== "").map(person);
   const shown = c.op === "between" && c.to ? t(`${person(c.value)} und ${person(c.to)}`, `${person(c.value)} and ${person(c.to)}`) : values.join(", ");
   return (shown ? `${name} ${words} ${shown}` : `${name} ${words} …`).slice(0, 120);

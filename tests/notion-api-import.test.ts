@@ -133,7 +133,10 @@ const tasksSchema = {
   icon: { type: "emoji", emoji: "✅" },
   properties: {
     Name: { id: "title", name: "Name", type: "title", title: {} },
-    Status: { id: "st", name: "Status", type: "status", status: { options: [{ name: "Offen", color: "red" }, { name: "Fertig", color: "green" }] } },
+    Status: { id: "st", name: "Status", type: "status", status: {
+      options: [{ id: "o2", name: "Fertig", color: "green" }, { id: "o1", name: "Offen", color: "red" }],
+      groups: [{ id: "g1", name: "To-do", color: "gray", option_ids: ["o1"] }, { id: "g2", name: "In progress", color: "blue", option_ids: [] }, { id: "g3", name: "Complete", color: "green", option_ids: ["o2"] }],
+    } },
     Tags: { id: "tg", name: "Tags", type: "multi_select", multi_select: { options: [{ name: "A", color: "blue" }, { name: "B", color: "brown" }] } },
     Fällig: { id: "du", name: "Fällig", type: "date", date: {} },
     Punkte: { id: "pt", name: "Punkte", type: "number", number: {} },
@@ -387,13 +390,17 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.doesNotMatch(html, /X-Amz-Signature|gross\.bin|127\.0\.0\.1/);
 
   // The database: property types, options with Notion's colours, cells.
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", tasks.id))!.fields) as { id: string; name: string; type: string; options?: string[]; optionColors?: Record<string, string>; relationPage?: string; relationField?: string; rollupField?: string; aggregate?: string; formula?: string }[];
+  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", tasks.id))!.fields) as { id: string; name: string; type: string; options?: string[]; optionColors?: Record<string, string>; optionSections?: { id: string; name: string; options: string[] }[]; relationPage?: string; relationField?: string; rollupField?: string; aggregate?: string; formula?: string }[];
   const field = (name: string) => fields.find((f) => f.name === name)!;
   assert.deepEqual(fields.map((f) => [f.name, f.type]), [
     ["Name", "text"], ["Status", "select"], ["Tags", "multiselect"], ["Fällig", "date"], ["Punkte", "number"], ["Erledigt", "checkbox"], ["Link", "url"],
     ["Personen", "relation"], ["Anzahl", "rollup"], ["Altersschnitt", "rollup"], ["Doppelt", "formula"], ["Länge", "text"], ["Zuständig", "person"], ["Erstellt", "created_at"],
   ]);
   assert.deepEqual(field("Status").optionColors, { Offen: "red", Fertig: "green" });
+  // The status' groups are the options' sections (#2144).
+  assert.deepEqual(field("Status").options, ["Offen", "Fertig"]);
+  assert.deepEqual(field("Status").optionSections?.map((s) => [s.name, s.options]), [["To-do", ["Offen"]], ["In progress", []], ["Complete", ["Fertig"]]]);
+  assert.equal(field("Tags").optionSections, undefined);
   assert.deepEqual(field("Tags").optionColors, { A: "blue", B: "orange" });
   assert.equal(field("Personen").relationPage, people.id);
   assert.equal(field("Anzahl").relationField, field("Personen").id);

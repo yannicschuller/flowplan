@@ -5,7 +5,9 @@ import { SLA_STATES, SLA_STATE_TEXT } from "@/lib/sla-schema";
 import { useThisRecord } from "./this-record-context";
 import { offersThisRecord, resolveThisRecord, THIS_RECORD, usesToken } from "@/lib/this-record";
 import { ME_FILTER } from "@/lib/me-filter";
-import { choiceChipClass, optionColor } from "@/lib/option-colors";
+import { choiceChipClass, hasOwnOptions, optionColor } from "@/lib/option-colors";
+import { isSectionValue, sectionOf, sectionValue } from "@/lib/option-sections";
+import { OptionChecks, OptionItems } from "./option-groups";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { DateField } from "./date-picker";
@@ -187,6 +189,31 @@ export function FilterConditionFields({
             : field?.type === "sla"
               ? SLA_STATES.map((value) => ({ value, name: t(...SLA_STATE_TEXT[value]) }))
               : null;
+  // Options in sections (#2144): a ticked section stands for its options,
+  // also those it gets later. With "contains all" any of them will do, so
+  // its options stay a choice of their own.
+  const sectioned = !!field && hasOwnOptions(field) && !!field.optionSections?.length;
+  const check = (value: string, name: string) => {
+    const values = node.values || [];
+    const covering = node.op !== "all_of" && !isSectionValue(value) ? field?.optionSections?.find((s) => s.options.includes(value) && values.includes(sectionValue(s.id))) : undefined;
+    const own = node.op !== "all_of" ? sectionOf(field, value)?.options : undefined;
+    return (
+      <label className="checkbox-label" key={value}>
+        <input
+          type="checkbox"
+          aria-label={isSectionValue(value) ? t(`${name} (ganzer Abschnitt)`, `${name} (whole section)`) : undefined}
+          checked={!!covering || values.includes(value)}
+          disabled={!!covering}
+          onChange={(e) =>
+            patch({
+              values: e.target.checked ? [...values.filter((v) => !own?.includes(v)), value] : values.filter((v) => v !== value),
+            })
+          }
+        />
+        {field && optionColor(field, value) ? <span className={choiceChipClass(field, value)}>{name}</span> : name}
+      </label>
+    );
+  };
   // Captions only in the full editor; the popover shows bare controls.
   const caption = (text: string, children: ReactNode) =>
     compact ? (
@@ -287,22 +314,17 @@ export function FilterConditionFields({
             role="group"
             aria-label={t("Filterwerte", "Filter values")}
           >
-            {choices.map((c) => (
-              <label className="checkbox-label" key={c.value}>
-                <input
-                  type="checkbox"
-                  checked={!!node.values?.includes(c.value)}
-                  onChange={(e) =>
-                    patch({
-                      values: e.target.checked
-                        ? [...(node.values || []), c.value]
-                        : (node.values || []).filter((v) => v !== c.value),
-                    })
-                  }
-                />
-                {field && optionColor(field, c.value) ? <span className={choiceChipClass(field, c.value)}>{c.name}</span> : c.name}
-              </label>
-            ))}
+            {sectioned ? (
+              <OptionChecks
+                field={field}
+                item={(o) => check(o, o)}
+                // The heading takes the whole section (#2144).
+                head={(s) => check(sectionValue(s.id), s.name)}
+                keep={(s) => !!node.values?.includes(sectionValue(s.id))}
+              />
+            ) : (
+              choices.map((c) => check(c.value, c.name))
+            )}
             {!choices.length && <span className="muted">{t("Keine Werte", "No values")}</span>}
           </span>
         ) : choices ? (
@@ -313,14 +335,18 @@ export function FilterConditionFields({
             onChange={(e) => patch({ value: e.target.value })}
           >
             <option value="">{t("Auswählen …", "Select …")}</option>
-            {node.value && !choices.some((c) => c.value === node.value) && (
+            {node.value && !choices.some((c) => c.value === node.value) && !sectionOf(field, node.value) && (
               <option value={node.value}>{t("Nicht verfügbar", "Not available")}</option>
             )}
-            {choices.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.name}
-              </option>
-            ))}
+            {sectioned ? (
+              <OptionItems field={field} whole value={node.value} />
+            ) : (
+              choices.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.name}
+                </option>
+              ))
+            )}
           </Select>
         ) : dateField ||
           moving ||

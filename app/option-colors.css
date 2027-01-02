@@ -249,6 +249,14 @@
   /* On a touch screen no taller than the room to the visible edge, the
      on-screen keyboard's included (components/option-picker.tsx, #625). */
   max-height: min(320px, 50vh, var(--option-list-max, 100vh));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* The listbox itself scrolls: it is what the search controls. */
+.option-picker-list > [role="listbox"] {
+  min-height: 0;
+  overflow: auto;
 }
 /* In a sheet on a touch screen: below the search in the sheet itself, as
    wide as the search (#625). */
@@ -257,8 +265,10 @@
   min-width: 0;
   max-width: none;
   max-height: min(320px, 50dvh, var(--option-list-max, 100dvh));
-  overscroll-behavior: contain;
   box-shadow: none;
+}
+.option-picker-list.inline > [role="listbox"] {
+  overscroll-behavior: contain;
 }
 .option-picker-list .fp-select-option {
   min-height: 34px;
@@ -422,5 +432,127 @@
 @media (prefers-reduced-motion: no-preference) {
   .option-colors-list > li:not(.dragging) {
     transition: transform 120ms ease;
+  }
+}
+
+/* Sections of the options (#2144, lib/option-sections.ts). In the
+   property's settings (components/option-color-list.tsx): a heading with its
+   menu above the section's options. */
+.option-sections {
+  display: grid;
+  gap: var(--space-3);
+  max-height: 360px;
+  overflow: auto;
+}
+.option-sections .option-colors-list {
+  max-height: none;
+  overflow: visible;
+}
+.option-section {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.option-section-button,
+.option-section-none {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: var(--control-sm);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--secondary);
+}
+.option-section-none {
+  font-weight: 500;
+}
+.option-section-button {
+  border: 0;
+  padding: 0 var(--space-1);
+  margin-left: calc(-1 * var(--space-1));
+  background: none;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.option-section-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.option-section-button > svg {
+  flex: none;
+}
+.option-section-button:disabled {
+  cursor: default;
+}
+.option-section-button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .option-section-button:hover:not(:disabled) {
+    background: var(--hover);
+  }
+}
+.option-section-empty {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.option-section-empty.drop-into {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+.option-section-name {
+  display: grid;
+  gap: var(--space-1);
+  width: min(260px, 100%);
+}
+.option-section-add {
+  justify-self: start;
+}
+/* Where options are chosen: the section's name above its options. */
+.option-picker-list .fp-select-group {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.option-check-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: inherit;
+  width: 100%;
+}
+.option-check-head {
+  width: 100%;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--secondary);
+}
+.option-check-head > .checkbox-label {
+  font-weight: 600;
+}
+/* One per line on phones (app/database-phone.css), the options set in under
+   their section. */
+.phone-condition .filter-values .option-check-group {
+  flex-flow: column nowrap;
+  align-items: stretch;
+  flex: none;
+}
+.phone-condition .filter-values .option-check-group > .checkbox-label {
+  padding-left: var(--space-5);
+}
+@media (pointer: coarse) {
+  .option-section-button {
+    min-height: var(--control-touch);
+  }
+  .option-section-add {
+    min-height: var(--control-touch);
   }
 }
