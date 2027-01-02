@@ -254,7 +254,7 @@ export function LinkSettings({
           disabled={!relation}
           onChange={(e) => onConfig({ relationField: config.relationField, ...(e.target.value ? { rollupField: e.target.value } : {}), aggregate: "count" })}
         >
-          <option value="">{t("Nur verknüpfte Einträge zählen", "Only linked records count")}</option>
+          <option value="">{t("Nur verknüpfte Einträge zählen", "Only count linked records")}</option>
           {fields.map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}

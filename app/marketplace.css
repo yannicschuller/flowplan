@@ -134,6 +134,10 @@
 .marketplace-creates p {
   margin: 0 0 8px;
 }
+/* What a Flowlet asks for, then how it is approved. */
+.marketplace-creates .marketplace-warnings + p {
+  margin-top: var(--space-2);
+}
 .marketplace-shots {
   display: flex;
   gap: 8px;
