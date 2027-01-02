@@ -98,7 +98,7 @@ test("a dashboard from a description: proposal, follow-up, apply", async ({ page
     const saved = (await (await page.request.get(`/api/pages/${dashboard}`)).json()).dashboard.tiles as { type: string; kind?: string }[];
     expect(saved.map((t) => t.kind || t.type)).toEqual(["number", "donut", "horizontal"]);
     // Edited as usual afterwards.
-    await expect(page.getByRole("button", { name: "Bearbeiten" })).toBeVisible();
+    await expect(page.locator("#main-content").getByRole("button", { name: "Bearbeiten", exact: true })).toBeVisible();
   } finally {
     await mock.close();
   }

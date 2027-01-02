@@ -146,7 +146,7 @@ test("Escape asks before discarding what was set", async ({ page }, info) => {
   await expect(again).toBeVisible();
   await expect(again.getByLabel("Name des Arbeitsbereichs")).toHaveValue("Halb fertig");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Verwerfen" }).click();
+  await page.getByRole("button", { name: "Verwerfen", exact: true }).click();
   await expect(again).toBeHidden();
 });
 
