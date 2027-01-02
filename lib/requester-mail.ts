@@ -534,11 +534,12 @@ export function mailPlainText(mail: Pick<InboundMail, "text" | "html">) {
     .replace(/<\s*blockquote[^>]*>/gi, "\n> ");
   return sanitize(marked, { allowedTags: [], allowedAttributes: {}, nonTextTags: ["script", "style", "title", "head", "template", "noscript"] })
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    // Last: an "&lt;" someone wrote out stays one.
+    .replace(/&amp;/g, "&")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

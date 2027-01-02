@@ -101,6 +101,14 @@ const comments = async (as: Identity, rowId: string) => ((await pageData(as, des
 const { id: deskAddress } = await save({ pageId: desk, label: "Support", senders: ["@customer.test", "boss@partner.test"], replies: true });
 const deskToken = await tokenOf(deskAddress);
 
+test("a mail's HTML part as text is decoded once", async () => {
+  const { mailPlainText } = await import("../lib/requester-mail");
+  const text = (html: string) => mailPlainText({ text: "", html });
+  assert.equal(text("<p>a &lt;b&gt; &amp; &quot;c&quot;</p>"), 'a <b> & "c"');
+  // Written out by the sender, as in an answer about HTML.
+  assert.equal(text("<p>Write &amp;lt;b&amp;gt; for bold</p>"), "Write &lt;b&gt; for bold");
+});
+
 test("turning replies on picks the requester property – an e-mail property “Anfragende Person”, created when missing; databases only", async () => {
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", desk))!.fields) as { id: string; name: string; type: string }[];
   const field = fields.find((f) => f.type === "email")!;
