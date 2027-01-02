@@ -17,26 +17,29 @@ A date's **Time format** **Automatic** follows the reader's [time format](/langu
 
 **Now** beside them fills in today's date and current time in your time zone, once. {since=0.13.2}
 
-You add a new property in any view with **⋯ → Add property …**, in tables also with **+** at the end of the column headers. {since=0.13.0}
+Add a property in any view with **⋯ → Add property …**, in tables also with **+** after the headers. {since=0.13.0}
 
 In an open record: **⋯ → More → Adjust layout → + Property**; to change one, click its handle (`⋮⋮`), then **Edit property …**. {since=0.18.0}
 
-A number can have its own **Unit** (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. “12 kg” pasted or imported from CSV becomes 12. Values stay numbers for sorting, filters, sums, the CSV export and the API. Currency and percent have no unit. {since=0.11.6}
+A **Description** says what the property is for: when you point at its name, on phones with a tap on it in the record. {since=0.18.0}
 
-If a date needs no time, switch off **With time** in the property dialog. {since=0.10.0} Then **+ Time** no longer appears for that property – not in table, record, forms, surveys, calendar or quick capture. Values with a time keep and show it, and **Remove time** stays available for them; the dialog counts them. The API and MCP refuse a new time; the CSV import, automations ("Now") and quick capture take the date only.
+A number can have its own **Unit** (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. “12 kg” pasted or imported from CSV becomes 12. Sorting, sums, CSV export and API use the plain number. Currency and percent have no unit. {since=0.11.6}
 
-**URL, email and phone** properties show as links in tables, lists, boards, galleries and records: web addresses open in a new tab (shortened to host and path, the full address in the tooltip), email addresses in your mail app, phone numbers in your phone app. To change one, click the pencil next to the link (on hover or via Tab on a computer, always shown on phones) or the empty part of the cell; <kbd>Enter</kbd> saves, <kbd>Esc</kbd> discards. Only `http://` and `https://` addresses, email addresses and phone numbers become links – anything else stays plain text.
+If a date needs no time, switch off **With time** in the property dialog. {since=0.10.0} Then **+ Time** no longer appears for that property, also not in forms, the calendar or quick capture. Values with a time keep it and **Remove time**; the dialog counts them. The API and MCP refuse a new time; the CSV import, automations ("Now") and quick capture take the date only.
+
+**URL, email and phone** properties show as links in tables, lists, boards, galleries and records: web addresses open in a new tab (shortened to host and path, the full address in the tooltip), email addresses in your mail app, phone numbers in your phone app. To change one, click the pencil next to the link (on hover on a computer) or the empty part of the cell; <kbd>Enter</kbd> saves, <kbd>Esc</kbd> discards. Anything but `http(s)://` addresses, email addresses and phone numbers stays plain text.
 
 ### Column header menu {since=0.12.4}
 
-Right-click the header of a column in a table (on touch screens hold it briefly and let go, from the keyboard ++⇧ F10++ or the context menu key) to open its menu:
+Right-click the header of a column in a table (touch: hold briefly and let go; keyboard: ++⇧ F10++) to open its menu:
 
 - **Edit property** – like a click on the header.
-- **Sort ascending**, **Sort descending** – the column becomes the view's first sort, other sorts stay after it.
+- **Sort ascending**, **Sort descending** – the column becomes the view's first sort, others follow.
 - **Add filter** {since=0.17.0} – opens the filters with this column chosen.
 - **Freeze column** / **Unfreeze column** {since=0.15.0} – keeps it at the left ([Table](/views#table)).
 - **Hide column** – as under **Configure view**; the title column always stays.
-- **Fit width to content** – as wide as the header and the cells shown (80 to 800 px), also by double-clicking its edge. **Fit all columns** fits every visible one.
+- **Wrap cells** / **Do not wrap** {since=0.18.0} – for this column only.
+- **Fit width to content** – as wide as its contents (80 to 800 px), also by double-clicking its edge. **Fit all columns** fits every visible one.
 
 **Edit property** is missing in linked databases (edit it in the source database), everything else when you may not change the view.
 

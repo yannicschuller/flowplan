@@ -14,7 +14,7 @@ Eine Datenbank hat beliebig viele Ansichten. Jede zeigt dieselben Einträge mit 
 
 Neue Ansicht: **+** neben den Ansichtsreitern, dann eine der {{facts.views|word}} Darstellungen wählen. **Ansicht und Eigenschaften** steuert, welche Eigenschaften sichtbar sind und in welcher Reihenfolge.
 
-Ein **Rechtsklick auf einen Ansichtsreiter** öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (die Einträge bleiben erhalten; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch **per Ziehen neu anordnen**, ein Doppelklick benennt sie um. {since=0.17.0} **Einstellungen … → Darstellung** macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.
+Ein **Rechtsklick auf einen Ansichtsreiter** öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (die Einträge bleiben erhalten; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch **per Ziehen neu anordnen**, ein Doppelklick benennt sie um. {since=0.17.0} Eine **Beschreibung** in den Einstellungen erscheint am Reiter. {since=0.18.0}**Einstellungen … → Darstellung** macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.
 
 **Standardansicht:** Die Ansicht beim ersten Öffnen (sonst die erste), mit einem Stern im Reiter. {since=0.17.1} Danach öffnet sich deine letzte, auf jedem Gerät; Links auf eine Ansicht gehen vor.
 
@@ -22,8 +22,8 @@ Ein **Rechtsklick auf einen Ansichtsreiter** öffnet sein Menü: **Umbenennen**,
 
 In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (⋮⋮) an eine andere Stelle ziehen; Karten im Board und in der Galerie auch mit der Maus an der ganzen Karte.
 
-- **Maus:** Ein einfacher Klick öffnet weiterhin den Eintrag bzw. am Griff den Dialog **Eintrag verschieben**. Beim Ziehen zeigt eine blaue Linie, wo der Eintrag landet. Über einer Gruppenüberschrift landet er am Ende dieser Gruppe (und wechselt die Gruppe).
-- **Am Rand scrollen:** Nahe am Rand der Tabelle, des Boards oder des Fensters scrollt die Ansicht mit, waagrecht wie senkrecht.
+- **Maus:** Ein einfacher Klick öffnet weiterhin den Eintrag bzw. am Griff den Dialog **Eintrag verschieben**. Eine blaue Linie zeigt, wo der Eintrag landet, über einer Gruppenüberschrift am Ende dieser Gruppe.
+- **Am Rand scrollen:** Nahe am Rand der Tabelle, des Boards oder des Fensters scrollt die Ansicht mit.
 - **Abbrechen:** <kbd>Esc</kbd> während des Ziehens legt alles zurück, nichts wird geändert.
 - **Touchscreens:** Den Griff kurz halten (etwa 0,3 Sekunden), bis sich der Eintrag abhebt, dann ziehen. Ein schnelles Wischen über den Griff scrollt wie gewohnt; ein kurzes Tippen öffnet **Eintrag verschieben**. Im Board ziehen Griff und Spaltengriff sofort.
 - **Tastatur:** Den Griff fokussieren, <kbd>Leertaste</kbd> hebt den Eintrag an, <kbd>↑</kbd>/<kbd>↓</kbd> verschieben ihn (im Board <kbd>←</kbd>/<kbd>→</kbd> in die Nachbarspalte, <kbd>Pos1</kbd>/<kbd>Ende</kbd> an den Anfang oder das Ende), <kbd>Leertaste</kbd> oder <kbd>Enter</kbd> legt ab, <kbd>Esc</kbd> bricht ab. Screenreader hören jede Position. ++Alt ↑/↓++ verschiebt weiterhin sofort um eine Stelle.
@@ -32,7 +32,7 @@ In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (�
 ## Tabelle
 
 - Zellen direkt bearbeiten, Einträge über den Titel als Seite öffnen.
-- Spalten an ihrer Überschrift auf eine andere Spalte ziehen – sie landen davor (blaue Linie) –, an den Rändern in der Breite ändern. Auf Touchscreens die Überschrift erst kurz halten. Ein Rechtsklick öffnet [ihr Menü](/properties-and-formulas#menue-der-spaltenueberschrift).
+- Spalten an ihrer Überschrift auf eine andere Spalte ziehen – sie landen davor (blaue Linie) –, an den Rändern in der Breite ändern. Ein Rechtsklick (Touchscreens: kurz halten) öffnet [ihr Menü](/properties-and-formulas#menue-der-spaltenueberschrift).
 - **Fußzeile** {since=0.15.0}: **Neuer Eintrag**, darunter eine schmale Zeile mit Anzahl und Berechnungen unter ihren Spalten.
 - **Gruppieren:** Chip **Gruppieren** → **Gruppieren nach** (voreingestellt **Keine Gruppierung**) gruppiert die Tabelle, **Untergruppen nach** fügt eine Ebene hinzu und **Weitere Ebenen …** bis zu fünf. Gruppen lassen sich einklappen und zeigen Zusammenfassungen.
 - **Spalten fixieren** {since=0.15.0}: Die Titelspalte bleibt beim seitlichen Scrollen stehen. **Spalte fixieren** im [Spaltenmenü](/properties-and-formulas#menue-der-spaltenueberschrift) hält weitere links fest, **Fixierung lösen** gibt sie frei; ihre Zellen bleiben bearbeitbar. Auf dem Smartphone bleibt nur die erste (höchstens 40 % breit).

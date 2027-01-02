@@ -63,6 +63,7 @@ test("right click on a column header: edit, sort, hide, fit; Shift+F10; double-c
     "Filter hinzufügen",
     "Spalte fixieren",
     "Spalte ausblenden",
+    "Zellen umbrechen",
     "Breite an Inhalt anpassen",
     "Alle Spalten anpassen",
   ]);

@@ -18,6 +18,7 @@ import { calculationsSchema } from "./database-summary";
 import { pickerFilterSchema } from "./relation-default-filter";
 import { fieldDefaultSchema } from "./field-defaults";
 import { BUTTON_LABEL_MAX } from "./record-button";
+import { DESCRIPTION_MAX } from "./field-descriptions";
 const str = z.string().min(1).max(500);
 // Field-level permissions (lib/field-access.ts).
 const accessRule = z.union([
@@ -61,6 +62,8 @@ export const field = z.object({
     "next_step",
     "button",
   ]),
+  // What it is for (#2136), shown when pointing at its name.
+  description: z.string().max(DESCRIPTION_MAX).optional(),
   // Up to 100 own options; a property with the workspace's tags as its
   // options (`tagOptions`) mirrors all tags (lib/tag-fields.ts).
   options: z.array(z.string().max(100)).max(1000).optional(),
@@ -140,6 +143,8 @@ export const view = z
   .object({
     id: str,
     name: str,
+    // What the view is for (#2136), shown when pointing at its tab.
+    description: z.string().max(DESCRIPTION_MAX).optional(),
     type: z.enum([
       "table",
       "board",
@@ -246,6 +251,12 @@ export const view = z
     // (text wraps, chips wrap), each row as tall as its tallest cell; unset
     // is one line with an ellipsis.
     wrapCells: z.boolean().optional(),
+    // Table: the columns that differ from wrapCells (#2136,
+    // lib/wrap-columns.ts).
+    wrapFields: z
+      .record(z.string().min(1).max(500), z.boolean())
+      .refine((fields) => Object.keys(fields).length <= 500)
+      .optional(),
     // Table: "Zeilen abwechselnd hinterlegen" – every other row lightly
     // shaded (zebra rows); unset is off.
     zebra: z.boolean().optional(),

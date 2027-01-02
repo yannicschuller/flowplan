@@ -14,7 +14,7 @@ A database can have as many views as you like. Every view shows the same records
 
 New view: **+** next to the view tabs, then choose one of the {{facts.views|word}} layouts. **View and properties** controls which properties are visible and in which order.
 
-A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} **Settings … → Display** turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
+A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} A **Description** in its settings shows at the tab. {since=0.18.0}**Settings … → Display** turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
 
 **Default view:** the view shown the first time; without it, the first one. {since=0.17.1} After that, the view you had open last opens, on every device; a link to a view comes first. A star in the tab marks it; the view settings set it too.
 
@@ -22,7 +22,7 @@ A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Set
 
 In tables, lists, feeds, boards and galleries, records can be dragged by their **handle** (⋮⋮); cards also anywhere with the mouse.
 
-- **Mouse:** a simple click still opens the record, or on the handle the **Move record** dialog. While dragging, a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).
+- **Mouse:** a simple click still opens the record, or on the handle the **Move record** dialog. A blue line shows where the record lands, over a group header at the end of that group.
 - **Scrolling at the edges:** near an edge the view scrolls along, in every direction.
 - **Cancel:** <kbd>Esc</kbd> during the drag puts everything back.
 - **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A quick swipe over the handle scrolls as usual; a short tap opens **Move record**. On boards the card handle and the column handle drag right away.
@@ -32,7 +32,7 @@ In tables, lists, feeds, boards and galleries, records can be dragged by their *
 ## Table
 
 - Edit cells directly; open records as a page via their title.
-- Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. On touch screens, hold the header briefly first. Right-click it for [its menu](/properties-and-formulas#column-header-menu).
+- Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. Right-click (touch: hold briefly) for [its menu](/properties-and-formulas#column-header-menu).
 - **Footer** {since=0.15.0}: **New record**, below it one slim line with the count and each column's calculation under it.
 - **Grouping:** the **Group** chip → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
 - **Freeze columns** {since=0.15.0}: the title column stays in place while the table scrolls sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).

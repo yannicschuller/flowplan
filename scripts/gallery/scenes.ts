@@ -9783,6 +9783,41 @@ const databaseScenes: Scene[] = [
       await page.locator(".data-table.wrap-cells tbody tr").nth(2).waitFor();
     },
   },
+  // One column wrapped, the others on one line, and a property with a
+  // description (#2136).
+  {
+    id: "database-column-description",
+    group: "Databases",
+    title: "One wrapped column and a property's description",
+    covers: ["components/description-tip.ts", "components/column-header-menu.tsx", "components/database-view.tsx", "lib/wrap-columns.ts"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Release plan" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      const about = "The step in our release process.\nOnly the release lead sets it to Done.";
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          ...database.fields.map((f: { id: string }) => (f.id === "status" ? { ...f, description: about } : f)),
+          { id: "notes", name: "Notes", type: "text" },
+          { id: "log", name: "Log", type: "text" },
+        ],
+        views: database.views.map((v: { type: string }) => (v.type === "table" ? { ...v, description: "Everything that ships next", wrapFields: { notes: true } } : v)),
+      });
+      const long = "Check the migration on a copy of the production data first, then write down every step that needed a manual fix. ";
+      const { id: row } = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Prepare the release notes", status: "In progress", notes: long, log: long } });
+      await ctx.command({ action: "row.create", pageId: db, cells: { title: "Short one", status: "Done", notes: "Done.", log: long } });
+      if (ctx.phone) {
+        await ctx.open(`#page=${db}&row=${row}`);
+        await page.getByRole("button", { name: "Status", exact: true }).tap();
+      } else {
+        await ctx.open(`#page=${db}`);
+        await page.locator('.data-table thead th[data-field-id="status"] button').first().hover();
+      }
+      await page.locator(".description-tip").waitFor();
+    },
+  },
   // Files cells with "Wrap cells" (#1311): several product photos of a
   // record as thumbnails side by side, wrapping, as big as the column
   // allows; a PDF stays a chip after them.

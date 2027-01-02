@@ -414,3 +414,16 @@ test("#1105: set_view takes a select sort's order (options or name) and shows it
   assert.deepEqual(byOptions.view.sorts, [{ property: select.name, direction: "desc", by: "options" }]);
   await refused(benWrite, "set_view", { databaseId: db, view: byName.view.id, sorts: [{ property: select.name, direction: "asc", by: "random" }] });
 });
+
+test("set_view: a description, and single columns that wrap (#2136)", async () => {
+  const databaseId = await createPage(wid, teamSpace, ana.id, "Umbruch", "database");
+  const [title, second] = await fields(databaseId);
+  const first = (await views(databaseId)).find((v) => v.type === "table")!;
+  const answer = await ok(benWrite, "set_view", { databaseId, view: first.id, description: "For the team", settings: { wrapColumns: [{ property: second.name, wrap: true }, { property: title.id, wrap: false }] } });
+  const shown = answer.views.find((v: Json) => v.id === first.id);
+  assert.equal(shown.description, "For the team");
+  assert.deepEqual(shown.settings.wrapColumns, [{ property: second.name, wrap: true }, { property: title.name, wrap: false }]);
+  await ok(benWrite, "set_view", { databaseId, view: first.id, description: "", settings: { wrapColumns: null } });
+  const now = (await views(databaseId)).find((v) => v.id === first.id)!;
+  assert.deepEqual([now.description, now.wrapFields], [undefined, undefined]);
+});

@@ -431,6 +431,7 @@ Field = TypedDict("Field", {
     "id": Required[str],
     "name": Required[str],
     "type": Required[Literal["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "checklist", "person", "relation", "rollup", "formula", "created_at", "updated_at", "created_by", "updated_by", "files", "id", "progress", "time", "sprint", "aliases", "sla", "last_contact", "next_step", "button"]],
+    "description": str,
     "options": list[str],
     "tagOptions": bool,
     "optionColors": dict[str, Literal["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"]],
@@ -469,6 +470,7 @@ Field = TypedDict("Field", {
 View = TypedDict("View", {
     "id": Required[str],
     "name": Required[str],
+    "description": str,
     "type": Required[Literal["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "sprint", "study", "checklist", "flowlet"]],
     "flowlet": dict[str, Any],
     "flowletInRecords": bool,
@@ -502,6 +504,7 @@ View = TypedDict("View", {
     "recordOpen": Literal["center", "side", "full"],
     "sidePanel": Literal["beside", "over"],
     "wrapCells": bool,
+    "wrapFields": dict[str, bool],
     "zebra": bool,
     "tableStyle": Literal["classic", "minimal"],
     "frozenFields": list[str],

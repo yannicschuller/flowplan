@@ -50,6 +50,7 @@ import { isFormattedText } from "@/lib/inline-markdown";
 import { InlineText } from "./inline-text";
 import { PublicationCopy } from "./publication-copy";
 import { HttpError } from "@/lib/auth";
+import { wrapsColumn } from "@/lib/wrap-columns";
 import type { Field, Page, Row, View } from "@/lib/types";
 import {
   guestFields,
@@ -280,7 +281,8 @@ async function renderPublishedPage({
   // Files cells of a published table with "Zellen umbrechen" (#1311):
   // thumbnails of the images. The names and types of the database's own
   // uploads, read for all rows at once; other files stay names.
-  const filesFields = d && !record && activeView?.wrapCells ? (visible || []).filter((f) => f.type === "files") : [];
+  const wraps = (f: Field) => !!activeView && wrapsColumn(activeView, f.id);
+  const filesFields = d && !record ? (visible || []).filter((f) => f.type === "files" && wraps(f)) : [];
   const tableFiles = new Map<string, { name: string; mime: string }>();
   if (filesFields.length) {
     const ids = [...new Set(records.flatMap((r) => filesFields.flatMap((f) => fileUrls(r.cells[f.id]).map(fileIdOf).filter((x): x is string => !!x))))];
@@ -744,7 +746,7 @@ async function renderPublishedPage({
       ) : d && !record ? (
         <div className="data-table-scroll">
           {/* "Zellen umbrechen" (#638): the view's setting, as in the app. */}
-          <table className={activeView?.wrapCells ? "data-table wrap-cells" : "data-table"}>
+          <table className={visible?.some(wraps) ? "data-table some-wrap" : "data-table"}>
             <thead>
               <tr>
                 {visible?.map((f) => (
@@ -764,11 +766,11 @@ async function renderPublishedPage({
                       ) : filesFields.includes(f) ? (
                         publicFileCell(f, r.cells[f.id])
                       ) : (
-                        publicValue(f, r.cells[f.id], d.fields, { links: true, block: !!activeView?.wrapCells, reader })
+                        publicValue(f, r.cells[f.id], d.fields, { links: true, block: wraps(f), reader })
                       );
                     return (
-                      <td key={f.id}>
-                        {activeView?.wrapCells ? <span className={f.type === "files" ? "cell-wrap cell-files" : "cell-wrap"}>{value}</span> : value}
+                      <td key={f.id} className={wraps(f) ? "wrap-cell" : undefined}>
+                        {wraps(f) ? <span className={f.type === "files" ? "cell-wrap cell-files" : "cell-wrap"}>{value}</span> : value}
                       </td>
                     );
                   })}

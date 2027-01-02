@@ -21,11 +21,13 @@ Eine neue Eigenschaft legst du in jeder Ansicht über **⋯ → Eigenschaft hinz
 
 Im Eintrag: **⋯ → Mehr → Layout anpassen → + Eigenschaft**; zum Ändern auf den Griff (`⋮⋮`) klicken, dann **Eigenschaft bearbeiten …**. {since=0.18.0}
 
+Eine **Beschreibung** sagt, wofür die Eigenschaft ist: beim Zeigen auf ihren Namen, am Handy im Eintrag mit einem Tipp darauf. {since=0.18.0}
+
 Eine Zahl kann eine eigene **Einheit** haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}
 
-Brauchst du bei einem Datum keine Uhrzeit – etwa in einem Formular, das andere ausfüllen –, schalte im Eigenschaftsdialog **Mit Uhrzeit** aus. {since=0.10.0} Dann gibt es **+ Uhrzeit** für diese Eigenschaft nirgends mehr: nicht in der Tabelle, im Eintrag, in Formularen und Umfragen, im Kalender und bei der Schnellerfassung. Werte, die schon eine Uhrzeit haben, bleiben so und zeigen sie weiter; **Uhrzeit entfernen** steht bei ihnen bereit, eine neue Uhrzeit lässt sich aber nicht mehr hinzufügen. Der Dialog zeigt, wie viele Einträge noch eine Uhrzeit haben. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum. Eingeschaltet (Standard) ist alles wie bisher.
+Brauchst du bei einem Datum keine Uhrzeit, schalte im Eigenschaftsdialog **Mit Uhrzeit** aus. {since=0.10.0} Dann gibt es **+ Uhrzeit** für diese Eigenschaft nirgends mehr, auch nicht in Formularen, im Kalender und bei der Schnellerfassung. Werte mit Uhrzeit behalten und zeigen sie, **Uhrzeit entfernen** bleibt bei ihnen; der Dialog zählt sie. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum.
 
-**URL, E-Mail und Telefon** erscheinen in Tabelle, Liste, Board, Galerie und im Eintrag als Link: Webadressen öffnen sich in einem neuen Tab (gekürzt auf Host und Pfad, die volle Adresse steht im Tooltip), E-Mail-Adressen im Mailprogramm, Telefonnummern in der Telefon-App. Zum Ändern klickst du auf den Stift neben dem Link (am Computer beim Überfahren oder mit der Tab-Taste, am Handy immer sichtbar) oder auf die freie Fläche der Zelle; <kbd>Enter</kbd> speichert, <kbd>Esc</kbd> verwirft. Nur `http://`- und `https://`-Adressen, E-Mail-Adressen und Telefonnummern werden zu Links – alles andere bleibt einfacher Text.
+**URL, E-Mail und Telefon** erscheinen in Tabelle, Liste, Board, Galerie und im Eintrag als Link: Webadressen öffnen sich in einem neuen Tab (gekürzt auf Host und Pfad, die volle Adresse steht im Tooltip), E-Mail-Adressen im Mailprogramm, Telefonnummern in der Telefon-App. Zum Ändern klickst du auf den Stift neben dem Link (am Computer beim Überfahren) oder auf die freie Fläche der Zelle; <kbd>Enter</kbd> speichert, <kbd>Esc</kbd> verwirft. Nur `http://`- und `https://`-Adressen, E-Mail-Adressen und Telefonnummern werden zu Links – alles andere bleibt einfacher Text.
 
 ### Menü der Spaltenüberschrift {since=0.12.4}
 
@@ -36,6 +38,7 @@ Ein Rechtsklick auf die Überschrift einer Spalte in der Tabelle (auf Touchscree
 - **Filter hinzufügen** {since=0.17.0} – öffnet die Filter mit dieser Spalte.
 - **Spalte fixieren** / **Fixierung lösen** {since=0.15.0} – hält sie links fest ([Tabelle](/views#tabelle)).
 - **Spalte ausblenden** – wie unter **Ansicht konfigurieren**; die Titelspalte bleibt immer.
+- **Zellen umbrechen** / **Nicht umbrechen** {since=0.18.0} – nur für diese Spalte.
 - **Breite an Inhalt anpassen** – so breit wie Überschrift und angezeigte Zellen (80 bis 800 px), auch per Doppelklick auf den Spaltenrand. **Alle Spalten anpassen** gilt für alle sichtbaren.
 
 **Eigenschaft bearbeiten** fehlt in verknüpften Datenbanken (das geht in der Quelldatenbank), alles andere, wenn du die Ansicht nicht ändern darfst.
