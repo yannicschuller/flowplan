@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { runInThisContext } from "node:vm";
 
 type Fields = { year: number; month: number; day: number };
-type Calendar = { week: string[]; months: { name: string; days: number; offset: number }[]; length: number; first: number };
+type Calendar = { lanes: number; wrap: boolean; week: string[]; months: { name: string; days: number; offset: number }[]; length: number; first: number };
 type Range = { id: string; start: number; end: number };
 type Module = {
   problem(raw: unknown): [string, number?] | null;
@@ -25,11 +25,13 @@ type Module = {
   anchor(raw: unknown, key: number): { zero: number; first: number } | null;
   heading(c: Calendar, at: { year: number; month?: number }): string;
   format(c: Calendar, n: number): string;
-  period(c: Calendar, start: number, end: number): string;
+  short(c: Calendar, n: number): string;
+  brief(raw: unknown): { before: string; format: unknown[] };
+  period(c: Calendar, start: number, end: number, one?: (c: Calendar, n: number) => string): string;
   parts(c: Calendar, n: number): { year: number; era: string; month: number; dayOfMonth: number; week: number; weekday: number };
   resolve(c: Calendar, values: Record<string, unknown>, linked: string[]): { start: number | null; wrong?: boolean };
   shifts(a: Calendar, b: Calendar, n: number, m?: number): boolean;
-  lanes(events: Range[], from: number, to: number): (Range & { lane: number })[];
+  lanes(events: Range[], from: number, to: number, apart?: boolean): (Range & { lane: number })[];
 };
 runInThisContext(readFileSync(new URL("../official-flowlets/custom-calendar/calendar.js", import.meta.url), "utf8"));
 const C = (globalThis as unknown as { calendar: Module }).calendar;
@@ -180,6 +182,27 @@ test("a longer month shifts what comes after it, not what was before", () => {
 test("events that overlap get lanes of their own", () => {
   const found = C.lanes([{ id: "b", start: 3, end: 3 }, { id: "a", start: 1, end: 5 }, { id: "c", start: 4, end: 9 }, { id: "x", start: 20, end: 21 }], 0, 9);
   assert.deepEqual(found.map((e) => [e.id, e.lane]), [["a", 0], ["b", 1], ["c", 1]]);
+  // Names on several lines: what lasts one day stands below the longer ones.
+  const apart = C.lanes([{ id: "b", start: 3, end: 3 }, { id: "d", start: 3, end: 3 }, { id: "a", start: 1, end: 2 }, { id: "c", start: 2, end: 9 }, { id: "e", start: 12, end: 12 }], 0, 9, true);
+  assert.deepEqual(apart.map((e) => [e.id, e.lane]), [["a", 0], ["c", 1], ["b", 2], ["d", 3]]);
+});
+
+test("the short date: without the year until somebody writes it their own way", () => {
+  const long = { format: [{ p: "weekdayNumber", a: "-ten of " }, { p: "week", s: "th", a: ", " }, { p: "month", a: ". " }, { p: "year", a: " " }, { p: "era", a: ", " }, { p: "yearName" }], era: "A.A.", first: 2764, years: [{ y: 2764, n: "Year of The Elemental" }] };
+  const own = C.make(raw(10, [40, 40], long))!;
+  assert.equal(C.format(own, 14), "5-ten of 2nd, M1. 2764 A.A., Year of The Elemental");
+  assert.equal(C.short(own, 14), "5-ten of 2nd, M1");
+  assert.equal(C.period(own, 14, 15, C.short), "5-ten of 2nd, M1 – 6-ten of 2nd, M1");
+  const shorter = C.make(raw(10, [40, 40], { ...long, short: { before: "", format: long.format.slice(0, 2) } }))!;
+  assert.equal(C.short(shorter, 14), "5-ten of 2nd,");
+  assert.equal(C.short(C.make(raw(7, [30], { format: [{ p: "year" }] }))!, 0), "1", "a date of the year alone stays as it is");
+  assert.equal(C.make(raw(7, [30], { short: { format: [] } })), null);
+  assert.equal(C.make(raw(7, [30], { short: null })), null);
+});
+
+test("how many events a day shows: 3, 5 or 10", () => {
+  assert.deepEqual([undefined, 5, 10, 7, "5"].map((show) => C.make(raw(7, [30], { show }))!.lanes), [3, 5, 10, 3, 3]);
+  assert.deepEqual([undefined, true, 1].map((wrap) => C.make(raw(7, [30], { wrap }))!.wrap), [false, true, false]);
 });
 
 // The history of a world with a stretch of time its people know nothing of.

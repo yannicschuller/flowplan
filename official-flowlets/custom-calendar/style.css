@@ -40,6 +40,9 @@ td:first-child { border-left: 0; }
 .chip.before { margin-left: 0; border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .chip.after { margin-right: 0; border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .chip.none { visibility: hidden; }
+/* One day, long names on several lines: as high as the name needs. */
+.chip.whole { height: auto; min-height: 20px; }
+.chip.whole > span { position: static; display: -webkit-box; width: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 5; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; line-height: 15px; padding: 1.5px 0; }
 
 /* The open day: below its week, as wide as what is on the screen. */
 .panel td { padding: 0; background: var(--fp-surface); }

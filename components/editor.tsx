@@ -297,6 +297,7 @@ import {
 } from "@phosphor-icons/react";
 import { Cloze } from "@/lib/cloze-mark";
 import { canShiftText, pressTab } from "@/lib/block-indent";
+import { closeKeyboard } from "./close-keyboard";
 import { useSoftKeyboard } from "./mobile-tab-bar";
 import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
 import { fitsSurface, pagePlugins, type PluginInfo } from "./plugin-block";
@@ -4624,17 +4625,9 @@ function DocumentEditor({
                 // keyboard up); the toolbar's mousedown guard does not cover
                 // every touch browser.
                 onPointerDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  // Ending the input closes the keyboard; text and selection
-                  // stay (ProseMirror keeps its selection), a tap into the
-                  // text brings the keyboard back.
-                  const active = document.activeElement as HTMLElement | null;
-                  if (editor && !editor.isDestroyed && editor.view.dom.contains(active)) {
-                    editor.view.dom.blur();
-                    // Safari keeps the caret blinking otherwise.
-                    window.getSelection()?.removeAllRanges();
-                  } else active?.blur();
-                }}
+                // Text and selection stay (ProseMirror keeps its selection), a
+                // tap into the text brings the keyboard back.
+                onClick={closeKeyboard}
               >
                 <span className="editor-hide-keyboard-icon" aria-hidden="true">
                   <Keyboard />
