@@ -329,3 +329,24 @@ test("the feature switch, editors only, pages closed to the AI, bad answers", as
   mock.answer = answer({ tiles: [{ type: "map" }, { type: "chart", source: secret }] });
   assert.equal(await status(proposeDashboard(ben, { pageId: dashboard, prompt: PROMPT })), 422);
 });
+
+// Only so many databases fit into the prompt. In the order of the alphabet
+// the one the description is about could be missing, and a tile over it was
+// left out of the proposal.
+test("in a workspace with many databases the model sees the ones the description and the tiles are about", async () => {
+  for (let i = 0; i < 45; i++) await makeDatabase(`Ablage ${String(i).padStart(2, "0")}`, [{ id: "title", name: "Name", type: "text" }]);
+  const zoo = await makeDatabase("Zoobesuche", [{ id: "title", name: "Name", type: "text" }]);
+  const sent = async (prompt: string, tiles?: Tile[]) => {
+    mock.answer = answer({ tiles: [{ type: "number", title: "Alle", source: tickets }] });
+    await proposeDashboard(ben, { pageId: dashboard, prompt, locale: "de", ...(tiles ? { tiles } : {}) });
+    return mock.chats.at(-1)!.messages[0].content;
+  };
+  const named = await sent("Zeig alle Tickets nach Priorität");
+  assert.ok(named.includes(tickets), "named in the description");
+  assert.ok(!named.includes(zoo), "the rest as far as it fits");
+  assert.equal(named.match(/^- Ablage \d\d/gm)?.length, 39);
+  assert.ok((await sent("Ein Ticket je Kachel")).includes(tickets), "a word of it is enough");
+  const tile: Tile = { id: "zoo1", type: "number", size: "small", title: "Besuche", source: zoo, view: "", aggregate: "count", field: "", target: null };
+  const refined = await sent("Ergänze die Tickets und mach die erste Kachel größer", [tile]);
+  assert.ok(refined.includes(tickets) && refined.includes(`- Zoobesuche (${zoo})`), "and those of the tiles to change");
+});

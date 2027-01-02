@@ -33,6 +33,7 @@ import { MAX_TILES, tileSchema, tileSizes, tilesSchema, type Tile, type TileSize
 import type { Field, Identity, Page, View } from "../types";
 import { mapAsync } from "../each-async";
 import { aiFilter } from "./access";
+import { namedFirst } from "./database-context";
 import { aiJson } from "./json";
 import { requireAi } from "./run";
 
@@ -310,12 +311,19 @@ export function currentText(tiles: Tile[], locked: Tile[]): string {
 
 // The metadata of the dashboard's workspace for this person, filtered for
 // the AI: no record contents, only the properties the person may see.
-export async function dashboardMeta(user: Identity, dashboard: Page): Promise<DashboardMeta> {
+// More databases than fit: those of the current tiles and those the
+// description is about come first. In the order of the alphabet alone, the
+// one it named could be missing.
+export async function dashboardMeta(user: Identity, dashboard: Page, prompt: string, used: ReadonlySet<string>): Promise<DashboardMeta> {
   const sources = await dashboardSources(user, dashboard);
   const open = new Set(
     (await aiFilter(user, [...sources.databases, ...sources.journals].map((s) => ({ pageId: s.id })))).map((s) => s.pageId),
   );
-  const databases = sources.databases.filter((d) => open.has(d.id)).slice(0, DASHBOARD_AI_LIMITS.databases);
+  const first = <T extends { id: string; title: string }>(items: T[]) => {
+    const list = namedFirst(prompt, items.filter((item) => open.has(item.id)));
+    return [...list.filter((item) => used.has(item.id)), ...list.filter((item) => !used.has(item.id))];
+  };
+  const databases = first(sources.databases).slice(0, DASHBOARD_AI_LIMITS.databases);
   return {
     databases: (
       await mapAsync(databases, async (d) => {
@@ -341,7 +349,7 @@ export async function dashboardMeta(user: Identity, dashboard: Page): Promise<Da
         };
       })
     ).filter((d): d is NonNullable<typeof d> => !!d),
-    journals: sources.journals.filter((j) => open.has(j.id)).slice(0, DASHBOARD_AI_LIMITS.journals),
+    journals: first(sources.journals).slice(0, DASHBOARD_AI_LIMITS.journals),
   };
 }
 
@@ -356,10 +364,8 @@ export async function proposeDashboard(user: Identity, raw: unknown, signal?: Ab
   if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   // The dashboard's own tiles (titles, texts) may go into the prompt.
   await requireAi(user, "dashboards", { workspaceId: page.workspace_id, pageId: page.id });
-  const meta = await dashboardMeta(user, page);
   // The tiles to refine: valid ones only; those over a source the AI may
   // not read stay out of the prompt and come back unchanged.
-  const sources = new Set([...meta.databases.map((d) => d.id), ...meta.journals.map((j) => j.id)]);
   const seen = new Set<string>();
   const current = (b.tiles || []).flatMap((t) => {
     const parsed = tileSchema.safeParse(t);
@@ -367,6 +373,8 @@ export async function proposeDashboard(user: Identity, raw: unknown, signal?: Ab
     seen.add(parsed.data.id);
     return [parsed.data];
   });
+  const meta = await dashboardMeta(user, page, b.prompt, new Set(current.flatMap((t) => ("source" in t ? [t.source] : []))));
+  const sources = new Set([...meta.databases.map((d) => d.id), ...meta.journals.map((j) => j.id)]);
   // A Flowlet's tile stays as it is too: its state and data sources are
   // nothing for the model.
   const locked = current.filter((t) => t.type === "flowlet" || t.type === "links" || ("source" in t && !sources.has(t.source)));

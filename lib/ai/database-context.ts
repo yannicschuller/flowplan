@@ -79,6 +79,18 @@ export function linkedPageIds(text: string | null | undefined): string[] {
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const LETTER = "[\\p{L}\\p{N}]";
 
+// For lists that are cut off: what the text names comes first, then what
+// shares a word with it ("Support-Tickets" for "alle Tickets"), then the rest
+// in its order.
+export function namedFirst<T extends { id: string; title: string }>(text: string, items: T[]): T[] {
+  const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || [];
+  const said = words(text);
+  const named = new Set(namedDatabases(text, items).map((item) => item.id));
+  const alike = (item: T) => words(item.title).some((word) => said.some((other) => word.startsWith(other) || other.startsWith(word)));
+  const rank = new Map(items.map((item) => [item.id, named.has(item.id) ? 0 : alike(item) ? 1 : 2]));
+  return [...items].sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+}
+
 // Databases whose title the text names, in the order they are named. A title
 // inside a longer named title ("Server" in "Server Wartung") does not count
 // on its own there.

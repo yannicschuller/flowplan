@@ -18,7 +18,7 @@ const { command } = await import("../lib/api");
 const { proposeActions, ACTIONS_SYSTEM } = await import("../lib/ai/actions");
 const { aiWriteResponse } = await import("../lib/ai/write");
 const { prepareAsk } = await import("../lib/ai/ask");
-const { namedDatabases, linkedPageIds, databaseContext, DATABASE_CONTEXT_LIMITS } = await import("../lib/ai/database-context");
+const { namedDatabases, namedFirst, linkedPageIds, databaseContext, DATABASE_CONTEXT_LIMITS } = await import("../lib/ai/database-context");
 const { DATABASES_HEADER, decodeDatabaseNotes } = await import("../lib/ai/database-note");
 const { startOllamaMock } = await import("./helpers/ai-mock");
 import type { Identity } from "../lib/types";
@@ -91,6 +91,10 @@ test("database titles are found in an instruction: whole words first, quotes, se
   assert.deepEqual(namedDatabases("Fasse Server Wartung zusammen", list).map((d) => d.id), ["2"], "the longer title wins where both match");
   assert.deepEqual(namedDatabases("Liste aus der Servertabelle", list).map((d) => d.id), ["1"], "a title at the start of a word when no whole word matches");
   assert.deepEqual(namedDatabases("Die Kunden der Servertabelle", list).map((d) => d.id), ["3"], "whole words beat prefixes");
+  // For lists that are cut off: the named one, those that share a word, the rest as they were.
+  const more = [...list, { id: "5", title: "Großkunden Nord" }, { id: "6", title: "Kundenbesuche" }];
+  assert.deepEqual(namedFirst("Alle Kunden nach Ort", more).map((d) => d.id), ["3", "6", "1", "2", "4", "5"]);
+  assert.deepEqual(namedFirst("Etwas ganz anderes", more).map((d) => d.id), ["1", "2", "3", "4", "5", "6"]);
   assert.deepEqual(namedDatabases("Bitte mit Wit und Witz", list), []);
   // Many databases and titles with pattern characters: only titles the text
   // contains are compared, special characters are literal.
