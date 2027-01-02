@@ -1642,7 +1642,8 @@ label.hit-check {
     padding: 0;
   }
   /* One row, one height. */
-  .my-tasks-modes-row > .toolbar-chip {
+  .my-tasks-modes-row > .toolbar-chip,
+  .my-tasks-modes-row :is(.my-tasks-more, .my-tasks-props) .toolbar-chip {
     height: 44px;
   }
 }
@@ -1667,7 +1668,7 @@ label.hit-check {
 
 /* My tasks on phones (design review, #612): "Filter (n)" next to "Liste /
    Board", its choices in a bottom sheet (components/my-tasks.tsx). */
-.toolbar-chip.my-tasks-more {
+.toolbar-chip:is(.my-tasks-more, .my-tasks-props) {
   display: inline-flex;
   align-items: center;
   padding: 0 12px;
