@@ -7493,6 +7493,13 @@ td:hover .link-cell-edit,
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* Over a flashcard or a slide a finger on the card presses only the card: an
+   answer to choose or a link may lie under it. */
+@media (hover: none), (any-pointer: coarse) {
+  :is(.study-focus, .presentation) .link-preview {
+    pointer-events: auto;
+  }
+}
 .version-compare {
   display: flex;
   flex-direction: row;

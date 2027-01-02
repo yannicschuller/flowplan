@@ -3,6 +3,7 @@
 // moved the presentation on, too. There is no Escape on a phone.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { act, mount, pass, until, win } from "./helpers/react-page";
 import type { FocusBackend } from "../components/study/focus-core";
 
@@ -94,4 +95,11 @@ test("a card whose mention is gone closes, and the mouse goes on", async (t) => 
   assert.ok(!card());
   await tap(body, "mouse");
   assert.equal(counter(), "Folie 3 von 4");
+});
+
+// Hovered, a card lets presses through to what lies under it. Under a finger
+// that chose an answer nobody saw (tests/browser/person-card.spec.ts taps it).
+test("a tap on the card is none on the answer under it", () => {
+  const css = readFileSync("app/globals.css", "utf8");
+  assert.match(css, /@media \(hover: none\), \(any-pointer: coarse\) \{\s*:is\(\.study-focus, \.presentation\) \.link-preview \{\s*pointer-events: auto;/);
 });
