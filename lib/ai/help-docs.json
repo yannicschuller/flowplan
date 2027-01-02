@@ -17539,9 +17539,10 @@
     "Jetzt daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig. {since=0.13.2}",
     "Eine neue Eigenschaft legst du in jeder Ansicht über ⋯ → Eigenschaft hinzufügen … an, in Tabellen auch mit + am Ende der Spaltenköpfe. {since=0.13.0}",
     "Im Eintrag: ⋯ → Mehr → Layout anpassen → + Eigenschaft; zum Ändern auf den Griff (⋮⋮) klicken, dann Eigenschaft bearbeiten …. {since=0.18.0}",
+    "Eine Beschreibung sagt, wofür die Eigenschaft ist: beim Zeigen auf ihren Namen, am Handy im Eintrag mit einem Tipp darauf. {since=0.18.0}",
     "Eine Zahl kann eine eigene Einheit haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}",
-    "Brauchst du bei einem Datum keine Uhrzeit – etwa in einem Formular, das andere ausfüllen –, schalte im Eigenschaftsdialog Mit Uhrzeit aus. {since=0.10.0} Dann gibt es + Uhrzeit für diese Eigenschaft nirgends mehr: nicht in der Tabelle, im Eintrag, in Formularen und Umfragen, im Kalender und bei der Schnellerfassung. Werte, die schon eine Uhrzeit haben, bleiben so und zeigen sie weiter; Uhrzeit entfernen steht bei ihnen bereit, eine neue Uhrzeit lässt sich aber nicht mehr hinzufügen. Der Dialog zeigt, wie viele Einträge noch eine Uhrzeit haben. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum. Eingeschaltet (Standard) ist alles wie bisher.",
-    "URL, E-Mail und Telefon erscheinen in Tabelle, Liste, Board, Galerie und im Eintrag als Link: Webadressen öffnen sich in einem neuen Tab (gekürzt auf Host und Pfad, die volle Adresse steht im Tooltip), E-Mail-Adressen im Mailprogramm, Telefonnummern in der Telefon-App. Zum Ändern klickst du auf den Stift neben dem Link (am Computer beim Überfahren oder mit der Tab-Taste, am Handy immer sichtbar) oder auf die freie Fläche der Zelle; Enter speichert, Esc verwirft. Nur http://- und https://-Adressen, E-Mail-Adressen und Telefonnummern werden zu Links – alles andere bleibt einfacher Text."
+    "Brauchst du bei einem Datum keine Uhrzeit, schalte im Eigenschaftsdialog Mit Uhrzeit aus. {since=0.10.0} Dann gibt es + Uhrzeit für diese Eigenschaft nirgends mehr, auch nicht in Formularen, im Kalender und bei der Schnellerfassung. Werte mit Uhrzeit behalten und zeigen sie, Uhrzeit entfernen bleibt bei ihnen; der Dialog zählt sie. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum.",
+    "URL, E-Mail und Telefon erscheinen in Tabelle, Liste, Board, Galerie und im Eintrag als Link: Webadressen öffnen sich in einem neuen Tab (gekürzt auf Host und Pfad, die volle Adresse steht im Tooltip), E-Mail-Adressen im Mailprogramm, Telefonnummern in der Telefon-App. Zum Ändern klickst du auf den Stift neben dem Link (am Computer beim Überfahren) oder auf die freie Fläche der Zelle; Enter speichert, Esc verwirft. Nur http://- und https://-Adressen, E-Mail-Adressen und Telefonnummern werden zu Links – alles andere bleibt einfacher Text."
    ]
   },
   {
@@ -17556,6 +17557,7 @@
     "– Filter hinzufügen {since=0.17.0} – öffnet die Filter mit dieser Spalte.",
     "– Spalte fixieren / Fixierung lösen {since=0.15.0} – hält sie links fest (Tabelle).",
     "– Spalte ausblenden – wie unter Ansicht konfigurieren; die Titelspalte bleibt immer.",
+    "– Zellen umbrechen / Nicht umbrechen {since=0.18.0} – nur für diese Spalte.",
     "– Breite an Inhalt anpassen – so breit wie Überschrift und angezeigte Zellen (80 bis 800 px), auch per Doppelklick auf den Spaltenrand. Alle Spalten anpassen gilt für alle sichtbaren.",
     "Eigenschaft bearbeiten fehlt in verknüpften Datenbanken (das geht in der Quelldatenbank), alles andere, wenn du die Ansicht nicht ändern darfst."
    ]
@@ -21255,7 +21257,7 @@
     "{since=0.12.0} Einträge ohne Wert stehen beim Sortieren immer am Ende, auf- wie absteigend.",
     "{since=0.14.3} Auswahl und Mehrfachauswahl sortieren nach der Reihenfolge der Optionen wie die Board-Spalten. Ältere Sortierungen bleiben alphabetisch; im Sortiermenü umstellbar.",
     "Neue Ansicht: + neben den Ansichtsreitern, dann eine der 13 Darstellungen wählen. Ansicht und Eigenschaften steuert Sichtbarkeit und Reihenfolge der Eigenschaften.",
-    "Ein Rechtsklick auf einen Ansichtsreiter öffnet sein Menü: Umbenennen, Duplizieren, Einstellungen …, Als Standardansicht festlegen, Nach links, Nach rechts und Ansicht löschen (die Einträge bleiben; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch per Ziehen neu anordnen, ein Doppelklick benennt sie um. {since=0.17.0} Einstellungen … → Darstellung macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.",
+    "Ein Rechtsklick auf einen Ansichtsreiter öffnet sein Menü: Umbenennen, Duplizieren, Einstellungen …, Als Standardansicht festlegen, Nach links, Nach rechts und Ansicht löschen (die Einträge bleiben; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch per Ziehen neu anordnen, ein Doppelklick benennt sie um. {since=0.17.0} Eine Beschreibung in den Einstellungen erscheint am Reiter. {since=0.18.0} Einstellungen … → Darstellung macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.",
     "Standardansicht: Die Ansicht beim ersten Öffnen (sonst die erste), mit einem Stern im Reiter. {since=0.17.1} Danach öffnet sich deine letzte, auf jedem Gerät; Links auf eine Ansicht gehen vor."
    ]
   },
@@ -21281,7 +21283,7 @@
    "anchor": "tabelle",
    "paragraphs": [
     "– Zellen direkt bearbeiten, Einträge über den Titel als Seite öffnen.",
-    "– Spalten an ihrer Überschrift auf eine andere Spalte ziehen – sie landen davor (blaue Linie) –, an den Rändern in der Breite ändern. Auf Touchscreens die Überschrift erst kurz halten. Ein Rechtsklick öffnet ihr Menü.",
+    "– Spalten an ihrer Überschrift auf eine andere Spalte ziehen – sie landen davor (blaue Linie) –, an den Rändern in der Breite ändern. Ein Rechtsklick (Touchscreens: kurz halten) öffnet ihr Menü.",
     "– Fußzeile {since=0.15.0}: Neuer Eintrag, darunter eine schmale Zeile mit Anzahl und Berechnungen unter ihren Spalten.",
     "– Gruppieren: Chip Gruppieren → Gruppieren nach (voreingestellt Keine Gruppierung) gruppiert die Tabelle, Untergruppen nach fügt eine Ebene hinzu und Weitere Ebenen … bis zu fünf. Gruppen lassen sich einklappen und zeigen Zusammenfassungen.",
     "– Spalten fixieren {since=0.15.0}: Die Titelspalte bleibt beim seitlichen Scrollen stehen. Spalte fixieren im Spaltenmenü hält weitere links fest, Fixierung lösen gibt sie frei; ihre Zellen bleiben bearbeitbar. Auf dem Smartphone bleibt nur die erste (höchstens 40 % breit).",
@@ -40655,11 +40657,12 @@
     "A click on the column header or View and properties opens the property dialog: name, type (one of 28 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to numeric formulas; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
     "A date's Time format Automatic follows the reader's time format; 24 hours or 12 hours applies to everyone. A formula with Format Date shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.16.0}",
     "Now beside them fills in today's date and current time in your time zone, once. {since=0.13.2}",
-    "You add a new property in any view with ⋯ → Add property …, in tables also with + at the end of the column headers. {since=0.13.0}",
+    "Add a property in any view with ⋯ → Add property …, in tables also with + after the headers. {since=0.13.0}",
     "In an open record: ⋯ → More → Adjust layout → + Property; to change one, click its handle (⋮⋮), then Edit property …. {since=0.18.0}",
-    "A number can have its own Unit (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. “12 kg” pasted or imported from CSV becomes 12. Values stay numbers for sorting, filters, sums, the CSV export and the API. Currency and percent have no unit. {since=0.11.6}",
-    "If a date needs no time, switch off With time in the property dialog. {since=0.10.0} Then + Time no longer appears for that property – not in table, record, forms, surveys, calendar or quick capture. Values with a time keep and show it, and Remove time stays available for them; the dialog counts them. The API and MCP refuse a new time; the CSV import, automations (\"Now\") and quick capture take the date only.",
-    "URL, email and phone properties show as links in tables, lists, boards, galleries and records: web addresses open in a new tab (shortened to host and path, the full address in the tooltip), email addresses in your mail app, phone numbers in your phone app. To change one, click the pencil next to the link (on hover or via Tab on a computer, always shown on phones) or the empty part of the cell; Enter saves, Esc discards. Only http:// and https:// addresses, email addresses and phone numbers become links – anything else stays plain text."
+    "A Description says what the property is for: when you point at its name, on phones with a tap on it in the record. {since=0.18.0}",
+    "A number can have its own Unit (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. “12 kg” pasted or imported from CSV becomes 12. Sorting, sums, CSV export and API use the plain number. Currency and percent have no unit. {since=0.11.6}",
+    "If a date needs no time, switch off With time in the property dialog. {since=0.10.0} Then + Time no longer appears for that property, also not in forms, the calendar or quick capture. Values with a time keep it and Remove time; the dialog counts them. The API and MCP refuse a new time; the CSV import, automations (\"Now\") and quick capture take the date only.",
+    "URL, email and phone properties show as links in tables, lists, boards, galleries and records: web addresses open in a new tab (shortened to host and path, the full address in the tooltip), email addresses in your mail app, phone numbers in your phone app. To change one, click the pencil next to the link (on hover on a computer) or the empty part of the cell; Enter saves, Esc discards. Anything but http(s):// addresses, email addresses and phone numbers stays plain text."
    ]
   },
   {
@@ -40668,13 +40671,14 @@
    "heading": "Column header menu",
    "anchor": "column-header-menu",
    "paragraphs": [
-    "Right-click the header of a column in a table (on touch screens hold it briefly and let go, from the keyboard ⇧ F10 or the context menu key) to open its menu:",
+    "Right-click the header of a column in a table (touch: hold briefly and let go; keyboard: ⇧ F10) to open its menu:",
     "– Edit property – like a click on the header.",
-    "– Sort ascending, Sort descending – the column becomes the view's first sort, other sorts stay after it.",
+    "– Sort ascending, Sort descending – the column becomes the view's first sort, others follow.",
     "– Add filter {since=0.17.0} – opens the filters with this column chosen.",
     "– Freeze column / Unfreeze column {since=0.15.0} – keeps it at the left (Table).",
     "– Hide column – as under Configure view; the title column always stays.",
-    "– Fit width to content – as wide as the header and the cells shown (80 to 800 px), also by double-clicking its edge. Fit all columns fits every visible one.",
+    "– Wrap cells / Do not wrap {since=0.18.0} – for this column only.",
+    "– Fit width to content – as wide as its contents (80 to 800 px), also by double-clicking its edge. Fit all columns fits every visible one.",
     "Edit property is missing in linked databases (edit it in the source database), everything else when you may not change the view."
    ]
   },
@@ -44371,7 +44375,7 @@
     "{since=0.12.0} Records without a value sort last, even descending.",
     "{since=0.14.3} Select and multi-select sort by the order of options, like the board columns. Older sorts stay alphabetical; switch them in the sort menu.",
     "New view: + next to the view tabs, then choose one of the 13 layouts. View and properties sets which properties show, and their order.",
-    "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records stay; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. {since=0.17.0} Settings … → Display turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
+    "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records stay; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. {since=0.17.0} A Description in its settings shows at the tab. {since=0.18.0} Settings … → Display turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
     "Default view: the view shown the first time; without it, the first one. {since=0.17.1} After that, your last one opens, on every device; a link to a view comes first. A star in the tab marks it; the view settings set it too."
    ]
   },
@@ -44397,7 +44401,7 @@
    "anchor": "table",
    "paragraphs": [
     "– Edit cells directly; open records as a page via their title.",
-    "– Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. On touch screens, hold the header briefly first. Right-click it for its menu.",
+    "– Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. Right-click (touch: hold briefly) for its menu.",
     "– Footer {since=0.15.0}: New record, below it one slim line with the count and each column's calculation under it.",
     "– Grouping: the Group chip → Group by (No grouping by default) groups the table, Sub-groups by adds a level and More levels … up to five. Groups fold and show summaries.",
     "– Freeze columns {since=0.15.0}: the title column stays in place when scrolling sideways. Freeze column in the column menu keeps more at the left, Unfreeze column lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).",

@@ -4497,7 +4497,7 @@ html {
 }
 /* One line per value in a table without "Zellen umbrechen"; the title and
    the opened record say all of it. */
-.data-table:not(.wrap-cells) td :is(.person-cell-name, .relation-name, .relation-links a) {
+.data-table td:not(.wrap-cell) :is(.person-cell-name, .relation-name, .relation-links a) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -9718,6 +9718,41 @@ h2:has(> .row-title-editor) .row-title-icon {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A property with a description (#2136): it shows at the name. */
+.described-name {
+  display: block;
+  padding: 0;
+  text-decoration: underline dotted var(--muted);
+  text-underline-offset: 4px;
+}
+.description-tip {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.description-tip strong {
+  display: block;
+}
+.context-menu-description {
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .row-property-value {
   display: block;
@@ -41048,20 +41083,23 @@ tr:hover .row-open-mark,
   }
 }
 /* "Zellen umbrechen" (#638, view.wrapCells, also in linked databases and
-   published tables): every cell shows its whole content – text wraps and
+   published tables; single columns: view.wrapFields, #2136): a cell shows
+   its whole content – text wraps and
    keeps its line breaks, the chips of multi-selects, relations and people
    wrap – and each row is as tall as its tallest cell, its cells aligned at
    the top. Cap: one huge value must not blow up the table, so a cell shows
    at most 10 lines and ends in "…" (line-clamp); chips, which are not
    lines of text, stop at the height of those 10 lines (max-height: 10 ×
    the 1.5 line height). Unset, the cells stay one line with an ellipsis. */
-.data-table.wrap-cells td {
-  white-space: normal;
-  overflow-wrap: anywhere;
+.data-table.some-wrap td {
   vertical-align: top;
   line-height: 1.5;
 }
-.data-table.wrap-cells :is(.cell-wrap, .row-title-text) {
+.data-table td.wrap-cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.data-table .wrap-cell :is(.cell-wrap, .row-title-text) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 10;
@@ -41071,14 +41109,14 @@ tr:hover .row-open-mark,
   white-space: pre-line;
   text-overflow: ellipsis;
 }
-.data-table.wrap-cells :is(.title-cell, .row-title-link) {
+.data-table .wrap-cell :is(.title-cell, .row-title-link) {
   align-items: flex-start;
 }
-.data-table.wrap-cells .row-title-link :is(.row-icon, .row-open-mark, .row-content-mark) {
+.data-table .wrap-cell .row-title-link :is(.row-icon, .row-open-mark, .row-content-mark) {
   margin-top: 2px;
 }
-.data-table.wrap-cells :is(.tag, .cell-link, .cell-link-text, .person-cell),
-.data-table.wrap-cells td .date-cell-text {
+.data-table .wrap-cell :is(.tag, .cell-link, .cell-link-text, .person-cell),
+.data-table .wrap-cell .date-cell-text {
   white-space: normal;
 }
 /* Files cells with "Zellen umbrechen" (#1311, components/file-thumbnails.tsx):
@@ -41087,7 +41125,7 @@ tr:hover .row-open-mark,
    other files stay chips after them. Not clamped to 10 lines like text: the
    cell shows at most 12 thumbnails and "+N". Each box has its size before
    its image loads, so the rows do not move. */
-.data-table.wrap-cells .cell-wrap.cell-files {
+.data-table .wrap-cell .cell-wrap.cell-files {
   display: block;
   max-height: none;
 }

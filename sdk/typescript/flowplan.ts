@@ -637,6 +637,7 @@ export type Field = {
   id: string;
   name: string;
   type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla" | "last_contact" | "next_step" | "button";
+  description?: string;
   options?: string[];
   tagOptions?: boolean;
   optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
@@ -734,6 +735,7 @@ export type Field = {
 export type View = {
   id: string;
   name: string;
+  description?: string;
   type: "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "form" | "chart" | "feed" | "sprint" | "study" | "checklist" | "flowlet";
   flowlet?: {
     pluginId: string;
@@ -876,6 +878,7 @@ export type View = {
   recordOpen?: "center" | "side" | "full";
   sidePanel?: "beside" | "over";
   wrapCells?: boolean;
+  wrapFields?: Record<string, boolean>;
   zebra?: boolean;
   tableStyle?: "classic" | "minimal";
   frozenFields?: string[];
@@ -5394,6 +5397,7 @@ export type CommandDatabaseUpdate = {
     id: string;
     name: string;
     type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla" | "last_contact" | "next_step" | "button";
+    description?: string;
     options?: string[];
     tagOptions?: boolean;
     optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
@@ -5489,6 +5493,7 @@ export type CommandDatabaseUpdate = {
   views?: ({
     id: string;
     name: string;
+    description?: string;
     type: "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "form" | "chart" | "feed" | "sprint" | "study" | "checklist" | "flowlet";
     flowlet?: {
       pluginId: string;
@@ -5631,6 +5636,7 @@ export type CommandDatabaseUpdate = {
     recordOpen?: "center" | "side" | "full";
     sidePanel?: "beside" | "over";
     wrapCells?: boolean;
+    wrapFields?: Record<string, boolean>;
     zebra?: boolean;
     tableStyle?: "classic" | "minimal";
     frozenFields?: string[];

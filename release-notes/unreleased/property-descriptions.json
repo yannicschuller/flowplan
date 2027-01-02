@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Beschreibungen für Eigenschaften und Ansichten: Sie erscheinen, wenn du auf den Namen zeigst.",
+  "en": "Descriptions for properties and views: they show when you point at the name.",
+  "fr": "Descriptions pour les propriétés et les vues : elles s’affichent au survol du nom.",
+  "zh": "属性和视图可以添加说明，指向名称时显示。",
+  "issues": [
+    2136
+  ]
+}

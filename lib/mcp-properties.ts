@@ -6,6 +6,7 @@
 // title rules, option renames that take the records along, relations,
 // rollups, AI properties, hidden properties kept as they are. What the
 // dialog checks in the browser before it sends (formulas) is checked here.
+import { DESCRIPTION_MAX } from "./field-descriptions";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { HttpError } from "./auth";
@@ -85,6 +86,7 @@ const SETTING_TYPES: Record<string, readonly FieldType[]> = {
 };
 const option = z.string().trim().min(1).max(100);
 export const propertySettings = {
+  description: z.string().trim().max(DESCRIPTION_MAX).optional().describe("every type: what the property is for, shown at its name (empty removes it)"),
   options: z.array(option).max(1000).optional().describe("select/multiselect: the options in their order (replaces the list)"),
   optionColors: z
     .record(option, z.enum(OPTION_COLORS))
@@ -188,6 +190,7 @@ function assertSettings(type: FieldType, change: PropertyChange) {
 // The plain settings of a change on the property (relations, rollups and
 // formulas follow in links()).
 function applySettings(field: Field, change: PropertyChange) {
+  if (change.description !== undefined) field.description = change.description || undefined;
   if (change.options !== undefined) field.options = cleanOptions(change.options);
   if (change.optionColors !== undefined) field.optionColors = { ...field.optionColors, ...change.optionColors };
   if (change.tagOptions !== undefined) field.tagOptions = change.tagOptions || undefined;

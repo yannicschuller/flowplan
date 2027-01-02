@@ -396,6 +396,8 @@ const fieldInfo = (f: Field, _: number, fields: Field[]) => ({
   type: f.type,
   // Formatted text (#126): the value is inline Markdown.
   ...(isFormattedText(f, fields) ? { markdown: true } : {}),
+  // What it is for (#2136).
+  ...(f.description ? { description: f.description } : {}),
   ...(f.options?.length ? { options: f.options } : {}),
   // Colours of the options (#242).
   ...(f.optionColors && Object.keys(f.optionColors).length ? { optionColors: f.optionColors } : {}),
