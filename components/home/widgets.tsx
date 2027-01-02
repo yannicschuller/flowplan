@@ -430,7 +430,9 @@ function RecentWidget({ widget, config }: Props<"recent">) {
   );
 }
 
-// A page as a card with a picture of its kind (the cards and the row).
+// The pictures of the cards: a page of any other kind shows a sheet.
+const MINI: Record<string, string> = { database: "board", folder: "folder", whiteboard: "whiteboard", journal: "journal", dashboard: "dashboard", notebook: "notebook", workflow: "workflow" };
+// A page as a card with a picture of its kind (the cards and the row) (#2132).
 function RecentCard({ page: p, index, note }: { page: Page; index: number; note: string }) {
   const t = useT();
   const env = useEnv();
@@ -438,19 +440,12 @@ function RecentCard({ page: p, index, note }: { page: Page; index: number; note:
     <button type="button" className="recent-card" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
       <div className={`recent-illustration illustration-${index % 4}`}>
         <PageIcon name={shownPageIcon(p.icon, p.kind)} size={38} />
-        {p.kind === "database" ? (
-          <div className="mini-board" aria-hidden>
-            <i />
-            <i />
-            <i />
-          </div>
-        ) : (
-          <div className="mini-document" aria-hidden>
-            <i />
-            <i />
-            <i />
-          </div>
-        )}
+        {/* Three strokes, drawn per kind (app/home-cards.css). */}
+        <div className={`mini-${MINI[p.kind] ?? "document"}`} aria-hidden>
+          <i />
+          <i />
+          <i />
+        </div>
       </div>
       <div className="recent-card-title">
         <PageIcon name={shownPageIcon(p.icon, p.kind)} />

@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Handy: „Tastatur ausblenden“ schließt die Tastatur auch, wenn gerade ein Bild oder Diagramm ausgewählt ist.",
+  "en": "Phones: “Hide keyboard” also closes the keyboard while a picture or a diagram is selected.",
+  "issues": [
+    2133
+  ]
+}

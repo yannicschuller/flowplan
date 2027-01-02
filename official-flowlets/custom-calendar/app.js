@@ -12,7 +12,6 @@
   const C = calendar;
   const SOURCE = "events";
   const COLOURS = 6;
-  const LANES = 3;
   // From here on the names of years fold up and get a search field.
   const MANY = 8;
 
@@ -155,7 +154,7 @@
       return answer;
     }
   }
-  const values = (start, end) => ({ day: start, ...Object.fromEntries(linked().map((k) => [k, part(k, start)])), ...(end !== null && mapped("end") ? { end } : {}), ...(mapped("dateText") ? { dateText: kit.clip(C.period(cal, start, end ?? start), 480) } : {}) });
+  const values = (start, end) => ({ day: start, ...Object.fromEntries(linked().map((k) => [k, part(k, start)])), ...(end !== null && mapped("end") ? { end } : {}), ...(mapped("dateText") ? { dateText: kit.clip(C.period(cal, start, end ?? start), 480) } : {}), ...(mapped("shortText") ? { shortText: kit.clip(C.period(cal, start, end ?? start, C.short), 480) } : {}) });
   const mapped = (property) => !!kit.info.bindings[SOURCE]?.properties.includes(property);
 
   // Shown at once, taken back when Flowplan refuses it.
@@ -433,8 +432,8 @@
     const d = C.toDate(cal, n);
     const here = laid.filter((e) => e.start <= n && e.end >= n);
     const isToday = storyToday() === n;
-    const slots = Array.from({ length: Math.min(LANES, Math.max(0, ...here.map((e) => e.lane + 1))) }, (_, lane) => here.find((e) => e.lane === lane));
-    const more = here.filter((e) => e.lane >= LANES).length;
+    const slots = Array.from({ length: Math.min(cal.lanes, Math.max(0, ...here.map((e) => e.lane + 1))) }, (_, lane) => here.find((e) => e.lane === lane));
+    const more = here.filter((e) => e.lane >= cal.lanes).length;
     const label = [C.format(cal, n), isToday && t("heute in der Geschichte", "the story's today"), here.length && `${count(here.length, t("1 Ereignis", "1 event"), t("# Ereignisse", "# events"))}: ${here.map((e) => e.title).join(", ")}`].filter(Boolean).join(". ");
     return h(
       "td",
@@ -466,7 +465,7 @@
                   "div",
                   {
                     key: e.id,
-                    class: `chip${e.start < n ? " before" : ""}${e.end > n ? " after" : ""}`,
+                    class: `chip${e.start < n ? " before" : ""}${e.end > n ? " after" : ""}${cal.wrap && e.start === e.end ? " whole" : ""}`,
                     style: { "--c": colour(e.type) },
                     title: e.title,
                     draggable: canChange() ? "true" : undefined,
@@ -518,7 +517,7 @@
           { key: "body" },
           rows.map((row, i) => {
             const days = row.filter((n) => n !== null);
-            const laid = C.lanes(dated, days[0], days[days.length - 1]);
+            const laid = C.lanes(dated, days[0], days[days.length - 1], cal.wrap);
             return [h("tr", { key: `week-${i}` }, row.map((n) => dayCell(n, row.length, laid, focusable))), selected !== null && days.includes(selected) && panel(selected, dated)];
           }),
         ),
@@ -707,8 +706,8 @@
   // taken from a pasted one.
   function pasted(value) {
     try {
-      const { week, start, months, first, era, before, format, years, eras, zero } = JSON.parse(value);
-      const next = { week, start, months, first, era, before, format, ...(years ? { years } : {}), ...(eras ? { eras, zero } : {}) };
+      const { week, start, months, first, era, before, format, years, eras, zero, short, show, wrap } = JSON.parse(value);
+      const next = { week, start, months, first, era, before, format, ...(years ? { years } : {}), ...(eras ? { eras, zero } : {}), ...(short ? { short } : {}), ...(show ? { show } : {}), ...(wrap ? { wrap } : {}) };
       return C.make(next) ? next : null;
     } catch {
       return null;
@@ -865,12 +864,59 @@
       ),
     );
   }
+  // How a date is written, piece by piece; "short": the second date as text.
+  // Until somebody changes it, the short one follows the other.
+  function wording(key, next) {
+    const short = key === "short";
+    const way = short ? (draft.short ?? C.brief(draft)) : draft;
+    const change = (what) => edit((d) => what(short ? (d.short ??= C.brief(d)) : d));
+    const names = pieces();
+    const piece = (i) => t(`Stück ${i + 1}`, `piece ${i + 1}`) + (short ? t(" des kurzen Datums", " of the short date") : "");
+    const line = (label, value, onchange, more) => h("input", { class: "fp-input", "aria-label": label, value, autocomplete: "off", maxlength: 40, oninput: (e) => change((w) => onchange(w, e.target.value)), ...more });
+    const last = way.format.length - 1;
+    const move = (by, i) => () => {
+      const to = i + by;
+      kit.focus(`${key}-${(by < 0 && to > 0) || to === last ? "up" : "down"}-${to}`);
+      change((w) => swap(w.format, i, by));
+    };
+    return h(
+      "fieldset",
+      { key },
+      h("legend", null, short ? t("So steht das kurze Datum da", "How the short date is written") : t("So steht ein Datum da", "How a date is written"), h("small", { class: "fp-muted" }, short ? t("Für die Eigenschaft „Short date as text“.", "For the property “Short date as text”.") : t("Stück für Stück, mit deinem Text danach. Leerzeichen zählen mit.", "Piece by piece, with your text after each. Spaces count."))),
+      h("p", { class: "result", role: "status" }, next ? (short ? C.short : C.format)(next, storyToday() ?? 0) : "…"),
+      h("label", { class: "piece" }, h("span", { class: "fp-muted kit-small" }, t("Text davor", "Text before")), line(short ? t("Text vor dem kurzen Datum", "Text before the short date") : t("Text vor dem Datum", "Text before the date"), way.before || "", (w, v) => (w.before = v))),
+      h(
+        "ol",
+        { class: "pieces" },
+        way.format.map((f, i) =>
+          h(
+            "li",
+            null,
+            kit.select({ value: f.p, label: piece(i).replace(/^p/, "P"), focus: `${key}-piece-${i}`, options: Object.entries(names), onpick: (v) => change((w) => (w.format[i].p = v)) }),
+            C.NUMBERS.includes(f.p) ? kit.select({ value: f.s || "plain", label: t(`Schreibweise von ${piece(i)}`, `Style of ${piece(i)}`), class: "style", options: [["plain", "1"], ["th", "1st"], ["dot", "1."]], onpick: (v) => change((w) => (w.format[i].s = v)) }) : h("span", { class: "style" }),
+            line(t(`Text nach ${piece(i)}`, `Text after ${piece(i)}`), f.a || "", (w, v) => (w.format[i].a = v), { placeholder: t("Text danach", "Text after it") }),
+            icon(t(`${piece(i)} nach oben`, `Move ${piece(i)} up`), "↑", move(-1, i), { disabled: i === 0, "data-focus": `${key}-up-${i}` }),
+            icon(t(`${piece(i)} nach unten`, `Move ${piece(i)} down`), "↓", move(1, i), { disabled: i === last, "data-focus": `${key}-down-${i}` }),
+            last > 0 && icon(t(`${piece(i)} löschen`, `Delete ${piece(i)}`), "×", () => change((w) => w.format.splice(i, 1))),
+          ),
+        ),
+      ),
+      button(t("Stück hinzufügen", "Add a piece"), () => (kit.focus(`${key}-piece-${way.format.length}`), change((w) => w.format.push({ p: "day", a: " " }))), { disabled: way.format.length >= C.LIMITS.format, ...(short ? { "aria-label": t("Stück zum kurzen Datum hinzufügen", "Add a piece to the short date") } : {}) }),
+    );
+  }
+  const monthView = () =>
+    h(
+      "fieldset",
+      { key: "view" },
+      h("legend", null, t("Ereignisse im Monat", "Events in the month")),
+      h("label", { class: "kit-row" }, t("Ereignisse je Tag", "Events per day"), kit.select({ value: C.SHOWN.includes(draft.show) ? draft.show : C.SHOWN[0], label: t("Ereignisse je Tag", "Events per day"), options: C.SHOWN.map((n) => [n, String(n)]), onpick: (v) => edit((d) => (d.show = Number(v))) })),
+      h("label", { class: "kit-row" }, h("input", { type: "checkbox", checked: !!draft.wrap, onchange: (e) => edit((d) => (d.wrap = e.target.checked)) }), t("Lange Namen in mehreren Zeilen zeigen", "Show long names on several lines")),
+    );
   function settings(dated) {
     const wrong = C.problem(draft);
     const next = C.make(draft);
     const sum = draft.months.reduce((n, m) => n + (Number(m.d) || 0), 0);
     const after = wrong ? [] : consequences(next, dated);
-    const names = pieces();
     const years = draft.years ?? [];
     return h(
       "section",
@@ -938,29 +984,9 @@
           years.length > 0 && !draft.format.some((f) => f.p === "yearName") && h("small", { class: "fp-muted" }, t("Im Datum steht er mit dem Stück „Name des Jahres“.", "Dates show it with the piece “Name of the year”.")),
         ),
       ),
-      h(
-        "fieldset",
-        { key: "format" },
-        h("legend", null, t("So steht ein Datum da", "How a date is written"), h("small", { class: "fp-muted" }, t("Stück für Stück, mit deinem Text danach. Leerzeichen zählen mit.", "Piece by piece, with your text after each. Spaces count."))),
-        h("p", { class: "result", role: "status" }, next ? C.format(next, storyToday() ?? 0) : "…"),
-        h("label", { class: "piece" }, h("span", { class: "fp-muted kit-small" }, t("Text davor", "Text before")), input(t("Text vor dem Datum", "Text before the date"), draft.before, (d, v) => (d.before = v), { maxlength: 40 })),
-        h(
-          "ol",
-          { class: "pieces" },
-          draft.format.map((f, i) =>
-            h(
-              "li",
-              null,
-              kit.select({ value: f.p, label: t(`Stück ${i + 1}`, `Piece ${i + 1}`), focus: `piece-${i}`, options: Object.entries(names), onpick: (v) => edit((d) => (d.format[i].p = v)) }),
-              C.NUMBERS.includes(f.p) ? kit.select({ value: f.s || "plain", label: t(`Schreibweise von Stück ${i + 1}`, `Style of piece ${i + 1}`), class: "style", options: [["plain", "1"], ["th", "1st"], ["dot", "1."]], onpick: (v) => edit((d) => (d.format[i].s = v)) }) : h("span", { class: "style" }),
-              input(t(`Text nach Stück ${i + 1}`, `Text after piece ${i + 1}`), f.a || "", (d, v) => (d.format[i].a = v), { maxlength: 40, placeholder: t("Text danach", "Text after it") }),
-              order(t(`Stück ${i + 1}`, `piece ${i + 1}`), "format", i, draft.format),
-              draft.format.length > 1 && icon(t(`Stück ${i + 1} löschen`, `Delete piece ${i + 1}`), "×", () => edit((d) => d.format.splice(i, 1))),
-            ),
-          ),
-        ),
-        button(t("Stück hinzufügen", "Add a piece"), () => (kit.focus(`piece-${draft.format.length}`), edit((d) => d.format.push({ p: "day", a: " " }))), { disabled: draft.format.length >= C.LIMITS.format }),
-      ),
+      wording("format", next),
+      mapped("shortText") && wording("short", next),
+      list && monthView(),
       h(
         "footer",
         { key: "save" },
@@ -1019,6 +1045,7 @@
     ["End day", t("freiwillig: letzter Tag (Zahl)", "optional: the last day (number)")],
     ["Kind", t("freiwillig: Auswahl für die Farbe", "optional: a select for the colour")],
     ["Date as text", t("freiwillig: Text, bekommt das fertige Datum für deine Tabellen", "optional: a text that gets the written date, for your tables")],
+    ["Short date as text", t("freiwillig: noch ein Text, für eine kürzere Schreibweise", "optional: another text, for a shorter way of writing it")],
     ["Year, Month, Day of month", t("freiwillig: Zahlen, um das Datum im Eintrag oder in der Tabelle zu ändern", "optional: numbers, to change the date in the record or the table")],
     ["Week, Weekday", t("freiwillig: Zahlen, statt „Day of month“", "optional: numbers, instead of “Day of month”")],
     ["Era", t("freiwillig: Auswahl mit den Namen deiner Zeitalter", "optional: a select with the names of your eras")],

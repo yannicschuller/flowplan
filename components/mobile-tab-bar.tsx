@@ -57,6 +57,8 @@ let measureKeyboard: (() => void) | null = null;
 export function remeasureKeyboard() {
   measureKeyboard?.();
 }
+// What the last measurement said.
+export const softKeyboardIsOpen = () => keyboardOpen;
 const SCROLLING = /^(auto|scroll|overlay)$/;
 // The nearest element around `from` that scrolls vertically.
 export function scrollPane(from: Element | null): HTMLElement | null {
