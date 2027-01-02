@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Notizbücher: Die Übersicht spricht überall von Blättern, auch im Reiter („Blätter“ statt „Seiten“) und im Menü („Blatt als Kapitel markieren“).",
+  "en": "Notebooks: the overview says sheet everywhere, also on its tab (“Sheets” instead of “Pages”) and in the menu (“Mark sheet as a chapter”).",
+  "fr": "Carnets : l’aperçu parle partout de feuilles, aussi dans l’onglet (« Feuilles » au lieu de « Pages ») et dans le menu (« Marquer la feuille comme chapitre »).",
+  "zh": "笔记本：德语和英语界面的概览、标签页和菜单现在统一使用“纸张”（Blatt / Sheet）一词。",
+  "issues": [
+    2081
+  ]
+}

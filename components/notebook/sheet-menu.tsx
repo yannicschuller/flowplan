@@ -33,7 +33,7 @@ export function sheetMenuItems(t: (de: string, en: string) => string, can: Sheet
   const entry = (icon: ReactElement, label: string, act: Act | undefined, danger?: boolean): ContextMenuItem[] =>
     act ? [{ icon, label, ...(danger ? { danger } : {}), ...(typeof act === "function" ? { run: act } : act) }] : [];
   const rarer = [
-    ...entry(<ListBullets />, t("Seite als Kapitel markieren …", "Mark page as a chapter …"), can.chapter),
+    ...entry(<ListBullets />, t("Blatt als Kapitel markieren …", "Mark sheet as a chapter …"), can.chapter),
     ...entry(<LinkSimple />, t("Link einfügen …", "Insert link …"), can.link),
     ...entry(<FilePdf />, t("PDF davor einfügen …", "Insert PDF before …"), can.pdfBefore),
     ...entry(<FilePdf />, t("PDF danach einfügen …", "Insert PDF after …"), can.pdfAfter),

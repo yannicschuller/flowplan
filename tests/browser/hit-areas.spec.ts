@@ -20,7 +20,7 @@ const MIN = 44;
 const SEAM = 4;
 // Interactive elements that may stay smaller, each with its reason.
 const ALLOWED: { selector: string; reason: string }[] = [
-  { selector: ".ProseMirror a, .read-only-document a, p a, li > a:not([class]), small a", reason: "links inside running text: the line height is the text's" },
+  { selector: ".ProseMirror a, .read-only-document a, p a, li > a:not([class]), small a, .inbox-line.formatted :is(a, .mention)", reason: "links and mentions inside running text: the line height is the text's" },
   { selector: ".sheet-handle", reason: "the grab handle is a strip across the sheet, not a target" },
   { selector: "nextjs-portal, [data-nextjs-toast]", reason: "the development overlay of Next.js" },
 ];
@@ -532,7 +532,7 @@ test("a notebook's table of contents and search reach 44 × 44 px on a phone", a
   await page.goto(`/#page=${id}`);
   await expect(page.locator(".notebook-sheet")).toHaveCount(1, { timeout: 30_000 });
   await page.getByRole("button", { name: "Alle Blätter und Inhalt" }).tap();
-  const overview = page.getByRole("dialog", { name: "Seitenübersicht" });
+  const overview = page.getByRole("dialog", { name: "Blattübersicht" });
   const search = overview.getByRole("searchbox", { name: "Im Notizbuch suchen" });
   await search.fill("Zellteilung");
   await expect(overview.getByText("1 von 1")).toBeVisible();
@@ -799,10 +799,12 @@ test("the lists of sub-spaces and sub-pages and a journal day's bar reach 44 × 
     ],
     views: [{ id: "calendar", name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "start" }],
   });
-  for (const title of ["Zahnarzt", "Designsystem dokumentieren und abstimmen"]) await command(page, { action: "row.create", pageId: calendar.id, cells: { title, start: today } });
+  // Names of their own: the workspace is shared, and other runs leave appointments on today.
+  const stamp = Date.now();
+  for (const title of [`Zahnarzt ${stamp}`, `Designsystem dokumentieren und abstimmen ${stamp}`]) await command(page, { action: "row.create", pageId: calendar.id, cells: { title, start: today } });
   await page.goto(`/#page=${dayId}`);
   const bar = page.locator(".journal-daybar");
-  const events = bar.locator(".journal-daybar-events li > a:not(.meeting-note-link)");
+  const events = bar.locator(".journal-daybar-events li > a:not(.meeting-note-link)", { hasText: String(stamp) });
   await expect(events).toHaveCount(2, { timeout: 30_000 });
   await expect(bar.getByRole("link", { name: "Karte" })).toBeVisible();
   found.push(...report("day bar", await smallTargets(page, ".journal-daybar")));

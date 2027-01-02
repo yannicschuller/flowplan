@@ -822,7 +822,7 @@ export default function NotebookView({
     if (result === "failed") setNotice({ text: t("Die Handschrift konnte nicht erkannt werden.", "The handwriting could not be recognised."), error: true });
   };
 
-  // ---- Page overview, presenting, following ----
+  // ---- Sheet overview, presenting, following ----
   const [overview, setOverview] = useState<"pages" | "outline" | null>(null);
   const live = useNotebookLive(pageId, member);
   // Presenting (follow: null) or following someone (their user id).
@@ -1025,8 +1025,8 @@ export default function NotebookView({
             type="button"
             className={`icon-button${thumbs ? " active" : ""}`}
             aria-pressed={thumbs}
-            aria-label={t("Seitenübersicht", "Page overview")}
-            title={t("Seitenübersicht", "Page overview")}
+            aria-label={t("Blattübersicht", "Sheet overview")}
+            title={t("Blattübersicht", "Sheet overview")}
             onClick={toggleThumbs}
           >
             <SidebarSimple size={18} />
@@ -1254,7 +1254,7 @@ export default function NotebookView({
       )}
       <div className="notebook-body">
         {thumbs && (
-          <nav className="notebook-thumbs" aria-label={t("Seitenübersicht", "Page overview")}>
+          <nav className="notebook-thumbs" aria-label={t("Blattübersicht", "Sheet overview")}>
             <ol>
               {sheets.map((sheet, index) => {
                 const size = sizes.get(sheet.id)!;
@@ -1561,7 +1561,7 @@ export default function NotebookView({
       </Modal>
       <TitleDialog
         open={!!titleFor}
-        title={titleFor?.kind === "chapter" ? t("Seite als Kapitel markieren", "Mark page as a chapter") : t("Blatt umbenennen", "Rename sheet")}
+        title={titleFor?.kind === "chapter" ? t("Blatt als Kapitel markieren", "Mark sheet as a chapter") : t("Blatt umbenennen", "Rename sheet")}
         label={titleFor?.kind === "chapter" ? t("Titel des Kapitels", "Chapter title") : t("Titel des Blatts", "Sheet title")}
         hint={
           titleFor?.kind === "chapter"

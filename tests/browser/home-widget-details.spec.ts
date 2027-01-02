@@ -67,7 +67,7 @@ test("In deinem Arbeitsbereich: a property chosen in the settings shows below th
 
   await page.getByRole("button", { name: "Anpassen", exact: true }).click();
   await page.getByRole("button", { name: "Die Welt einstellen" }).click();
-  const settings = page.getByRole("dialog", { name: "In deinem Arbeitsbereich einstellen" });
+  const settings = page.getByRole("dialog", { name: "„In deinem Arbeitsbereich“ einstellen" });
   const choice = settings.getByRole("combobox", { name: "Eigenschaft unter dem Namen" });
   await expect(choice).toHaveValue("");
   await choice.selectOption(property);

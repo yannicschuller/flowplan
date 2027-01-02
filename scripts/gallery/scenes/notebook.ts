@@ -225,8 +225,8 @@ async function biology(page: Page, ctx: SceneContext) {
 const controls = (page: Page) => page.getByRole("toolbar", { name: "Notebook", exact: true });
 // The strip with every sheet: beside the sheets on wide screens, opened over them on phones.
 async function sheetStrip(page: Page) {
-  const strip = page.getByRole("navigation", { name: "Page overview" });
-  if (page.viewportSize()!.width < 1100 && !(await strip.isVisible())) await button(controls(page), "Page overview").click();
+  const strip = page.getByRole("navigation", { name: "Sheet overview" });
+  if (page.viewportSize()!.width < 1100 && !(await strip.isVisible())) await button(controls(page), "Sheet overview").click();
   await strip.waitFor();
   return strip;
 }
@@ -445,7 +445,7 @@ export const notebookScenes: Scene[] = [
       await biology(page, ctx);
       await sheetAction(page, 2);
       await secondLevel(page);
-      await page.getByRole("menuitem", { name: "Mark page as a chapter …" }).waitFor();
+      await page.getByRole("menuitem", { name: "Mark sheet as a chapter …" }).waitFor();
     },
   },
   {
@@ -456,7 +456,7 @@ export const notebookScenes: Scene[] = [
     steps: async (page, ctx) => {
       await biology(page, ctx);
       await button(controls(page), "All sheets and contents").click();
-      const overview = dialog(page, "Page overview");
+      const overview = dialog(page, "Sheet overview");
       await button(overview, "Actions for sheet 2").click();
       await page.getByRole("menuitem", { name: "Duplicate" }).waitFor();
     },
@@ -480,7 +480,7 @@ export const notebookScenes: Scene[] = [
     steps: async (page, ctx) => {
       await biology(page, ctx);
       await button(controls(page), "All sheets and contents").click();
-      const overview = dialog(page, "Page overview");
+      const overview = dialog(page, "Sheet overview");
       await button(overview, "Select").click();
       await button(overview, "Sheet 2: Light reactions").click();
       await button(overview, "Sheet 3: Calvin cycle, Bookmark").click();
@@ -498,7 +498,7 @@ export const notebookScenes: Scene[] = [
         await ctx.command({ action: "notebook.outline.add", pageId: id, sheetId: sheets[sheet], title, level, ...(y ? { y } : {}) });
       await openNotebook(page, ctx, id);
       await moreAction(page, "Table of contents");
-      await dialog(page, "Page overview").getByText("Cells divide").first().waitFor();
+      await dialog(page, "Sheet overview").getByText("Cells divide").first().waitFor();
     },
   },
   // A link on a sheet to another page; the pages to choose from are given:

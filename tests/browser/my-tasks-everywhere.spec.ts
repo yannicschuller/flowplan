@@ -112,8 +112,10 @@ test("Board: a card dragged or moved with “Verschieben nach …” gets the co
         (window as unknown as Record<string, string>).dragIsolation = getComputedStyle(li).isolation;
       });
     });
-    // Dragged to "Heute": due today.
-    await card("Überfällig").dragTo(column("Heute"));
+    // Dragged to "Heute": due today. Dropped at the column's head: with many
+    // tasks due today its middle lies below the window, and a page scrolled
+    // between pressing and moving the mouse starts no drag.
+    await card("Überfällig").dragTo(column("Heute").getByRole("heading"));
     await expect(card("Heute")).toBeVisible();
     // Not left faded as if still dragged (#822).
     await expect(card("Heute")).not.toHaveClass(/dragging/);

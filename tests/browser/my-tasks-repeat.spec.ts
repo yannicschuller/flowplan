@@ -204,7 +204,10 @@ test("Phones: 'Wiederholen …' from the long press opens a bottom sheet", async
   // The weekdays: seven equal targets for a finger in one row; one week is "Woche" (#2060).
   await dialog.getByRole("combobox", { name: "Wiederholen" }).selectOption("weekly");
   await expect(dialog.locator(".my-task-repeat-every")).toHaveText(/^alle\s*Woche$/);
-  const days = await dialog.getByRole("group", { name: "Wochentage" }).getByRole("button").evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), width: r.width, height: r.height })));
+  const days = await dialog.getByRole("group", { name: "Wochentage" }).getByRole("button").evaluateAll((all) =>
+    // (To a tenth: while the sheet still glides in, 44 px can read 43.99997.)
+    all.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10 })),
+  );
   expect(days).toHaveLength(7);
   expect(new Set(days.map((d) => d.top)).size).toBe(1);
   for (const d of days) {
