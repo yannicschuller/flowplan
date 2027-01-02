@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Mehrere Fotos, die du zusammen in eine Seite ziehst, behalten ihre Reihenfolge jetzt auch, wenn währenddessen jemand anderes auf der Seite schreibt.",
+  "en": "Several photos dropped into a page together now keep their order even while somebody else is writing on that page.",
+  "fr": "Plusieurs photos déposées ensemble dans une page gardent maintenant leur ordre, même quand quelqu’un d’autre y écrit en même temps.",
+  "zh": "一次拖入页面的多张照片，即使其他人同时在该页面上编辑，现在也会保持原来的顺序。",
+  "issues": []
+}

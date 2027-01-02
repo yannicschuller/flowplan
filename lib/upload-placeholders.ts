@@ -15,8 +15,9 @@ import { sizeText } from "./size-text";
 
 // `passed`: a file dropped after this one at the same place landed already.
 // `typed`: someone here writes on where it was dropped.
-type Entry = { pos: number; anchor: Y.RelativePosition | null; element: HTMLElement; passed?: boolean; typed?: boolean };
-type Meta = { add: { id: string; pos: number; anchor: Y.RelativePosition | null; element: HTMLElement } } | { remove: string };
+// `anchor`: the place in the shared document, taken before each change of it.
+type Entry = { pos: number; anchor?: Y.RelativePosition | null; element: HTMLElement; passed?: boolean; typed?: boolean };
+type Meta = { add: { id: string; pos: number; element: HTMLElement } } | { remove: string };
 const key = new PluginKey<Map<string, Entry>>("uploadPlaceholders");
 
 type SyncState = {
@@ -67,12 +68,35 @@ function written(tr: Transaction) {
 function beside(entry: Entry, tr: Transaction, state: EditorState, range: { from: number; to: number }, before: boolean): Entry {
   const moved = move(entry, tr, state);
   const pos = before ? Math.min(tr.mapping.map(entry.pos, -1), range.from) : Math.max(moved.pos, range.to);
-  // The Yjs position still means the old place.
-  return { ...moved, typed: entry.typed, pos, anchor: pos === moved.pos ? moved.anchor : null, passed: moved.passed || before };
+  return { ...moved, typed: entry.typed, pos, passed: moved.passed || before };
+}
+
+// Before the shared document changes: where each file goes now. Taken only
+// when it was dropped, the place was the old one as soon as another file of
+// the same drop had landed, and what somebody else wrote put this one in
+// front of it. (A change of one's own takes places nobody reads: the editor
+// is ahead of the shared document then, and the next change takes new ones.)
+function anchorEntries(state: EditorState) {
+  const entries = key.getState(state);
+  if (!entries?.size) return;
+  const sync = syncOf(state);
+  for (const entry of entries.values())
+    try {
+      entry.anchor = sync && absolutePositionToRelativePosition(entry.pos, sync.type, sync.binding!.mapping);
+    } catch {
+      entry.anchor = null;
+    }
 }
 
 export const uploadPlaceholderPlugin = new Plugin<Map<string, Entry>>({
   key,
+  view(view) {
+    const doc = (ySyncPluginKey.getState(view.state) as SyncState | undefined)?.doc;
+    if (!doc) return {};
+    const take = () => anchorEntries(view.state);
+    doc.on("beforeAllTransactions", take);
+    return { destroy: () => doc.off("beforeAllTransactions", take) };
+  },
   state: {
     init: () => new Map(),
     apply(tr, previous, _old, state) {
@@ -86,7 +110,7 @@ export const uploadPlaceholderPlugin = new Plugin<Map<string, Entry>>({
         if (entry === lands) before = false;
         next.set(id, !tr.docChanged ? entry : range && entry.pos === lands.pos ? beside(entry, tr, state, range, before) : move(entry, tr, state));
       }
-      if (meta && "add" in meta) next.set(meta.add.id, { pos: meta.add.pos, anchor: meta.add.anchor, element: meta.add.element });
+      if (meta && "add" in meta) next.set(meta.add.id, { pos: meta.add.pos, element: meta.add.element });
       if (meta && "remove" in meta) next.delete(meta.remove);
       return next;
     },
@@ -260,15 +284,7 @@ export function addPlaceholder(view: EditorView, name: string, size: number, tex
     status.textContent = `${percent(share)} · ${of}`;
   };
   progress(0, size);
-  const sync = syncOf(view.state);
-  let anchor: Y.RelativePosition | null = null;
-  if (sync)
-    try {
-      anchor = absolutePositionToRelativePosition(pos, sync.type, sync.binding!.mapping);
-    } catch {
-      anchor = null;
-    }
-  view.dispatch(view.state.tr.setMeta(key, { add: { id, pos, anchor, element } } satisfies Meta).setMeta("addToHistory", false));
+  view.dispatch(view.state.tr.setMeta(key, { add: { id, pos, element } } satisfies Meta).setMeta("addToHistory", false));
   return {
     id,
     progress,
