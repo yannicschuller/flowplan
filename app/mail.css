@@ -374,7 +374,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 var(--space-2);
+  gap: 0 var(--space-1);
   padding: var(--space-3) var(--space-3) var(--space-2);
 }
 .mail-list-title {
@@ -397,6 +397,10 @@
   gap: var(--space-1);
   flex: none;
   margin-inline-start: auto;
+}
+/* The focus ring around the gear beside it (5 px) stays clear of it. */
+.mail-list-tools > .ui-button-primary {
+  margin-inline-start: var(--space-1);
 }
 .mail-search {
   display: flex;
@@ -1404,8 +1408,15 @@ html.keyboard-docked .mail-compose-foot {
     min-width: var(--control-touch);
     min-height: var(--control-touch);
   }
+  /* The 44 px targets bring their own air. */
+  .mail-list-head {
+    column-gap: 0;
+  }
   .mail-list-tools {
     gap: 0;
+  }
+  .mail-list-tools > .ui-button-primary {
+    margin-inline-start: var(--space-2);
   }
   .mail-reader-bar {
     flex-wrap: nowrap;

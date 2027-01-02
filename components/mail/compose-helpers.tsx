@@ -7,6 +7,7 @@
 // suggestions in the browser.
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { PencilSimple, Plus, Trash } from "@phosphor-icons/react";
+import { excerpt } from "@/lib/excerpt";
 import { MAX_SNIPPETS, SNIPPET_NAME_MAX, SNIPPET_SUBJECT_MAX, SNIPPET_TEXT_MAX, type MailSnippet } from "@/lib/mail-app/accounts";
 import type { Address } from "@/lib/mail-app/addresses";
 import { contactsFromRecords, matchSnippets, newSnippetId } from "@/lib/mail-app/compose";
@@ -80,7 +81,7 @@ export function SnippetSuggestions({ id, items, active, onChoose }: { id: string
           }}
         >
           <span>{s.name}</span>
-          <span className="muted">{s.text.replace(/\s+/g, " ").slice(0, 80)}</span>
+          <span className="muted">{excerpt(s.text, 80)}</span>
         </li>
       ))}
     </ul>
@@ -180,7 +181,7 @@ export function SnippetsEditor() {
             <li key={s.id}>
               <span className="mail-snippets-name">/{s.name}</span>
               {s.subject && <span className="mail-snippets-kind">{t("Vorlage", "Template")}</span>}
-              <span className="muted mail-snippets-text">{s.text.replace(/\s+/g, " ").slice(0, 60)}</span>
+              <span className="muted mail-snippets-text">{excerpt(s.text, 60)}</span>
               <IconButton size="sm" label={t(`„${s.name}“ bearbeiten`, `Edit “${s.name}”`)} icon={<PencilSimple size={14} />} onClick={() => setEditing(s)} />
               <IconButton size="sm" label={t(`„${s.name}“ löschen`, `Delete “${s.name}”`)} icon={<Trash size={14} />} onClick={() => void remove(s)} />
             </li>
