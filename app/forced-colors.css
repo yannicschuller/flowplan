@@ -8,10 +8,15 @@
   [role="menuitemradio"][aria-checked="true"][class*="swatch"],
   [role="tab"][aria-selected="true"],
   [role="option"][aria-selected="true"],
+  :where(a, button):not(:where(.breadcrumb-link, .public-breadcrumb-current))[aria-current="page"],
   .chip.active,
   .segmented label:has(input:checked) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+  /* A tab's own line along the bottom would be painted over its frame. */
+  :is(.settings-tabs, .mon-tabs, .tabs-strip) [role="tab"][aria-selected="true"]::after {
+    display: none;
   }
   /* The entry the arrow keys are on; fields that show the focus by their
      border and glow. */
@@ -27,6 +32,10 @@
   :is(button, a, summary, [role="tab"], [role="radio"], [role="option"]):focus-visible {
     outline: 3px solid CanvasText;
     outline-offset: 1px;
+  }
+  /* The mark of a setting's level: its shape tells it. */
+  .level-dot {
+    background: CanvasText;
   }
   /* The bars of a placeholder. */
   .sk {

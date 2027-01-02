@@ -50,3 +50,16 @@ test("notification kinds are switched per channel in the settings", async ({
   expect(restored.ok()).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// Every other colour gives way in a contrast theme (Windows), and with it the
+// mark of a setting's level went: a shape in the colour of the page.
+test("a contrast theme keeps the marks of the settings' levels", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Contrast themes are emulated in Chromium.");
+  await page.request.post("/api/auth/demo", { headers: { origin: process.env.TEST_BASE_URL || "http://127.0.0.1:3000" } });
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/#settings/notifications");
+  const mark = page.locator("#kinds .level-dot").first();
+  await expect(mark).toBeVisible();
+  const [shape, text] = await mark.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(document.body).color]);
+  expect(shape).toBe(text);
+});
