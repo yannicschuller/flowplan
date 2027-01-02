@@ -19,6 +19,7 @@ import { reanchorAfterLayout } from "@/lib/whiteboard-connect";
 import {
   RELATION_GRAPH_MAX_DEPTH,
   RELATION_GRAPH_MAX_NODES,
+  changedFrameTitle,
   frameGraphSpec,
   graphQuery,
   guessRole,
@@ -206,7 +207,8 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
     try {
       if (frame && saved) {
         // Editing a graph: the frame keeps its place and takes the new choice.
-        board.transact(() => board.setProps(frame.id, { relationGraph: spec, ...(offer?.start.frame ? { text: offer.start.frame } : {}) }));
+        const text = changedFrameTitle(saved, spec, offer?.start.frame || "", t("Ohne Titel", "Untitled"));
+        board.transact(() => board.setProps(frame.id, { relationGraph: spec, ...(text ? { text } : {}) }));
         await rerunRelationGraph(board, { ...frame, relationGraph: spec }, t, true);
       } else await insertGraph(board, spec, t);
       onClose();

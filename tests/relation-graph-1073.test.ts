@@ -19,6 +19,7 @@ const {
   layoutRelationGraph,
   relationGraphDrafts,
   refreshRelationGraph,
+  changedFrameTitle,
   frameGraphSpec,
   guessRole,
   graphQuery,
@@ -219,6 +220,13 @@ test("drafts: a frame named after the start, live record cards, connectors by re
   assert.equal(frameGraphSpec({ type: "sticky", relationGraph: spec() } as WhiteboardItem), null);
   assert.match(graphQuery(spec()), /follow=/);
   assert.doesNotMatch(graphQuery({ pageId: DB, rowId: "P" }), /follow=/);
+});
+
+test("a changed graph: the frame never keeps the name of another start record (#2081)", () => {
+  assert.equal(changedFrameTitle(r("P"), r("C1"), "Carl", "Untitled"), "Carl");
+  assert.equal(changedFrameTitle(r("P"), r("C1"), "", "Untitled"), "Untitled");
+  // The same start with other levels: a title given by hand stays.
+  assert.equal(changedFrameTitle(r("P"), r("P"), "", "Untitled"), undefined);
 });
 
 test("refresh keeps the cards where they are and adds new records beside them", async () => {

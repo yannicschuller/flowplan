@@ -175,6 +175,11 @@ export function frameGraphSpec(item: Pick<WhiteboardItem, "type"> & { relationGr
   const parsed = relationGraphSpecSchema.safeParse(item.relationGraph);
   return parsed.success ? parsed.data : null;
 }
+// The title of a frame whose graph was changed: the start record's. Without
+// one for all readers of the board, another start record does not keep the
+// name of the one before (undefined: the title stays).
+export const changedFrameTitle = (before: RowRef, now: RowRef, title: string, untitled: string) =>
+  title || (refKey(before) === refKey(now) ? undefined : untitled);
 // The query of GET /api/whiteboards/{id}/relation-graph for a spec.
 export function graphQuery(spec: Pick<RelationGraphSpec, "pageId" | "rowId"> & Partial<Pick<RelationGraphSpec, "follow" | "up" | "down">>) {
   const q = new URLSearchParams({ page: spec.pageId, row: spec.rowId });
