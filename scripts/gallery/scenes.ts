@@ -2708,7 +2708,8 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
   await page.route("**/api/bootstrap?*", async (route) => {
     const headers = { ...route.request().headers() };
     delete headers["if-none-match"];
-    const response = await route.fetch({ headers });
+    // The whole page list, not what changed in it (lib/page-list.ts).
+    const response = await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
     if (!response.ok()) return route.fulfill({ response });
     const boot = (await response.json()) as Boot;
     await route.fulfill({ response, json: { ...boot, ...(typeof patch === "function" ? patch(boot) : patch) } });
@@ -6019,7 +6020,7 @@ const editorScenes: Scene[] = [
         { title: "Bridge" },
       ])
         await ctx.command({ action: "row.create", pageId: db, cells });
-      await page.goto(`/#page=${db}`);
+      await ctx.open(`#page=${db}`);
       await page.locator(".database-subgroup-header .tag", { hasText: "Open" }).first().waitFor();
       await ctx.settle();
     },

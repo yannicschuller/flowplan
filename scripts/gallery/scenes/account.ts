@@ -33,7 +33,8 @@ async function withBoot(page: Page, ctx: SceneContext, hash: string, patch: (boo
     async (route) => {
       const headers = { ...route.request().headers() };
       delete headers["if-none-match"];
-      const response = await route.fetch({ headers });
+      // The whole page list, not what changed in it (lib/page-list.ts).
+      const response = await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
       if (!response.ok()) return route.fulfill({ response });
       const boot = (await response.json()) as Boot;
       const parents = new Map(boot.pages.map((p) => [p.id, p.parent_id]));
