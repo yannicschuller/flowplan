@@ -349,19 +349,47 @@ test("emptying the trash deletes all of its records, not the newest 500", async 
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM row_trash WHERE workspace_id=?", wid))!.n), 0);
 });
 
-test("the trash calls a record by its linked record, but never by a private one (#2081)", async () => {
+test("the trash calls a record by its linked record, for each reader those they may open (#2081)", async () => {
   const workspaceId = await createWorkspace(owner.id, "Kundenarbeit");
+  await run("INSERT INTO members VALUES(?,?,?)", workspaceId, viewer.id, "viewer");
   const spaceId = (await bootstrap(owner, workspaceId)).spaces[0].id;
-  const [clients, projects] = await mapAsync(["Kunden", "Mandate"], async (title) => (await act({ action: "page.create", workspaceId, spaceId, title, kind: "database" })).id);
-  const d = await database(projects);
-  await act({ action: "database.update", pageId: projects, version: d.version, fields: [{ id: "title", name: "Kunde", type: "relation", relationPage: clients }], views: [{ ...d.views[0], filters: [], sorts: [] }] });
-  const titles: string[] = [];
-  for (const access of ["inherit", "private"]) {
-    const client = (await act({ action: "row.create", pageId: clients, cells: { title: `Kunde ${access}` } })).id;
+  const own = (await act({ action: "space.create", workspaceId, name: "Nur ich", private: true })).id;
+  const make = async (title: string, place: string) => (await act({ action: "page.create", workspaceId, spaceId: place, title, kind: "database" })).id;
+  const titledBy = async (relationPage: string) => {
+    const pageId = await make("Mandate", spaceId);
+    const d = await database(pageId);
+    await act({ action: "database.update", pageId, version: d.version, fields: [{ id: "title", name: "Kunde", type: "relation", relationPage }], views: [{ ...d.views[0], filters: [], sorts: [] }] });
+    return pageId;
+  };
+  const clients = await make("Kunden", spaceId),
+    hidden = await make("Geheime Kunden", own);
+  const projects = await titledBy(clients),
+    secret = await titledBy(hidden);
+  const deleted: string[] = [];
+  for (const [from, pageId, title, access] of [
+    [clients, projects, "Kunde offen", "inherit"],
+    [clients, projects, "Kunde privat", "private"],
+    [hidden, secret, "Geheimkunde AG", "inherit"],
+  ]) {
+    const client = (await act({ action: "row.create", pageId: from, cells: { title } })).id;
     await run("UPDATE rows SET access=? WHERE id=?", access, client);
-    const project = await act({ action: "row.create", pageId: projects, cells: { title: [client] } });
-    await act({ action: "row.delete", pageId: projects, rowId: project.id });
-    titles.push((await listRowTrash(owner, workspaceId)).find((r) => r.id === project.id)!.title);
+    const project = (await act({ action: "row.create", pageId, cells: { title: [client] } })).id;
+    await act({ action: "row.delete", pageId, rowId: project });
+    deleted.push(project);
   }
-  assert.deepEqual(titles, ["Kunde inherit", "Nicht verfügbar"]);
+  // No linked record: no title.
+  const empty = (await act({ action: "row.create", pageId: projects, cells: {} })).id;
+  await act({ action: "row.delete", pageId: projects, rowId: empty });
+  const titles = async (user: Identity) => {
+    const list = await listRowTrash(user, workspaceId);
+    return [...deleted, empty].map((rowId) => list.find((r) => r.id === rowId)!.title);
+  };
+  assert.deepEqual(await titles(viewer), ["Kunde offen", "Nicht verfügbar", "Nicht verfügbar", "Ohne Titel"]);
+  assert.deepEqual(await titles(owner), ["Kunde offen", "Kunde privat", "Geheimkunde AG", "Ohne Titel"]);
+  // Counting or emptying the trash asks for no name; an entry of an older
+  // version keeps the title it was stored with.
+  assert.deepEqual((await statementsOf(() => trashCounts(owner, workspaceId))).statements.filter((s) => s.startsWith("SELECT id,cells,access,created_by FROM rows")), []);
+  await run("UPDATE row_trash SET title='Alter Titel' WHERE id=?", deleted[0]);
+  await run("DELETE FROM row_trash_heads WHERE id=?", deleted[0]);
+  assert.equal((await titles(viewer))[0], "Alter Titel");
 });
