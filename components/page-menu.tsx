@@ -17,7 +17,7 @@
 // Papierkorb". The page tree's own menu and that of a space (Content) are
 // built from the same parts, so they read alike.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { MenuContent, MenuSubContent } from "./menu-sheet";
+import { MenuContent, MenuSub, MenuSubContent, MenuSubTrigger } from "./menu-sheet";
 import { MenuSwitch } from "./menu-switch";
 import { Children, createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type KeyboardEvent, type ReactNode } from "react";
 import { CaretLeft, CaretRight, DotsThreeOutline } from "@phosphor-icons/react";
@@ -352,18 +352,18 @@ export function Sub({ label, icon, blocked, children }: { label: string; icon: R
       </Level>
     );
   return (
-    <Dropdown.Sub>
-      <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+    <MenuSub>
+      <MenuSubTrigger className="dropdown-item page-menu-sub-trigger">
         {icon}
         {label}
         <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-      </Dropdown.SubTrigger>
+      </MenuSubTrigger>
       <Dropdown.Portal>
         <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
           {children}
         </MenuSubContent>
       </Dropdown.Portal>
-    </Dropdown.Sub>
+    </MenuSub>
   );
 }
 

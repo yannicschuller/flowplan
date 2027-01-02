@@ -118,6 +118,36 @@ test("pages change places by their menu and with Alt + arrow, the focus stays on
   expect(stored()).toEqual(["Carl", "Bert", "Anna"]);
 });
 
+test("a level of the menu that Escape closed right after the click stays closed", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "On phones the levels are in one sheet.");
+  const { owner } = seed();
+  await signIn(page, owner.token);
+  await page.goto("/#home");
+  await row(page, "Bert").click({ button: "right" });
+  const entry = page.getByRole("menuitem", { name: "Mehr", exact: true });
+  await expect(entry).toBeVisible();
+  // In the page, as soon as the level is there: pointing at its entry opens it
+  // after 100 ms as well, and that came after the Escape.
+  await page.evaluate(() => {
+    const menus = () => document.querySelectorAll("[role='menu']").length;
+    document.addEventListener("click", () => {
+      const look = () => {
+        if (menus() < 2) return void requestAnimationFrame(look);
+        document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+        setTimeout(() => (document.body.dataset.menusAfter = String(menus())), 600);
+      };
+      look();
+    }, { once: true });
+  });
+  await entry.click();
+  await expect(page.locator("body")).toHaveAttribute("data-menus-after", "1");
+  await expect(entry).toBeFocused();
+  // Pointing at it again opens it again.
+  await page.mouse.move(0, 0);
+  await entry.hover();
+  await expect(page.getByRole("menu")).toHaveCount(2);
+});
+
 test("a page moved past the visible part of the tree stays in view", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "The keyboard.");
   const { owner, stored } = seed(24);

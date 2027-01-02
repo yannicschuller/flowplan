@@ -10,7 +10,7 @@
 // keys stay Radix's. The sheet is a dialog with the menu in it: a title and
 // a close button are no entries of a menu (screen readers count those).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { forwardRef, lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { createContext, forwardRef, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode, type RefObject } from "react";
 import { loadView } from "./load-view";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
@@ -105,6 +105,58 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
     </Dropdown.Content>
   );
 });
+
+// Pointing at a submenu's entry opens it a moment later (a timer of Radix's),
+// and a click at once; but the timer runs on, and one Escape within that moment
+// closed the submenu only for it to open again by itself. So what opens it has
+// to come after it was last closed: pointing at its entry, a click or a key.
+const AskedFor = createContext<RefObject<boolean> | null>(null);
+
+/** Radix's DropdownMenu.Sub, with a MenuSubTrigger and a MenuSubContent. */
+export function MenuSub({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const asked = useRef(false);
+  return (
+    <AskedFor.Provider value={asked}>
+      <Dropdown.Sub
+        open={open}
+        onOpenChange={(next) => {
+          if (next && !asked.current) return;
+          asked.current = false;
+          setOpen(next);
+        }}
+      >
+        {children}
+      </Dropdown.Sub>
+    </AskedFor.Provider>
+  );
+}
+
+/** Radix's DropdownMenu.SubTrigger: the entry that opens a MenuSub. */
+export function MenuSubTrigger({ onPointerMove, onClick, onKeyDown, ...props }: ComponentPropsWithoutRef<typeof Dropdown.SubTrigger>) {
+  const asked = useContext(AskedFor);
+  const ask = () => {
+    if (asked) asked.current = true;
+  };
+  return (
+    <Dropdown.SubTrigger
+      {...props}
+      onPointerMove={(event) => {
+        ask();
+        onPointerMove?.(event);
+      }}
+      onClick={(event) => {
+        ask();
+        onClick?.(event);
+      }}
+      onKeyDown={(event) => {
+        // Escape has closed it by now, with the focus still on the entry.
+        if (event.key !== "Escape") ask();
+        onKeyDown?.(event);
+      }}
+    />
+  );
+}
 
 type SubContentProps = ComponentPropsWithoutRef<typeof Dropdown.SubContent> & Extra;
 

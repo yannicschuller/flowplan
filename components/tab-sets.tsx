@@ -10,7 +10,7 @@ import { tr } from "@/lib/locale-tag";
 import { promptText } from "./confirm-dialog";
 import type { FrameTabs } from "./frame-tabs";
 import { useT } from "./i18n";
-import { MenuContent, MenuSubContent } from "./menu-sheet";
+import { MenuContent, MenuSub, MenuSubContent, MenuSubTrigger } from "./menu-sheet";
 import { safeCollisionPadding } from "./safe-area";
 import { showToast, showUndo } from "./toast";
 
@@ -78,12 +78,12 @@ export function TabSetsMenu(context: TabSetsContext) {
   const sets = [...context.sets].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
   // An action for one of the sets: which one, the submenu says.
   const forOne = (icon: React.ReactNode, label: string, run: (context: TabSetsContext, set: TabSet) => unknown, danger = false) => (
-    <Dropdown.Sub>
-      <Dropdown.SubTrigger className={`dropdown-item page-menu-sub-trigger${danger ? " danger" : ""}`}>
+    <MenuSub>
+      <MenuSubTrigger className={`dropdown-item page-menu-sub-trigger${danger ? " danger" : ""}`}>
         {icon}
         {label}
         <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-      </Dropdown.SubTrigger>
+      </MenuSubTrigger>
       <Dropdown.Portal>
         <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
           <div className="tab-sets-list">
@@ -95,7 +95,7 @@ export function TabSetsMenu(context: TabSetsContext) {
           </div>
         </MenuSubContent>
       </Dropdown.Portal>
-    </Dropdown.Sub>
+    </MenuSub>
   );
   return (
     <Dropdown.Root modal={false}>
