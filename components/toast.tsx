@@ -145,8 +145,9 @@ export function Toaster() {
       }
       const sheet = openSheet();
       if (sheet) {
-        // Where it comes to rest while it still rises (offsetTop knows no
-        // `translate`, which holds it above the keyboard).
+        // Where it comes to rest while it still rises. offsetTop knows no
+        // `translate`, which holds it above the keyboard: there it is placed
+        // once more when it has risen (`risen` below).
         const top = docked ? sheet.getBoundingClientRect().top : sheet.offsetTop;
         const highest = (window.visualViewport?.offsetTop ?? 0) + safeInsets().top + GAP;
         lift = Math.max(lift, Math.min(base - top + GAP, base - el.offsetHeight - highest));
@@ -165,9 +166,12 @@ export function Toaster() {
     layers?.observe(document.body, { childList: true });
     place();
     document.querySelectorAll("[data-toast-above]").forEach((field) => watch?.observe(field));
+    const risen = (event: AnimationEvent) => void (sheets.has(event.target as HTMLElement) && place());
+    document.addEventListener("animationend", risen);
     window.addEventListener("resize", place);
     window.visualViewport?.addEventListener("resize", place);
     return () => {
+      document.removeEventListener("animationend", risen);
       watch?.disconnect();
       layers?.disconnect();
       window.removeEventListener("resize", place);

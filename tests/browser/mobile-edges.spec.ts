@@ -120,7 +120,7 @@ test("a toast covers no entry of an open sheet: it stands above it, over a tall 
   await toast.getByRole("button", { name: "Meldung schließen" }).click();
   await expect(toast).toHaveCount(0);
 
-  // A sheet that fills the screen.
+  // A sheet that fills the screen: the keyboard is open.
   await page.setViewportSize({ width: 390, height: 400 });
   await copyLink();
   await openPageMenu(page);
